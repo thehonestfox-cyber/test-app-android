@@ -573,12 +573,16 @@ class MainActivity : AppCompatActivity() {
             val chans = cats.filter { !LiveFixtures.isAuto(it.name) }.flatMap { it.channels }
             if (chans.isNotEmpty()) SportsDb.prefetch(chans)
             val hasAuto = cats.any { LiveFixtures.isAuto(it.name) }
-            // 1) subito, senza rete: catalogo automatico Mandra, playlist e partite gia' salvate
+            // 1) subito, senza rete: playlist italiane Vegeta TV, catalogo automatico Mandra, playlist e partite gia' salvate
             if (hasAuto && warming.compareAndSet(false, true)) {
                 try {
                     val local = ArrayList<List<Channel>>()
-                    if (mandraAutoOn()) local.add(MandraStreams.cached(cacheDir))
                     loadPlaylists().mapNotNullTo(local) { cachedPlaylist(it) }
+                    if (vegetaAutoOn()) {
+                        val vc = VegetaPlaylists.cached(cacheDir)
+                        if (vc.isNotEmpty()) local.add(vc)
+                    }
+                    if (mandraAutoOn()) local.add(MandraStreams.cached(cacheDir))
                     warmCompute(LiveFixtures.current(), if (local.isEmpty()) emptyList() else sortedAll(local))
                 } finally {
                     warming.set(false)
@@ -1297,8 +1301,8 @@ class MainActivity : AppCompatActivity() {
         if (ch.url.isEmpty()) {
             // la guida del calendario MandraKodi dice su quali canali va in onda
             val hint = when {
-                !mandraAutoOn() && ch.tv.isNotEmpty() ->
-                    "Questo evento va in onda su ${ch.tv}: attiva i Canali automatici MandraKodi o aggiungi una playlist."
+                !mandraAutoOn() && !vegetaAutoOn() && ch.tv.isNotEmpty() ->
+                    "Questo evento va in onda su ${ch.tv}: attiva i Canali automatici o le Playlist italiane Vegeta TV, oppure aggiungi una playlist."
                 ch.tv.isNotEmpty() ->
                     "Nessun flusso trovato per ${ch.tv} al momento."
                 else -> "Nessun canale trovato per questo evento"
@@ -1726,7 +1730,7 @@ events:{onError:function(e){Native.onError(e.data)}}});}
     private fun sortedAll(lists: List<List<Channel>>): List<Channel> {
         if (lists.size == sortKey.size && lists.indices.all { lists[it] === sortKey[it] }) return sortVal
         val flat = lists.flatten()
-        val r = if (mandraAutoOn()) MandraStreams.mergeChannels(flat) else Categorizer.sortChannels(flat)
+        val r = if (mandraAutoOn() || vegetaAutoOn()) MandraStreams.mergeChannels(flat) else Categorizer.sortChannels(flat)
         sortKey = lists
         sortVal = r
         return r
@@ -1735,32 +1739,39 @@ events:{onError:function(e){Native.onError(e.data)}}});}
     private fun loadPlaylistChannels(cb: (List<Channel>, Int, Boolean) -> Unit) {
         val urls = loadPlaylists()
         val autoOn = mandraAutoOn()
-        if (urls.isEmpty() && !autoOn) {
+        val vegetaOn = vegetaAutoOn()
+        if (urls.isEmpty() && !autoOn && !vegetaOn) {
             cb(emptyList(), 0, true)
             return
         }
         bg {
+            val vegetaCached = if (vegetaOn) VegetaPlaylists.cached(cacheDir) else null
             val mandraCached = if (autoOn) MandraStreams.cached(cacheDir) else null
             val cached = urls.map { cachedPlaylist(it) }
             val now = System.currentTimeMillis()
             // se scaricata da meno di 10 minuti non serve riscaricarla
             val fresh = urls.map { cache.containsKey(it) && (fetchedAt[it] ?: 0L) + 10 * 60_000L > now }
-            val anyCached = !mandraCached.isNullOrEmpty() || cached.any { it != null }
-            if (anyCached && (!fresh.all { it } || autoOn)) {
+            val anyCached = !vegetaCached.isNullOrEmpty() || !mandraCached.isNullOrEmpty() || cached.any { it != null }
+            if (anyCached && (!fresh.all { it } || autoOn || vegetaOn)) {
                 val firstLists = ArrayList<List<Channel>>()
-                if (!mandraCached.isNullOrEmpty()) firstLists.add(mandraCached)
                 cached.filterNotNullTo(firstLists)
+                if (!vegetaCached.isNullOrEmpty()) firstLists.add(vegetaCached)
+                if (!mandraCached.isNullOrEmpty()) firstLists.add(mandraCached)
                 val first = sortedAll(firstLists)
                 uiSafe { cb(first, 0, false) }
             }
-            val tasks = (if (autoOn) 1 else 0) + urls.size
+            val tasks = (if (autoOn) 1 else 0) + (if (vegetaOn) 1 else 0) + urls.size
             val pool = Executors.newFixedThreadPool(minOf(tasks.coerceAtLeast(1), 4), bgFactory)
+            val vegetaFuture = if (vegetaOn) {
+                pool.submit(Callable<List<Channel>?> { VegetaPlaylists.refresh(cacheDir) })
+            } else null
             val mandraFuture = if (autoOn) {
                 pool.submit(Callable<List<Channel>?> { MandraStreams.refresh(cacheDir) })
             } else null
             val futures = urls.mapIndexed { i, u ->
                 pool.submit(Callable<List<Channel>?> { if (fresh[i]) cached[i] else (downloadPlaylist(u) ?: cached[i]) })
             }
+            val vegetaList = try { vegetaFuture?.get() } catch (_: Exception) { vegetaCached }
             val mandraList = try { mandraFuture?.get() } catch (_: Exception) { mandraCached }
             var errors = 0
             val lists = futures.map { f ->
@@ -1770,19 +1781,21 @@ events:{onError:function(e){Native.onError(e.data)}}});}
             }
             pool.shutdown()
             val finalLists = ArrayList<List<Channel>>()
-            if (!mandraList.isNullOrEmpty()) finalLists.add(mandraList)
             lists.filterNotNullTo(finalLists)
+            if (!vegetaList.isNullOrEmpty()) finalLists.add(vegetaList)
+            if (!mandraList.isNullOrEmpty()) finalLists.add(mandraList)
             val all = sortedAll(finalLists)
-            val onlyDefaultFailed = errors == 1 && urls == listOf(defaultPlaylist) && !mandraList.isNullOrEmpty()
+            val hasAuto = !mandraList.isNullOrEmpty() || !vegetaList.isNullOrEmpty()
+            val onlyDefaultFailed = errors == 1 && urls == listOf(defaultPlaylist) && hasAuto
             uiSafe { cb(all, if (onlyDefaultFailed) 0 else errors, true) }
         }
     }
 
-    // "Completa": tutte le playlist + catalogo automatico Mandra, con le categorie create da sole
+    // "Completa": tutte le playlist + playlist italiane Vegeta TV + catalogo automatico Mandra, con le categorie create da sole
     private fun loadAllChannels() {
         val gen = loadGen
-        if (loadPlaylists().isEmpty() && !mandraAutoOn()) {
-            listStatus.text = "Nessuna playlist: aggiungila da Impostazioni › Admin o attiva i Canali automatici."
+        if (loadPlaylists().isEmpty() && !mandraAutoOn() && !vegetaAutoOn()) {
+            listStatus.text = "Nessuna playlist: aggiungila da Impostazioni › Admin o attiva le fonti automatiche."
             return
         }
         listStatus.text = "Caricamento canali…"
@@ -2006,15 +2019,26 @@ events:{onError:function(e){Native.onError(e.data)}}});}
         }
         if (next == null) {
             val chName = currentChannel?.name.orEmpty()
-            if (!mandraRescueDone && chName.isNotEmpty() && mandraAutoOn()) {
+            val autoOn = mandraAutoOn()
+            val vegetaOn = vegetaAutoOn()
+            if (!mandraRescueDone && chName.isNotEmpty() && (autoOn || vegetaOn)) {
                 mandraRescueDone = true
                 spinner.visibility = View.VISIBLE
                 playBtn.visibility = View.INVISIBLE
                 bg {
-                    if (!MandraStreams.isFresh()) {
-                        try { MandraStreams.refresh(cacheDir) } catch (_: Exception) {}
+                    val extra = ArrayList<String>()
+                    if (vegetaOn) {
+                        if (!VegetaPlaylists.isFresh()) {
+                            try { VegetaPlaylists.refresh(cacheDir) } catch (_: Exception) {}
+                        }
+                        extra.addAll(VegetaPlaylists.fallbacksForName(cacheDir, chName))
                     }
-                    val extra = MandraStreams.fallbacksForName(cacheDir, chName)
+                    if (autoOn) {
+                        if (!MandraStreams.isFresh()) {
+                            try { MandraStreams.refresh(cacheDir) } catch (_: Exception) {}
+                        }
+                        extra.addAll(MandraStreams.fallbacksForName(cacheDir, chName))
+                    }
                     uiSafe {
                         if (gen != playGen) return@uiSafe
                         for (u in extra) {
@@ -2529,6 +2553,18 @@ events:{onError:function(e){Native.onError(e.data)}}});}
             mandraAutoOn()
         ) { on ->
             prefs.edit().putBoolean("mandra_auto", on).apply()
+            sortKey = emptyList()
+            warmEvents.clear()
+            lastWarmNet = 0L
+            prefetchLive()
+        }
+        rows += toggleRow(
+            R.drawable.ic_sec_library, "Playlist italiane Vegeta TV",
+            "Sincronizza automaticamente le playlist M3U italiane di Vegeta TV",
+            vegetaAutoOn()
+        ) { on ->
+            prefs.edit().putBoolean("vegeta_auto", on).apply()
+            sortKey = emptyList()
             warmEvents.clear()
             lastWarmNet = 0L
             prefetchLive()
@@ -2684,6 +2720,29 @@ events:{onError:function(e){Native.onError(e.data)}}});}
 
     // --- Playlist (nella scheda Admin) ---
 
+    private var vegetaAdminRefreshing = false
+    private var vegetaAdminAutoTried = false
+
+    private fun triggerVegetaAdminRefresh(force: Boolean) {
+        if (vegetaAdminRefreshing) return
+        vegetaAdminRefreshing = true
+        vegetaAdminAutoTried = true
+        if (adminTab == 1 && adminEditing == null && currentView === adminView) refreshAdmin()
+        bg {
+            try {
+                VegetaPlaylists.refresh(cacheDir, force = force)
+            } finally {
+                uiSafe {
+                    vegetaAdminRefreshing = false
+                    sortKey = emptyList()
+                    warmEvents.clear()
+                    lastWarmNet = 0L
+                    if (adminTab == 1 && adminEditing == null && currentView === adminView) refreshAdmin()
+                }
+            }
+        }
+    }
+
     private fun refreshPlaylists() {
         adminList.addView(tv("Playlist", 20f, c(MR.attr.colorOnSurface), true).apply {
             setPadding(dp(4), dp(28), 0, dp(4))
@@ -2706,6 +2765,55 @@ events:{onError:function(e){Native.onError(e.data)}}});}
                     refreshAdmin()
                 }
             })
+        }
+
+        // Playlist M3U italiane sincronizzate automaticamente da Vegeta TV
+        adminList.addView(tv("Playlist italiane Vegeta TV", 18f, c(MR.attr.colorOnSurface), true).apply {
+            setPadding(dp(4), dp(24), 0, dp(4))
+        })
+        if (!vegetaAutoOn()) {
+            adminList.addView(
+                tv(
+                    "Disattivate: puoi riattivarle in Impostazioni › Generali.",
+                    13f, c(MR.attr.colorOnSurfaceVariant)
+                ).apply { setPadding(dp(4), 0, dp(4), dp(8)) }
+            )
+            return
+        }
+        val vegetaServers = VegetaPlaylists.cachedServers(cacheDir)
+        val statusText = if (vegetaAdminRefreshing) "Aggiornamento playlist italiane Vegeta TV…" else VegetaPlaylists.diag
+        adminList.addView(
+            tv(statusText, 13f, c(MR.attr.colorOnSurfaceVariant)).apply { setPadding(dp(4), 0, dp(4), dp(8)) }
+        )
+        adminList.addView(
+            outlinedBtn(if (vegetaAdminRefreshing) "Aggiornamento…" else "Aggiorna playlist Vegeta TV") {
+                triggerVegetaAdminRefresh(force = true)
+            }.apply { isEnabled = !vegetaAdminRefreshing },
+            LinearLayout.LayoutParams(WRAP, WRAP)
+        )
+        if (vegetaServers.isEmpty()) {
+            if (!vegetaAdminRefreshing && !vegetaAdminAutoTried && !VegetaPlaylists.isFresh()) {
+                ui.post { triggerVegetaAdminRefresh(force = false) }
+            }
+            adminList.addView(
+                tv(
+                    "Nessuna playlist ancora in cache: tocca Aggiorna per scaricarle.",
+                    13f, c(MR.attr.colorOnSurfaceVariant)
+                ).apply { setPadding(dp(4), dp(10), dp(4), 0) }
+            )
+        } else {
+            vegetaServers.forEach { srv ->
+                val flagLabel = srv.flags.ifBlank { "\uD83C\uDDEE\uD83C\uDDF9" }
+                val countLabel = if (srv.channelCount > 0) " · ${srv.channelCount} canali" else ""
+                val title = "${srv.name} · $flagLabel$countLabel"
+                adminList.addView(
+                    itemCard(title, srv.url, false, {
+                        val cm = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
+                        cm.setPrimaryClip(ClipData.newPlainText("Playlist M3U", srv.url))
+                        toast("Indirizzo playlist copiato")
+                    }, onDelete = null)
+                )
+            }
         }
     }
 
@@ -3506,6 +3614,8 @@ events:{onError:function(e){Native.onError(e.data)}}});}
     }
 
     private fun mandraAutoOn() = prefs.getBoolean("mandra_auto", true)
+
+    private fun vegetaAutoOn() = prefs.getBoolean("vegeta_auto", true)
 
     // Collegamento "sempre acceso": con l'interruttore attivo (Impostazioni) il canale continua anche fuori dall'app,
     // così nessun altro può prendere il posto sulla linea. Con l'interruttore spento, uscendo il collegamento si chiude.

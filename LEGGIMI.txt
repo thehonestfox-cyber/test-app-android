@@ -24,3 +24,13 @@ Sezione "MandraKodi" (tutti gli sport)
   flusso funzionante passando in automatico ai server di riserva se uno cade.
 - Se in piu' aggiungi una tua playlist M3U da Impostazioni > Admin > Aggiungi playlist, i suoi canali hanno
   priorita' sui flussi automatici; l'interruttore "Canali automatici MandraKodi" e' in Impostazioni > Generali.
+
+Playlist italiane Vegeta TV (automatiche)
+- L'app sincronizza automaticamente le playlist M3U / Xtream italiane di Vegeta TV tramite il bootstrap
+  dinamico integrato (`VegetaPlaylists.kt`), filtrando i server italiani e le sole categorie live italiane
+  (senza VOD/serie).
+- I canali italiani si uniscono automaticamente al catalogo "Completa", agli eventi sportivi e ai server di
+  fallback durante la riproduzione.
+- In Impostazioni > Generali e' presente l'interruttore "Playlist italiane Vegeta TV" (attivo di default) e
+  in Impostazioni > Admin > Playlist sono visibili le playlist italiane rilevate (con pulsante di aggiornamento
+  e copia URL al tocco).
