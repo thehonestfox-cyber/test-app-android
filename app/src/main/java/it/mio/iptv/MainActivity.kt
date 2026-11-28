@@ -144,6 +144,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var playerView: PlayerView
     private lateinit var vlcLayout: VLCVideoLayout
     private lateinit var vlcEngine: VlcEngine
+    private val streamProxy = LiveStreamProxy()
     private var activeEngineVlc = false
     private lateinit var playerBox: Ratio
     private lateinit var controls: FrameLayout
@@ -815,6 +816,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun stopActivePlayer(clearMedia: Boolean = true) {
+        streamProxy.stopSession()
         vlcEngine.stop()
         player.stop()
         if (clearMedia) player.clearMediaItems()
@@ -1196,7 +1198,7 @@ class MainActivity : AppCompatActivity() {
         return "$base/live/$user/$pass/$id.$targetExt$query$pipe"
     }
 
-    private fun preferredXtreamFormat(): String = prefs.getString("xtream_fmt", "") ?: ""
+    private fun preferredXtreamFormat(): String = prefs.getString("xtream_fmt", "hls") ?: "hls"
 
     private fun applyXtreamPreference(url: String): String {
         val pref = preferredXtreamFormat()
@@ -1550,13 +1552,22 @@ class MainActivity : AppCompatActivity() {
         val onlyBasicHeaders = headers.keys.all { it.equals("Referer", ignoreCase = true) }
         val wantVlc = vlcEngineOn() && !isDash && onlyBasicHeaders
 
+        // Passa le dirette HTTP/HLS/TS dal proxy locale (pre-buffer RAM, rinnovo token 302 e anti-duplicati PTS/HLS)
+        val proxiedUrl = if (!isDash && LiveStreamProxy.shouldProxy(playUrl, useHls)) {
+            streamProxy.startSession(playUrl, useHls, ua, headers)
+        } else {
+            streamProxy.stopSession()
+            null
+        }
+        val effectiveUrl = proxiedUrl ?: playUrl
+
         if (wantVlc) {
             player.stop()
             player.clearMediaItems()
             activeEngineVlc = true
             playerView.visibility = View.GONE
             vlcLayout.visibility = View.VISIBLE
-            if (vlcEngine.play(playUrl, ua, referer)) {
+            if (vlcEngine.play(effectiveUrl, ua, referer)) {
                 updateStreamControls()
                 return
             }
@@ -1583,7 +1594,7 @@ class MainActivity : AppCompatActivity() {
         }
         httpFactory.setUserAgent(ua)
         httpFactory.setDefaultRequestProperties(headers)
-        val itemBuilder = MediaItem.Builder().setUri(playUrl)
+        val itemBuilder = MediaItem.Builder().setUri(effectiveUrl)
         when {
             isDash -> itemBuilder.setMimeType(MimeTypes.APPLICATION_MPD)
             useHls -> itemBuilder.setMimeType(MimeTypes.APPLICATION_M3U8)
@@ -2644,6 +2655,7 @@ events:{onError:function(e){Native.onError(e.data)}}});}
         mandraRescueDone = false
         fallbackQueue.clear()
         fallbackQueue.addAll(collectChannelCandidates(ch))
+        streamProxy.stopSession()
         vlcEngine.stop()
         player.stop()
         player.clearMediaItems()
@@ -4385,6 +4397,7 @@ events:{onError:function(e){Native.onError(e.data)}}});}
 
     override fun onDestroy() {
         ui.removeCallbacksAndMessages(null)
+        streamProxy.shutdown()
         vlcEngine.release()
         player.release()
         super.onDestroy()

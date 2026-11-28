@@ -50,7 +50,6 @@ class VlcEngine(
         return try {
             val args = arrayListOf(
                 "--no-video-title-show",
-                "--http-reconnect",
                 "--network-caching=1500",
                 "--live-caching=1500",
                 "--drop-late-frames",
@@ -191,11 +190,20 @@ class VlcEngine(
 
         return try {
             val vlc = libVlc ?: return false
+            val isLocalProxy = url.startsWith("http://127.0.0.1:")
             val media = Media(vlc, Uri.parse(url))
             media.setHWDecoderEnabled(true, false)
-            media.addOption(":network-caching=1500")
-            media.addOption(":live-caching=1500")
-            media.addOption(":http-reconnect=true")
+            if (isLocalProxy) {
+                // Il proxy locale gestisce già buffer RAM, riconnessioni e rinnovo token:
+                // niente :http-reconnect su 127.0.0.1 così VLC non riapre la playlist saltando il playhead.
+                media.addOption(":network-caching=1000")
+                media.addOption(":live-caching=1000")
+                media.addOption(":http-reconnect=false")
+            } else {
+                media.addOption(":network-caching=1500")
+                media.addOption(":live-caching=1500")
+                media.addOption(":http-reconnect=true")
+            }
             if (userAgent.isNotBlank()) media.addOption(":http-user-agent=$userAgent")
             if (!referer.isNullOrBlank()) media.addOption(":http-referrer=$referer")
             mp.media = media
