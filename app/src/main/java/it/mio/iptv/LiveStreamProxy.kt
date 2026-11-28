@@ -13,42 +13,41 @@ import java.net.Socket
 import java.net.URI
 import java.net.URL
 import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
+import java.util.zip.GZIPInputStream
 
 /**
  * Proxy HTTP locale (127.0.0.1) ad alta stabilità per dirette IPTV (.m3u8 e .ts):
  *
- * - Modalità HLS → MPEG-TS continuo (/hls/<id>/stream.ts):
- *   Scarica in anticipo i segmenti HLS in un buffer RAM (~10 MB = 10-35 s di scorta),
- *   rinnova automaticamente i redirect 302 / token scaduti dall'URL originale in background
- *   e li cuce in un UNICO flusso MPEG-TS continuo verso il player.
- *   Triplo blocco anti-salti indietro: URL già visti + #EXT-X-MEDIA-SEQUENCE strettamente
- *   crescente + controllo timestamp PTS video a 33 bit dentro i pacchetti TS.
- *   Il player (VLC o ExoPlayer) legge puro video/mp2t da 127.0.0.1: niente demuxer HLS
- *   adaptive che resetta o salta il playhead, niente errori BEHIND_LIVE_WINDOW.
+ * - Modalità HLS pass-through validante (/hls/<id>/stream.m3u8 + /hls/<id>/res/<tok>):
+ *   Avvio istantaneo (< 1 ms, nessun blocco sul thread UI e nessun timeout bloccato).
+ *   Mantiene intatta la struttura RFC 8216 della playlist (inclusi #EXT-X-MEDIA-SEQUENCE,
+ *   #EXT-X-KEY, #EXT-X-MAP, multi-audio, fMP4, gzip), così sia ExoPlayer (HlsMediaSource)
+ *   sia LibVLC lavorano col loro demuxer HLS nativo senza mai bloccarsi in buffering.
+ *   In più:
+ *   1) Anti-regressione sequenza: non restituisce MAI una playlist con #EXT-X-MEDIA-SEQUENCE
+ *      minore della precedente (elimina i salti indietro).
+ *   2) Rinnovo silenzioso route/token dall'URL originale su 401/403/404/410/429/509 o playlist
+ *      ferma, con rotazione User-Agent per linee Xtream condivise (HTTP 509/403).
+ *   3) Cache RAM LRU (~12 MB) per i segmenti già scaricati (nessuna connessione doppia
+ *      su account Xtream condivisi) + supporto Range/206 per fMP4/byterange.
+ *   4) Scarta pagine HTML restituite con HTTP 200 al posto dei segmenti video.
  *
  * - Modalità MPEG-TS continuo (/ts/<id>/live.ts):
  *   Buffer locale in RAM (~10 MB) + riconnessione silenziosa su chiusura TCP del server
- *   con taglio dei pacchetti duplicati tramite PTS video a 33 bit e ripartenza pulita su
- *   keyframe IDR (random_access_indicator) con PAT/PMT aggiornati.
+ *   con deduplica su PTS video a 33 bit e ripartenza pulita su keyframe IDR + PAT/PMT.
+ *   Fail-fast HTTP 503 se il server non invia dati entro 8 s (mai 200 OK vuoto).
  */
 class LiveStreamProxy {
 
-    sealed class HlsStartResult {
-        data class ProxiedTs(val localUrl: String) : HlsStartResult()
-        object BypassDirectHls : HlsStartResult()
-        object Failed : HlsStartResult()
-    }
-
     companion object {
-        private const val HLS_SEEN_MAX = 200
         private const val TS_PACKET_SIZE = 188
-        private const val HLS_QUEUE_CHUNKS = 320 // ~10 MB di scorta in RAM (10-35 s in base al bitrate)
-        private const val TS_QUEUE_CHUNKS = 320  // ~10 MB di scorta in RAM
+        private const val TS_QUEUE_CHUNKS = 320 // ~10 MB di buffer RAM
         private const val CHUNK_SIZE = 32 * 1024
         private const val PTS_CLOCK = 90_000L
         private const val PTS_MASK = 0x1FFFFFFFFL
@@ -56,26 +55,30 @@ class LiveStreamProxy {
         private const val PTS_WRAP = 0x200000000L
         private const val MAX_DROP_BYTES_ON_RECONNECT = 24L * 1024L * 1024L
 
+        private const val MAX_RES_MAP = 512
+        private const val MAX_SEG_CACHE_ITEMS = 6
+        private const val MAX_SEG_CACHE_BYTES = 12 * 1024 * 1024
+        private const val MAX_CACHEABLE_SEG_BYTES = 4 * 1024 * 1024
+
         private val VOD_EXTS = setOf(".mp4", ".mkv", ".avi", ".mov", ".webm", ".flv", ".m4v", ".mp3", ".aac", ".mpd")
-        private val NON_TS_SEG_EXTS = listOf(".m4s", ".mp4", ".m4a", ".aac", ".mp3", ".vtt", ".webvtt")
         private val BYPASS_HOSTS = listOf("mediaset.net", "rai.it", "raiplay", "akamaized.net", "cloudfront.net", "sky.it")
         private val FALLBACK_UAS = listOf(
             "VLC/3.0.20 LibVLC/3.0.20",
-            "TiviMate/4.7.0 (Linux; Android 11)",
-            "IPTVSmartersPro",
+            "TiviMate/4.7.0 (Linux; Android 12; AFTSSS Build/NS6316)",
+            "IPTV Smarters Pro/3.1.5 (Linux; Android 13; SM-S918B)",
+            "VegetaTV/1.0",
             "Lavf/60.16.100"
         )
-        private val BW_RE = Regex("""BANDWIDTH=(\d+)""", RegexOption.IGNORE_CASE)
+        private val URI_ATTR_RE = Regex("""URI=(?:"([^"]+)"|'([^']+)')""", RegexOption.IGNORE_CASE)
 
-        private fun isValidMpegTs(bytes: ByteArray): Boolean {
-            if (bytes.size < TS_PACKET_SIZE * 2) return false
-            val limit = minOf(bytes.size - TS_PACKET_SIZE - 1, 1024)
-            var i = 0
-            while (i <= limit) {
-                if (bytes[i].toInt() == 0x47 && bytes[i + TS_PACKET_SIZE].toInt() == 0x47) return true
-                i++
-            }
-            return false
+        fun shouldProxy(url: String, isHls: Boolean): Boolean {
+            val low = url.substringBefore('?').lowercase(Locale.ROOT)
+            if (!low.startsWith("http://") && !low.startsWith("https://")) return false
+            if (VOD_EXTS.any { low.endsWith(it) }) return false
+            if (".isml/" in low) return false
+            val host = try { (URI(url).host ?: "").lowercase(Locale.ROOT) } catch (_: Exception) { "" }
+            if (BYPASS_HOSTS.any { host.endsWith(it) }) return false
+            return isHls || low.endsWith(".m3u8") || low.endsWith(".ts") || low.contains("/live/")
         }
 
         private fun buildUaRing(primary: String): List<String> {
@@ -87,14 +90,15 @@ class LiveStreamProxy {
             return out
         }
 
-        fun shouldProxy(url: String, isHls: Boolean): Boolean {
-            val low = url.substringBefore('?').lowercase(Locale.ROOT)
-            if (!low.startsWith("http://") && !low.startsWith("https://")) return false
-            if (VOD_EXTS.any { low.endsWith(it) }) return false
-            if (".isml/" in low) return false
-            val host = try { (URI(url).host ?: "").lowercase(Locale.ROOT) } catch (_: Exception) { "" }
-            if (BYPASS_HOSTS.any { host.endsWith(it) }) return false
-            return isHls || low.endsWith(".m3u8") || low.endsWith(".ts") || low.contains("/live/")
+        private fun looksLikeHtml(bytes: ByteArray, len: Int = bytes.size): Boolean {
+            val n = minOf(len, 256)
+            var i = 0
+            while (i < n && (bytes[i] == ' '.code.toByte() || bytes[i] == '\t'.code.toByte() ||
+                    bytes[i] == '\r'.code.toByte() || bytes[i] == '\n'.code.toByte())
+            ) i++
+            if (i >= n) return false
+            val head = String(bytes, i, minOf(32, n - i), Charsets.US_ASCII).lowercase(Locale.ROOT)
+            return head.startsWith("<!doctype") || head.startsWith("<html") || head.startsWith("<head") || head.startsWith("<body")
         }
 
         private fun ptsDiff(newPts: Long, oldPts: Long): Long {
@@ -113,8 +117,7 @@ class LiveStreamProxy {
                 val afLen = buf[off + 4].toInt() and 0xFF
                 if (afLen >= 1 && (buf[off + 5].toInt() and 0x40) != 0) return true
             }
-            // Fallback per encoder che non impostano il bit random_access_indicator:
-            // cerca SPS/IDR H.264 (NAL 5/7) o VPS/SPS/IDR HEVC (NAL 19/20/21/32) all'inizio del PES video
+            // Fallback per encoder che non impostano random_access_indicator: SPS/IDR H.264 o VPS/IDR HEVC
             if ((buf[off + 1].toInt() and 0x40) == 0 || afc == 0 || afc == 2) return false
             var pos = off + 4
             if (afc == 3) {
@@ -152,7 +155,7 @@ class LiveStreamProxy {
             val pointer = buf[pos].toInt() and 0xFF
             pos += 1 + pointer
             if (pos + 12 > off + TS_PACKET_SIZE) return -1
-            if ((buf[pos].toInt() and 0xFF) != 0x00) return -1 // table_id PAT = 0
+            if ((buf[pos].toInt() and 0xFF) != 0x00) return -1
             val secLen = ((buf[pos + 1].toInt() and 0x0F) shl 8) or (buf[pos + 2].toInt() and 0xFF)
             val end = minOf(off + TS_PACKET_SIZE, pos + 3 + secLen - 4)
             var p = pos + 8
@@ -168,19 +171,18 @@ class LiveStreamProxy {
         private fun extractVideoPts(buf: ByteArray, off: Int): Long {
             if (buf[off].toInt() != 0x47) return -1L
             val b1 = buf[off + 1].toInt() and 0xFF
-            if ((b1 and 0x40) == 0) return -1L // payload_unit_start_indicator = 1
+            if ((b1 and 0x40) == 0) return -1L
             val afc = (buf[off + 3].toInt() ushr 4) and 0x03
             if (afc == 0 || afc == 2) return -1L
             var pos = off + 4
             if (afc == 3) {
                 if (pos >= off + TS_PACKET_SIZE) return -1L
-                val afLen = buf[pos].toInt() and 0xFF
-                pos += 1 + afLen
+                pos += 1 + (buf[pos].toInt() and 0xFF)
             }
             if (pos + 14 > off + TS_PACKET_SIZE) return -1L
             if (buf[pos].toInt() != 0 || buf[pos + 1].toInt() != 0 || buf[pos + 2].toInt() != 1) return -1L
             val streamId = buf[pos + 3].toInt() and 0xFF
-            if (streamId !in 0xE0..0xEF) return -1L // solo PES video
+            if (streamId !in 0xE0..0xEF) return -1L
             val ptsDtsFlags = (buf[pos + 7].toInt() and 0xC0) ushr 6
             if ((ptsDtsFlags and 2) == 0) return -1L
             val p0 = buf[pos + 9].toLong() and 0xFF
@@ -195,100 +197,6 @@ class LiveStreamProxy {
                 (p4 ushr 1)
         }
 
-        /** Trova il primo sync 0x47 valido e restituisce (firstVideoPts, maxVideoPts) del segmento TS. */
-        private fun scanSegmentPts(bytes: ByteArray): Pair<Long, Long> {
-            val n = bytes.size
-            var off = 0
-            while (off + TS_PACKET_SIZE < n) {
-                if (bytes[off].toInt() == 0x47 && bytes[off + TS_PACKET_SIZE].toInt() == 0x47) break
-                off++
-            }
-            var firstPts = -1L
-            var maxPts = -1L
-            while (off + TS_PACKET_SIZE <= n) {
-                if (bytes[off].toInt() != 0x47) {
-                    off++
-                    continue
-                }
-                val pts = extractVideoPts(bytes, off)
-                if (pts >= 0L) {
-                    if (firstPts < 0L) firstPts = pts
-                    if (maxPts < 0L || ptsDiff(pts, maxPts) > 0L) maxPts = pts
-                }
-                off += TS_PACKET_SIZE
-            }
-            return firstPts to maxPts
-        }
-
-        /**
-         * Taglia pacchetti iniziali sovrapposti (PTS <= minPts) preferendo una ripartenza pulita
-         * su keyframe IDR (random_access_indicator). Se non c'è un IDR dopo minPts restituisce vuoto
-         * così lo stitcher passa pulitamente al segmento successivo (che inizia sempre con PAT+PMT+IDR).
-         */
-        private fun trimSegmentBeforePts(bytes: ByteArray, minPts: Long): ByteArray {
-            val n = bytes.size
-            var off = 0
-            while (off + TS_PACKET_SIZE < n) {
-                if (bytes[off].toInt() == 0x47 && bytes[off + TS_PACKET_SIZE].toInt() == 0x47) break
-                off++
-            }
-            var patPkt: ByteArray? = null
-            var pmtPid = -1
-            var pmtPkt: ByteArray? = null
-            var passedMinPts = false
-            var cutOff = -1
-            var cur = off
-            while (cur + TS_PACKET_SIZE <= n) {
-                if (bytes[cur].toInt() != 0x47) {
-                    cur++
-                    continue
-                }
-                val pid = packetPid(bytes, cur)
-                if (pid == 0 && patPkt == null) {
-                    patPkt = bytes.copyOfRange(cur, cur + TS_PACKET_SIZE)
-                    val found = extractPmtPidFromPat(bytes, cur)
-                    if (found > 0) pmtPid = found
-                } else if (pmtPid > 0 && pid == pmtPid && pmtPkt == null) {
-                    pmtPkt = bytes.copyOfRange(cur, cur + TS_PACKET_SIZE)
-                }
-                val pts = extractVideoPts(bytes, cur)
-                if (pts >= 0L && ptsDiff(pts, minPts) > 0L) {
-                    passedMinPts = true
-                    if (isRandomAccess(bytes, cur)) {
-                        cutOff = cur
-                        break
-                    }
-                } else if (passedMinPts && isRandomAccess(bytes, cur)) {
-                    cutOff = cur
-                    break
-                }
-                cur += TS_PACKET_SIZE
-            }
-            if (cutOff < 0 || cutOff >= n) return ByteArray(0)
-            if (cutOff == off) return bytes
-            val baos = ByteArrayOutputStream((n - cutOff) + TS_PACKET_SIZE * 2)
-            patPkt?.let { baos.write(it) }
-            pmtPkt?.let { baos.write(it) }
-            baos.write(bytes, cutOff, n - cutOff)
-            return baos.toByteArray()
-        }
-
-        private fun contentFingerprint(bytes: ByteArray): Long {
-            var h = -3750763034362895579L xor bytes.size.toLong()
-            fun mixRange(start: Int, len: Int) {
-                val end = minOf(bytes.size, start + len)
-                var i = start
-                while (i < end) {
-                    h = (h xor (bytes[i].toLong() and 0xFFL)) * 1099511628211L
-                    i += 4
-                }
-            }
-            mixRange(0, 4096)
-            if (bytes.size > 8192) mixRange(bytes.size / 2, 4096)
-            if (bytes.size > 4096) mixRange(bytes.size - 4096, 4096)
-            return h
-        }
-
         private fun resolveUri(baseUrl: String, ref: String): String = try {
             val r = ref.trim()
             when {
@@ -299,16 +207,14 @@ class LiveStreamProxy {
         } catch (_: Exception) {
             ref.trim()
         }
+
+        private fun segFileKey(url: String): String {
+            val clean = url.substringBefore('?')
+            return clean.substringAfterLast('/')
+        }
     }
 
     private data class OpenResp(val conn: HttpURLConnection, val finalUrl: String, val code: Int)
-
-    private data class ParsedPlaylist(
-        val finalUrl: String,
-        val targetDurationSec: Int,
-        val mediaSequence: Long,
-        val segments: List<String>
-    )
 
     private fun openFollowingRedirects(
         startUrl: String,
@@ -317,7 +223,9 @@ class LiveStreamProxy {
         cookies: CookieManager,
         connectMs: Int,
         readMs: Int,
-        accept: String
+        accept: String,
+        acceptEncoding: String,
+        extraReqHeaders: Map<String, String> = emptyMap()
     ): OpenResp? {
         var cur = startUrl
         for (hop in 0..6) {
@@ -329,12 +237,15 @@ class LiveStreamProxy {
                     readTimeout = readMs
                     setRequestProperty("User-Agent", ua)
                     setRequestProperty("Accept", accept)
-                    setRequestProperty("Accept-Encoding", "identity")
+                    setRequestProperty("Accept-Encoding", acceptEncoding)
                     setRequestProperty("Cache-Control", "no-cache")
                     setRequestProperty("Pragma", "no-cache")
                     setRequestProperty("Connection", "keep-alive")
                     for ((k, v) in headers) {
                         if (!k.equals("User-Agent", ignoreCase = true)) setRequestProperty(k, v)
+                    }
+                    for ((k, v) in extraReqHeaders) {
+                        setRequestProperty(k, v)
                     }
                     try {
                         val uri = URI(cur)
@@ -364,474 +275,663 @@ class LiveStreamProxy {
         return null
     }
 
-    private fun readTextBounded(inp: InputStream, stopCheck: () -> Boolean, maxBytes: Int = 512 * 1024): String {
-        val baos = ByteArrayOutputStream()
-        val buf = ByteArray(8192)
-        var total = 0
-        while (!stopCheck() && total < maxBytes) {
-            val n = inp.read(buf)
-            if (n <= 0) break
-            baos.write(buf, 0, n)
-            total += n
-        }
-        return baos.toString("UTF-8")
-    }
-
-    private fun pickBestVariant(body: String, baseUrl: String): String? {
-        var bestUrl: String? = null
-        var bestBw = -1L
-        var pendingBw = -1L
-        for (rawLine in body.lineSequence()) {
-            val line = rawLine.trim()
-            if (line.isEmpty()) continue
-            if (line.startsWith("#EXT-X-STREAM-INF", ignoreCase = true)) {
-                val m = BW_RE.find(line)
-                pendingBw = m?.groupValues?.get(1)?.toLongOrNull() ?: 0L
-            } else if (!line.startsWith("#") && pendingBw >= 0L) {
-                if (pendingBw >= bestBw) {
-                    bestBw = pendingBw
-                    bestUrl = resolveUri(baseUrl, line)
-                }
-                pendingBw = -1L
+    private fun readTextBounded(conn: HttpURLConnection, stopCheck: () -> Boolean, maxBytes: Int = 512 * 1024): String {
+        val raw = conn.inputStream
+        val enc = conn.contentEncoding?.lowercase(Locale.ROOT).orEmpty()
+        val inp: InputStream = if ("gzip" in enc) GZIPInputStream(raw) else raw
+        return inp.use { stream ->
+            val baos = ByteArrayOutputStream(16 * 1024)
+            val buf = ByteArray(8192)
+            var total = 0
+            while (!stopCheck() && total < maxBytes) {
+                val n = stream.read(buf)
+                if (n <= 0) break
+                baos.write(buf, 0, n)
+                total += n
             }
+            baos.toString("UTF-8")
         }
-        return bestUrl
     }
-
-    private fun parseMediaPlaylist(body: String, finalUrl: String, fallbackTd: Int = 6): ParsedPlaylist {
-        var td = fallbackTd
-        var seq = -1L
-        val segs = ArrayList<String>()
-        var expectUri = false
-        for (rawLine in body.lineSequence()) {
-            val line = rawLine.trim()
-            if (line.isEmpty()) continue
-            when {
-                line.startsWith("#EXT-X-TARGETDURATION:", ignoreCase = true) -> {
-                    td = line.substringAfter(':').trim().toDoubleOrNull()?.toInt()?.coerceIn(2, 15) ?: td
-                }
-                line.startsWith("#EXT-X-MEDIA-SEQUENCE:", ignoreCase = true) -> {
-                    seq = line.substringAfter(':').trim().toLongOrNull() ?: seq
-                }
-                line.startsWith("#EXTINF:", ignoreCase = true) -> {
-                    expectUri = true
-                }
-                !line.startsWith("#") && expectUri -> {
-                    segs.add(resolveUri(finalUrl, line))
-                    expectUri = false
-                }
-            }
-        }
-        return ParsedPlaylist(finalUrl, td, seq, segs)
-    }
-
-    private fun shouldBypassPlaylist(body: String): Boolean =
-        body.contains("#EXT-X-KEY", ignoreCase = true) ||
-            body.contains("#EXT-X-MAP", ignoreCase = true) ||
-            body.contains("#EXT-X-BYTERANGE", ignoreCase = true) ||
-            body.contains("#EXT-X-ENDLIST", ignoreCase = true) ||
-            (body.contains("#EXT-X-MEDIA:", ignoreCase = true) && body.contains("TYPE=AUDIO", ignoreCase = true))
 
     private interface Session {
         val id: String
         fun start()
         fun stop()
-        fun handle(method: String, path: String, out: OutputStream)
+        fun handle(method: String, path: String, reqHeaders: Map<String, String>, out: OutputStream)
     }
 
     /**
-     * Sessione HLS → MPEG-TS continuo:
-     * scarica e verifica i segmenti HLS in ordine strettamente crescente (URL + Media-Sequence + PTS video)
-     * e li immette in un flusso video/mp2t continuo con buffer RAM fino a ~20 MB.
+     * Sessione HLS pass-through validante (/hls/<id>/stream.m3u8, /hls/<id>/pl/<tok>.m3u8, /hls/<id>/res/<tok>):
+     * - Preserva intatti tutti i tag HLS RFC 8216 (#EXT-X-MEDIA-SEQUENCE, #EXT-X-KEY, #EXT-X-MAP, multi-audio)
+     * - Blocca regressioni di sequenza (niente salti indietro!)
+     * - Rinnova silenziosamente token/redirect 302 dall'URL radice su 401/403/404/410/429/509 o playlist ferma
+     * - Ruota User-Agent su 403/429/509 (linee condivise)
+     * - Prefetch singolo-volo in RAM dell'ultimo segmento
      */
-    private inner class HlsToTsSession(
+    private inner class HlsProxySession(
         override val id: String,
+        private val localPort: Int,
         private val entryUrl: String,
         primaryUa: String,
-        private val headers: Map<String, String>,
-        private val cookies: CookieManager,
-        private val initialPlaylist: ParsedPlaylist
+        private val headers: Map<String, String>
     ) : Session {
-        @Volatile private var stopped = false
-        @Volatile private var upstreamDead = false
-        @Volatile private var activeConn: HttpURLConnection? = null
-        @Volatile private var servedClientCount = 0
-        @Volatile private var cachedPat: ByteArray? = null
-        @Volatile private var cachedPmt: ByteArray? = null
-        private var worker: Thread? = null
 
+        private data class ResEntry(
+            val upstreamUrl: String,
+            val trackKey: String,
+            val segSeq: Long,
+            val isSegment: Boolean
+        )
+
+        private data class CachedSeg(val bytes: ByteArray, val contentType: String)
+
+        private class TrackState(var upstreamUrl: String, val variantIndex: Int = -1) {
+            var activeUrl: String = upstreamUrl
+            var lastGoodSeq: Long = -1L
+            var lastGoodLastSegKey: String = ""
+            var lastGoodBody: ByteArray? = null
+            var lastTargetDurationSec: Int = 6
+            var lastAdvancedAt: Long = System.currentTimeMillis()
+            var isVod: Boolean = false
+            // Mappa seq -> upstreamUrl e filename -> upstreamUrl dell'ultima playlist valida (per recupero 403/404 segmento)
+            var latestSeqMap: Map<Long, String> = emptyMap()
+            var latestNameMap: Map<String, String> = emptyMap()
+        }
+
+        private data class MediaValidation(
+            val ok: Boolean,
+            val isVod: Boolean,
+            val targetDurationSec: Int,
+            val mediaSequence: Long,
+            val segUrls: List<String>,
+            val rewrittenBytes: ByteArray
+        )
+
+        @Volatile private var stopped = false
+        private val cookies = CookieManager(null, CookiePolicy.ACCEPT_ALL)
         private val uaRing = buildUaRing(primaryUa)
-        private var uaIdx = 0
+        @Volatile private var uaIdx = 0
         private val curUa: String get() = uaRing[uaIdx % uaRing.size]
         private fun rotateUa() { uaIdx = (uaIdx + 1) % uaRing.size }
 
-        private val queue = LinkedBlockingQueue<ByteArray>(HLS_QUEUE_CHUNKS)
-        private val firstDataLatch = CountDownLatch(1)
-        private val seenExactUrls = LinkedHashSet<String>()
-        private val seenHashes = LinkedHashSet<Long>()
-
-        private fun capturePatPmt(bytes: ByteArray) {
-            val n = minOf(bytes.size, TS_PACKET_SIZE * 64)
-            var off = 0
-            while (off + TS_PACKET_SIZE < n) {
-                if (bytes[off].toInt() == 0x47 && bytes[off + TS_PACKET_SIZE].toInt() == 0x47) break
-                off++
-            }
-            var pmtPid = -1
-            while (off + TS_PACKET_SIZE <= n) {
-                if (bytes[off].toInt() != 0x47) { off++; continue }
-                val pid = packetPid(bytes, off)
-                if (pid == 0) {
-                    cachedPat = bytes.copyOfRange(off, off + TS_PACKET_SIZE)
-                    val found = extractPmtPidFromPat(bytes, off)
-                    if (found > 0) pmtPid = found
-                } else if (pmtPid > 0 && pid == pmtPid) {
-                    cachedPmt = bytes.copyOfRange(off, off + TS_PACKET_SIZE)
-                    return
-                }
-                off += TS_PACKET_SIZE
-            }
+        private val tokSeq = AtomicInteger(0)
+        private val tracks = ConcurrentHashMap<String, TrackState>()
+        private val resLock = Any()
+        private val resByToken = object : LinkedHashMap<String, ResEntry>(128, 0.75f, true) {
+            override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, ResEntry>?): Boolean =
+                size > MAX_RES_MAP
+        }
+        private val tokenByUrl = object : LinkedHashMap<String, String>(128, 0.75f, true) {
+            override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, String>?): Boolean =
+                size > MAX_RES_MAP
         }
 
+        private val cacheLock = Any()
+        private val segCache = LinkedHashMap<String, CachedSeg>(16, 0.75f, true)
+        private var segCacheBytes = 0
+
         override fun start() {
-            worker = Thread({ runProducer() }, "pez8-hls2ts-$id").apply {
-                isDaemon = true
-                priority = Thread.NORM_PRIORITY
-                start()
-            }
+            tracks["root"] = TrackState(entryUrl)
         }
 
         override fun stop() {
             stopped = true
-            try { activeConn?.disconnect() } catch (_: Throwable) {}
-            worker?.interrupt()
-            queue.clear()
-            firstDataLatch.countDown()
+            synchronized(cacheLock) {
+                segCache.clear()
+                segCacheBytes = 0
+            }
         }
 
-        private fun rememberUrl(u: String) {
-            seenExactUrls.add(u)
-            if (seenExactUrls.size > HLS_SEEN_MAX) seenExactUrls.iterator().let { it.next(); it.remove() }
-        }
+        private fun basePrefix(): String = "http://127.0.0.1:$localPort/hls/$id"
 
-        private fun rememberHash(h: Long) {
-            seenHashes.add(h)
-            if (seenHashes.size > HLS_SEEN_MAX) seenHashes.iterator().let { it.next(); it.remove() }
-        }
-
-        private fun enqueueBytes(bytes: ByteArray) {
-            if (bytes.isEmpty() || stopped) return
-            var off = 0
-            while (off < bytes.size && !stopped) {
-                val end = minOf(bytes.size, off + CHUNK_SIZE)
-                val chunk = bytes.copyOfRange(off, end)
-                firstDataLatch.countDown()
-                while (!stopped) {
-                    if (queue.offer(chunk, 250, TimeUnit.MILLISECONDS)) break
+        private fun registerResource(upstreamUrl: String, trackKey: String, segSeq: Long, isSegment: Boolean): String {
+            synchronized(resLock) {
+                val existing = tokenByUrl[upstreamUrl]
+                if (existing != null) {
+                    resByToken[existing] = ResEntry(upstreamUrl, trackKey, segSeq, isSegment)
+                    return existing
                 }
-                off = end
+                val tok = "r${tokSeq.incrementAndGet()}"
+                tokenByUrl[upstreamUrl] = tok
+                resByToken[tok] = ResEntry(upstreamUrl, trackKey, segSeq, isSegment)
+                return tok
             }
         }
 
-        private fun readBytes(inp: InputStream, maxBytes: Int = 16 * 1024 * 1024): ByteArray? {
-            val baos = ByteArrayOutputStream(256 * 1024)
-            val buf = ByteArray(16 * 1024)
-            var total = 0
-            while (!stopped) {
-                val n = inp.read(buf)
-                if (n <= 0) break
-                total += n
-                if (total > maxBytes) return null
-                baos.write(buf, 0, n)
+        private fun registerSubPlaylist(upstreamUrl: String, variantIndex: Int = -1): String {
+            synchronized(resLock) {
+                val existing = tokenByUrl["pl:$upstreamUrl"]
+                if (existing != null && tracks.containsKey(existing)) return existing
+                val tok = "p${tokSeq.incrementAndGet()}"
+                tokenByUrl["pl:$upstreamUrl"] = tok
+                tracks[tok] = TrackState(upstreamUrl, variantIndex)
+                return tok
             }
-            return if (stopped || total == 0) null else baos.toByteArray()
         }
 
-        private fun downloadSegment(url: String): Pair<Int, ByteArray?> {
+        private fun lookupResource(tok: String): ResEntry? = synchronized(resLock) { resByToken[tok] }
+
+        private fun getCachedSeg(url: String): CachedSeg? = synchronized(cacheLock) { segCache[url] }
+
+        private fun putCachedSeg(url: String, seg: CachedSeg) {
+            if (seg.bytes.size > MAX_CACHEABLE_SEG_BYTES) return
+            synchronized(cacheLock) {
+                segCache.remove(url)?.let { segCacheBytes -= it.bytes.size }
+                segCache[url] = seg
+                segCacheBytes += seg.bytes.size
+                val it = segCache.entries.iterator()
+                while ((segCache.size > MAX_SEG_CACHE_ITEMS || segCacheBytes > MAX_SEG_CACHE_BYTES) && it.hasNext()) {
+                    val old = it.next()
+                    if (old.key == url) continue
+                    segCacheBytes -= old.value.bytes.size
+                    it.remove()
+                }
+            }
+        }
+
+        private fun fetchPlaylistRaw(url: String): Triple<Int, String, String> {
             val resp = openFollowingRedirects(
-                url, curUa, headers, cookies,
-                connectMs = 5_000, readMs = 8_000, accept = "*/*"
-            ) ?: return 0 to null
-            activeConn = resp.conn
+                startUrl = url,
+                ua = curUa,
+                headers = headers,
+                cookies = cookies,
+                connectMs = 5_000,
+                readMs = 7_000,
+                accept = "application/vnd.apple.mpegurl, application/x-mpegURL, */*",
+                acceptEncoding = "gzip"
+            ) ?: return Triple(0, url, "")
             return try {
-                if (resp.code !in 200..299) {
-                    resp.code to null
-                } else {
-                    val data = resp.conn.inputStream.use { readBytes(it) }
-                    resp.code to data
-                }
-            } catch (_: Throwable) {
-                resp.code to null
-            } finally {
-                try { resp.conn.disconnect() } catch (_: Throwable) {}
-                activeConn = null
-            }
-        }
-
-        private fun fetchPlaylist(url: String, fallbackTd: Int): Pair<Int, ParsedPlaylist?> {
-            var cur = url
-            for (hop in 0..2) {
-                val resp = openFollowingRedirects(
-                    cur, curUa, headers, cookies,
-                    connectMs = 5_000, readMs = 7_000,
-                    accept = "application/vnd.apple.mpegurl, application/x-mpegURL, */*"
-                ) ?: return 0 to null
-                activeConn = resp.conn
                 val code = resp.code
                 val finalUrl = resp.finalUrl
-                val body = try {
-                    if (code in 200..299) resp.conn.inputStream.use { readTextBounded(it, { stopped }) } else ""
-                } catch (_: Throwable) {
-                    ""
-                } finally {
-                    try { resp.conn.disconnect() } catch (_: Throwable) {}
-                    activeConn = null
-                }
-                if (code !in 200..299 || !body.contains("#EXTM3U", ignoreCase = true)) {
-                    return code to null
-                }
-                if (body.contains("#EXT-X-STREAM-INF", ignoreCase = true)) {
-                    val best = pickBestVariant(body, finalUrl) ?: return code to null
-                    cur = best
-                    continue
-                }
-                return code to parseMediaPlaylist(body, finalUrl, fallbackTd)
+                val body = if (code in 200..299) readTextBounded(resp.conn, { stopped }) else ""
+                Triple(code, finalUrl, body)
+            } catch (_: Throwable) {
+                Triple(0, resp.finalUrl, "")
+            } finally {
+                try { resp.conn.disconnect() } catch (_: Throwable) {}
             }
-            return 0 to null
         }
 
-        private fun runProducer() {
-            var variantUrl: String? = initialPlaylist.finalUrl
-            var targetDurationSec = initialPlaylist.targetDurationSec
-            var pendingInitial: ParsedPlaylist? = initialPlaylist
-            var forceReResolve = false
-            var justReResolved = false
-            var highestMediaSeq = -1L
-            var lastDeliveredVideoPts = -1L
-            var deliveredAny = false
-            var lastNewSegAt = System.currentTimeMillis()
-            var lastSuccessAt = System.currentTimeMillis()
-            var consecSegErrors = 0
-
-            while (!stopped) {
-                // Se abbiamo già >= 75% della coda piena (~7.5 MB in anticipo), aspetta che il player dreni un po'
-                if (pendingInitial == null && queue.size >= (HLS_QUEUE_CHUNKS * 3) / 4) {
-                    try { Thread.sleep(350) } catch (_: InterruptedException) { break }
-                    continue
-                }
-
-                val pl: ParsedPlaylist?
-                if (pendingInitial != null) {
-                    pl = pendingInitial
-                    pendingInitial = null
+        private fun rewriteUriAttrs(line: String, baseUrl: String, trackKey: String, asPlaylist: Boolean): String {
+            return URI_ATTR_RE.replace(line) { m ->
+                val rawUri = m.groupValues[1].ifEmpty { m.groupValues[2] }
+                val abs = resolveUri(baseUrl, rawUri)
+                val localUrl = if (asPlaylist) {
+                    val tok = registerSubPlaylist(abs)
+                    "${basePrefix()}/pl/$tok.m3u8"
                 } else {
-                    val fetchUrl = if (forceReResolve || variantUrl == null) entryUrl else variantUrl
-                    val wasRoot = (fetchUrl == entryUrl)
-                    val (code, fetched) = fetchPlaylist(fetchUrl, targetDurationSec)
-                    if (fetched == null || fetched.segments.isEmpty()) {
+                    val tok = registerResource(abs, trackKey, -1L, isSegment = false)
+                    "${basePrefix()}/res/$tok"
+                }
+                "URI=\"$localUrl\""
+            }
+        }
+
+        private fun extractMasterVariants(body: String, baseUrl: String): List<String> {
+            val out = ArrayList<String>()
+            var nextIsVariant = false
+            for (rawLine in body.lineSequence()) {
+                val trimmed = rawLine.trim()
+                if (trimmed.isEmpty()) continue
+                when {
+                    trimmed.startsWith("#EXT-X-STREAM-INF", ignoreCase = true) -> nextIsVariant = true
+                    trimmed.startsWith("#") -> {}
+                    nextIsVariant -> {
+                        out.add(resolveUri(baseUrl, trimmed))
+                        nextIsVariant = false
+                    }
+                }
+            }
+            return out
+        }
+
+        private fun refreshVariantFromMaster(variantIndex: Int): String? {
+            if (variantIndex < 0) return null
+            val (code, finalUrl, body) = fetchPlaylistRaw(entryUrl)
+            if (code !in 200..299 || !body.contains("#EXT-X-STREAM-INF", ignoreCase = true)) return null
+            val vars = extractMasterVariants(body, finalUrl)
+            if (vars.isEmpty()) return null
+            return vars.getOrElse(variantIndex) { vars.last() }
+        }
+
+        private fun rewriteMasterPlaylist(body: String, baseUrl: String): ByteArray {
+            val sb = StringBuilder(body.length + 512)
+            var nextIsVariant = false
+            var varIdx = 0
+            for (rawLine in body.lineSequence()) {
+                val line = rawLine.trimEnd('\r')
+                val trimmed = line.trim()
+                if (trimmed.isEmpty()) continue
+                when {
+                    trimmed.startsWith("#EXT-X-STREAM-INF", ignoreCase = true) -> {
+                        sb.append(trimmed).append('\n')
+                        nextIsVariant = true
+                    }
+                    trimmed.startsWith("#EXT-X-MEDIA", ignoreCase = true) ||
+                        trimmed.startsWith("#EXT-X-I-FRAME-STREAM-INF", ignoreCase = true) -> {
+                        sb.append(rewriteUriAttrs(trimmed, baseUrl, "root", asPlaylist = true)).append('\n')
+                        nextIsVariant = false
+                    }
+                    trimmed.startsWith("#") -> {
+                        sb.append(trimmed).append('\n')
+                    }
+                    nextIsVariant -> {
+                        val abs = resolveUri(baseUrl, trimmed)
+                        val tok = registerSubPlaylist(abs, varIdx++)
+                        sb.append("${basePrefix()}/pl/$tok.m3u8").append('\n')
+                        nextIsVariant = false
+                    }
+                    else -> {
+                        val abs = resolveUri(baseUrl, trimmed)
+                        val tok = registerSubPlaylist(abs)
+                        sb.append("${basePrefix()}/pl/$tok.m3u8").append('\n')
+                    }
+                }
+            }
+            return sb.toString().toByteArray(Charsets.UTF_8)
+        }
+
+        private fun parseAndRewriteMediaPlaylist(body: String, baseUrl: String, trackKey: String): MediaValidation {
+            var td = 6
+            var seq = -1L
+            var isVod = false
+            val segUrls = ArrayList<String>()
+            val sb = StringBuilder(body.length + 1024)
+            var expectSeg = false
+            var segIndex = 0
+            var sawExtM3u = false
+
+            for (rawLine in body.lineSequence()) {
+                val trimmed = rawLine.trim()
+                if (trimmed.isEmpty()) continue
+                when {
+                    trimmed.startsWith("#EXTM3U", ignoreCase = true) -> {
+                        sawExtM3u = true
+                        sb.append(trimmed).append('\n')
+                    }
+                    trimmed.startsWith("#EXT-X-TARGETDURATION:", ignoreCase = true) -> {
+                        val v = trimmed.substringAfter(':').trim().toDoubleOrNull()?.toInt()
+                        if (v != null && v in 1..60) td = v
+                        sb.append(trimmed).append('\n')
+                    }
+                    trimmed.startsWith("#EXT-X-MEDIA-SEQUENCE:", ignoreCase = true) -> {
+                        seq = trimmed.substringAfter(':').trim().toLongOrNull() ?: seq
+                        sb.append(trimmed).append('\n')
+                    }
+                    trimmed.startsWith("#EXT-X-ENDLIST", ignoreCase = true) -> {
+                        isVod = true
+                        sb.append(trimmed).append('\n')
+                    }
+                    trimmed.startsWith("#EXT-X-KEY", ignoreCase = true) ||
+                        trimmed.startsWith("#EXT-X-MAP", ignoreCase = true) -> {
+                        sb.append(rewriteUriAttrs(trimmed, baseUrl, trackKey, asPlaylist = false)).append('\n')
+                    }
+                    trimmed.startsWith("#EXTINF:", ignoreCase = true) -> {
+                        expectSeg = true
+                        sb.append(trimmed).append('\n')
+                    }
+                    trimmed.startsWith("#") -> {
+                        sb.append(trimmed).append('\n')
+                    }
+                    expectSeg -> {
+                        val abs = resolveUri(baseUrl, trimmed)
+                        val segSeq = if (seq >= 0L) seq + segIndex else -1L
+                        segIndex++
+                        segUrls.add(abs)
+                        val tok = registerResource(abs, trackKey, segSeq, isSegment = true)
+                        sb.append("${basePrefix()}/res/$tok").append('\n')
+                        expectSeg = false
+                    }
+                }
+            }
+            val ok = sawExtM3u && segUrls.isNotEmpty()
+            return MediaValidation(
+                ok = ok,
+                isVod = isVod,
+                targetDurationSec = td,
+                mediaSequence = seq,
+                segUrls = segUrls,
+                rewrittenBytes = sb.toString().toByteArray(Charsets.UTF_8)
+            )
+        }
+
+        /** Aggiorna una traccia playlist (con retry/root-refresh e guardia anti-regressione). */
+        private fun refreshTrackPlaylist(trackKey: String, forceRoot: Boolean): Pair<Int, ByteArray?> {
+            val st = tracks[trackKey] ?: return 404 to null
+            synchronized(st) {
+                var tryRoot = forceRoot
+                var lastCode = 502
+
+                for (attempt in 0..2) {
+                    if (stopped) return 503 to null
+                    if (tryRoot && trackKey != "root" && st.variantIndex >= 0) {
+                        val freshVar = refreshVariantFromMaster(st.variantIndex)
+                        if (freshVar != null) {
+                            st.upstreamUrl = freshVar
+                            st.activeUrl = freshVar
+                        }
+                    }
+                    val fetchUrl = if (tryRoot) st.upstreamUrl else st.activeUrl
+                    val (code, finalUrl, body) = fetchPlaylistRaw(fetchUrl)
+                    lastCode = if (code > 0) code else 502
+
+                    val validM3u = code in 200..299 && body.contains("#EXTM3U", ignoreCase = true)
+                    if (!validM3u) {
                         if (code in listOf(401, 403, 404, 410, 429, 509)) {
                             try { cookies.cookieStore.removeAll() } catch (_: Throwable) {}
                         }
                         if (code in listOf(403, 429, 509)) rotateUa()
-                        if (!wasRoot) {
-                            variantUrl = null
-                            forceReResolve = true
+                        if (!tryRoot) {
+                            tryRoot = true
+                            st.activeUrl = st.upstreamUrl
                             continue
                         }
-                        if (System.currentTimeMillis() - lastSuccessAt > 25_000L) {
-                            upstreamDead = true
-                            break
-                        }
-                        try { Thread.sleep(600) } catch (_: InterruptedException) { break }
-                        continue
-                    }
-                    variantUrl = fetched.finalUrl
-                    justReResolved = forceReResolve
-                    forceReResolve = false
-                    pl = fetched
-                }
-
-                lastSuccessAt = System.currentTimeMillis()
-                targetDurationSec = pl.targetDurationSec
-                val segs = pl.segments
-                val baseSeq = pl.mediaSequence
-
-                // Selezione rigorosa dell'indice di partenza:
-                // 1) al primo avvio partiamo dagli ultimi 3 segmenti e MARCAMO SUBITO come già visti quelli precedenti
-                // 2) dopo un cambio route/encoder con reset di #EXT-X-MEDIA-SEQUENCE prendiamo solo gli ultimi 2 (live edge)
-                val startIdx = when {
-                    !deliveredAny && segs.size > 3 -> {
-                        val s = segs.size - 3
-                        for (k in 0 until s) rememberUrl(segs[k])
-                        if (baseSeq >= 0L) highestMediaSeq = baseSeq + s - 1L
-                        s
-                    }
-                    justReResolved && baseSeq >= 0L && highestMediaSeq >= 0L &&
-                        kotlin.math.abs((baseSeq + segs.size - 1L) - highestMediaSeq) > 40L -> {
-                        val s = (segs.size - 2).coerceAtLeast(0)
-                        for (k in 0 until s) rememberUrl(segs[k])
-                        highestMediaSeq = baseSeq + s - 1L
-                        s
-                    }
-                    else -> 0
-                }
-                val sameSeqSpace = baseSeq >= 0L && highestMediaSeq >= 0L &&
-                    kotlin.math.abs((baseSeq + segs.size - 1L) - highestMediaSeq) <= 40L
-
-                var added = 0
-                var authErrorOnSeg = false
-
-                for (i in startIdx until segs.size) {
-                    if (stopped) break
-                    val segUrl = segs[i]
-                    val segSeq = if (baseSeq >= 0L) baseSeq + i else -1L
-
-                    // Blocco 1: URL esatto già elaborato
-                    if (segUrl in seenExactUrls) continue
-                    // Blocco 2: #EXT-X-MEDIA-SEQUENCE strettamente crescente (mai tornare indietro!)
-                    if (sameSeqSpace && segSeq >= 0L && segSeq <= highestMediaSeq) {
-                        rememberUrl(segUrl)
-                        continue
-                    }
-
-                    val (segCode, rawBytes) = downloadSegment(segUrl)
-                    if (rawBytes == null || rawBytes.isEmpty()) {
-                        if (segCode == 404 || segCode == 410) {
-                            rememberUrl(segUrl)
-                            if (i < segs.lastIndex) continue // segmento scaduto: prova subito il successivo
-                            authErrorOnSeg = true
-                            break
-                        }
-                        if (segCode in listOf(401, 403, 429, 509)) {
-                            if (segCode in listOf(403, 429, 509)) rotateUa()
-                            authErrorOnSeg = true
-                            break
-                        }
-                        continue
-                    }
-
-                    // Mai iniettare pagine HTML o risposte corrotte (es. HTTP 200 di errore) dentro il demuxer TS
-                    if (!isValidMpegTs(rawBytes)) {
-                        rememberUrl(segUrl)
-                        authErrorOnSeg = true
-                        break
-                    }
-
-                    rememberUrl(segUrl)
-                    if (segSeq > highestMediaSeq) highestMediaSeq = segSeq
-
-                    // Blocco 3: impronta contenuto duplicata
-                    val fp = contentFingerprint(rawBytes)
-                    if (fp in seenHashes) continue
-                    rememberHash(fp)
-
-                    // Blocco 4: controllo timestamp PTS video a 33 bit dentro i pacchetti MPEG-TS
-                    val (firstPts, maxPts) = scanSegmentPts(rawBytes)
-                    var toSend = rawBytes
-                    if (lastDeliveredVideoPts >= 0L && maxPts >= 0L) {
-                        val diffEnd = ptsDiff(maxPts, lastDeliveredVideoPts)
-                        if (diffEnd <= 0L && diffEnd > -(180L * PTS_CLOCK)) {
-                            // Intero segmento nel passato rispetto a quanto già consegnato: scarta!
+                        if (code in listOf(403, 429, 509) && attempt < 2) {
                             continue
                         }
-                        if (firstPts >= 0L && diffEnd > PTS_CLOCK) {
-                            val diffStart = ptsDiff(firstPts, lastDeliveredVideoPts)
-                            if (diffStart < -(PTS_CLOCK / 2L) && diffStart > -(60L * PTS_CLOCK)) {
-                                // Sovrapposizione parziale dopo cambio edge: taglia fino al primo IDR oltre lastDeliveredVideoPts
-                                val trimmed = trimSegmentBeforePts(rawBytes, lastDeliveredVideoPts)
-                                if (trimmed.size < TS_PACKET_SIZE * 20) continue
-                                toSend = trimmed
-                            }
+                        // Se la playlist è già partita e ha solo un blip transitorio, serviamo l'ultima buona per <= 8 s
+                        val cached = st.lastGoodBody
+                        if (cached != null && !st.isVod && System.currentTimeMillis() - st.lastAdvancedAt < 8_000L) {
+                            return 200 to cached
                         }
+                        val retCode = if (code in listOf(401, 403, 404, 410)) code else 503
+                        return retCode to null
                     }
 
-                    capturePatPmt(toSend)
-                    if (maxPts >= 0L) lastDeliveredVideoPts = maxPts
-                    deliveredAny = true
-                    consecSegErrors = 0
-                    enqueueBytes(toSend)
-                    added++
-                    lastNewSegAt = System.currentTimeMillis()
-                }
-
-                justReResolved = false
-
-                if (authErrorOnSeg) {
-                    consecSegErrors++
-                    variantUrl = null
-                    forceReResolve = true
-                    try { cookies.cookieStore.removeAll() } catch (_: Throwable) {}
-                    if ((!deliveredAny && consecSegErrors >= 3) ||
-                        consecSegErrors >= 8 ||
-                        (System.currentTimeMillis() - lastNewSegAt > 25_000L)
-                    ) {
-                        upstreamDead = true
-                        break
+                    // Master playlist (multi-bitrate / multi-audio): riscrivi tutte le varianti/rendition
+                    if (body.contains("#EXT-X-STREAM-INF", ignoreCase = true)) {
+                        st.activeUrl = finalUrl
+                        return 200 to rewriteMasterPlaylist(body, finalUrl)
                     }
-                    try { Thread.sleep(300) } catch (_: InterruptedException) { break }
-                    continue
-                }
 
-                val staleMs = System.currentTimeMillis() - lastNewSegAt
-                val staleLimit = maxOf(3_500L, targetDurationSec * 1_000L)
-                if (added == 0 && staleMs >= staleLimit) {
-                    // Playlist ferma / token scaduto: rinnova subito dall'URL originale mentre il buffer RAM copre l'attesa
-                    variantUrl = null
-                    forceReResolve = true
-                    if (staleMs > 28_000L) {
-                        upstreamDead = true
-                        break
+                    val parsed = parseAndRewriteMediaPlaylist(body, finalUrl, trackKey)
+                    if (!parsed.ok) {
+                        if (!tryRoot) {
+                            tryRoot = true
+                            st.activeUrl = st.upstreamUrl
+                            continue
+                        }
+                        return 502 to null
                     }
-                    try { Thread.sleep(350) } catch (_: InterruptedException) { break }
-                    continue
-                }
 
-                val sleepMs = if (added > 0) {
-                    (targetDurationSec * 400L).coerceIn(800L, 2_500L)
-                } else {
-                    700L
+                    val now = System.currentTimeMillis()
+                    val newSeq = parsed.mediaSequence
+                    val lastSegKey = segFileKey(parsed.segUrls.last())
+
+                    // GUARDIA ANTI-SALTI INDIETRO: mai restituire una sequenza precedente a quella già consegnata!
+                    if (!parsed.isVod && st.lastGoodSeq >= 0L && newSeq >= 0L && newSeq < st.lastGoodSeq) {
+                        val regression = st.lastGoodSeq - newSeq
+                        if (!tryRoot) {
+                            try { cookies.cookieStore.removeAll() } catch (_: Throwable) {}
+                            rotateUa()
+                            tryRoot = true
+                            st.activeUrl = st.upstreamUrl
+                            continue
+                        }
+                        if (regression <= 25L && st.lastGoodBody != null && now - st.lastAdvancedAt < 12_000L) {
+                            return 200 to st.lastGoodBody
+                        }
+                        return 503 to null
+                    }
+
+                    // Controllo playlist ferma (token scaduto / edge congelato): rinnova dalla radice prima del rebuffer!
+                    val advanced = st.lastGoodBody == null ||
+                        parsed.isVod ||
+                        (newSeq >= 0L && st.lastGoodSeq >= 0L && newSeq > st.lastGoodSeq) ||
+                        (lastSegKey.isNotEmpty() && lastSegKey != st.lastGoodLastSegKey)
+
+                    if (!advanced && !parsed.isVod) {
+                        val staleMs = now - st.lastAdvancedAt
+                        val staleTrigger = maxOf(7_000L, (st.lastTargetDurationSec * 1500L))
+                        if (staleMs >= staleTrigger && !tryRoot) {
+                            try { cookies.cookieStore.removeAll() } catch (_: Throwable) {}
+                            rotateUa()
+                            tryRoot = true
+                            st.activeUrl = st.upstreamUrl
+                            continue
+                        }
+                        if (staleMs > 20_000L) {
+                            return 503 to null
+                        }
+                    } else {
+                        st.lastAdvancedAt = now
+                    }
+
+                    // Aggiorna stato traccia + indici per recupero rapido dei segmenti su 403/404
+                    st.activeUrl = finalUrl
+                    st.isVod = parsed.isVod
+                    st.lastTargetDurationSec = parsed.targetDurationSec
+                    if (newSeq > st.lastGoodSeq) st.lastGoodSeq = newSeq
+                    if (lastSegKey.isNotEmpty()) st.lastGoodLastSegKey = lastSegKey
+                    st.lastGoodBody = parsed.rewrittenBytes
+
+                    val seqMap = HashMap<Long, String>(parsed.segUrls.size * 2)
+                    val nameMap = HashMap<String, String>(parsed.segUrls.size * 2)
+                    for (i in parsed.segUrls.indices) {
+                        val u = parsed.segUrls[i]
+                        if (newSeq >= 0L) seqMap[newSeq + i] = u
+                        val fn = segFileKey(u)
+                        if (fn.isNotEmpty()) nameMap[fn] = u
+                    }
+                    st.latestSeqMap = seqMap
+                    st.latestNameMap = nameMap
+                    return 200 to parsed.rewrittenBytes
                 }
-                try { Thread.sleep(sleepMs) } catch (_: InterruptedException) { break }
+                return lastCode to null
             }
-            upstreamDead = true
-            firstDataLatch.countDown()
         }
 
-        override fun handle(method: String, path: String, out: OutputStream) {
-            try { firstDataLatch.await(12, TimeUnit.SECONDS) } catch (_: InterruptedException) {}
-            if (stopped || (upstreamDead && queue.isEmpty())) {
-                writeSimple(out, 503, "Service Unavailable")
+        private fun handleResource(
+            method: String,
+            tok: String,
+            reqHeaders: Map<String, String>,
+            out: OutputStream
+        ) {
+            val entry = lookupResource(tok)
+            if (entry == null) {
+                writeSimple(out, 404, "Not Found")
                 return
             }
-            val hdr = "HTTP/1.1 200 OK\r\n" +
-                "Content-Type: video/mp2t\r\n" +
+            val rangeHdr = reqHeaders["range"]
+            val canUseCache = entry.isSegment && rangeHdr.isNullOrEmpty() && !method.equals("HEAD", ignoreCase = true)
+
+            if (canUseCache) {
+                getCachedSeg(entry.upstreamUrl)?.let { cached ->
+                    writeBinaryResponse(out, 200, cached.contentType, cached.bytes)
+                    return
+                }
+            }
+
+            var targetUrl = entry.upstreamUrl
+            for (attempt in 0..1) {
+                if (stopped) return
+                val extra = if (!rangeHdr.isNullOrEmpty()) mapOf("Range" to rangeHdr) else emptyMap()
+                val resp = openFollowingRedirects(
+                    startUrl = targetUrl,
+                    ua = curUa,
+                    headers = headers,
+                    cookies = cookies,
+                    connectMs = 5_000,
+                    readMs = 10_000,
+                    accept = "*/*",
+                    acceptEncoding = "identity",
+                    extraReqHeaders = extra
+                )
+                if (resp == null) {
+                    if (attempt == 0 && entry.isSegment) {
+                        val alt = tryRecoverSegmentUrl(entry)
+                        if (alt != null) { targetUrl = alt; continue }
+                    }
+                    writeSimple(out, 502, "Bad Gateway")
+                    return
+                }
+                try {
+                    val code = resp.code
+                    if (code !in 200..299) {
+                        if (attempt == 0 && entry.isSegment && code in listOf(401, 403, 404, 410, 429, 509)) {
+                            if (code in listOf(403, 429, 509)) rotateUa()
+                            val alt = tryRecoverSegmentUrl(entry)
+                            if (alt != null) {
+                                targetUrl = alt
+                                continue
+                            }
+                        }
+                        writeSimple(out, if (code in 400..599) code else 502, statusMessage(code))
+                        return
+                    }
+
+                    val ct = resp.conn.contentType ?: if (entry.isSegment) "video/mp2t" else "application/octet-stream"
+                    val contentRange = resp.conn.getHeaderField("Content-Range")
+                    val acceptRanges = resp.conn.getHeaderField("Accept-Ranges")
+                    val contentLen = resp.conn.contentLengthLong
+
+                    if (method.equals("HEAD", ignoreCase = true)) {
+                        val sb = StringBuilder(256)
+                        sb.append("HTTP/1.1 ").append(code).append(' ').append(statusMessage(code)).append("\r\n")
+                        sb.append("Content-Type: ").append(ct).append("\r\n")
+                        if (contentLen >= 0L) sb.append("Content-Length: ").append(contentLen).append("\r\n")
+                        if (!contentRange.isNullOrEmpty()) sb.append("Content-Range: ").append(contentRange).append("\r\n")
+                        if (!acceptRanges.isNullOrEmpty()) sb.append("Accept-Ranges: ").append(acceptRanges).append("\r\n")
+                        sb.append("Cache-Control: no-store\r\nConnection: close\r\n\r\n")
+                        out.write(sb.toString().toByteArray(Charsets.US_ASCII))
+                        out.flush()
+                        return
+                    }
+
+                    // Leggi il primo blocco prima di inviare HTTP 200 così possiamo respingere eventuali HTML-200
+                    val firstBuf = ByteArray(16 * 1024)
+                    resp.conn.inputStream.use { inp ->
+                        val firstRead = inp.read(firstBuf)
+                        if (firstRead <= 0) {
+                            writeSimple(out, 502, "Empty Upstream")
+                            return
+                        }
+                        if (entry.isSegment && looksLikeHtml(firstBuf, firstRead)) {
+                            if (attempt == 0) {
+                                rotateUa()
+                                val alt = tryRecoverSegmentUrl(entry)
+                                if (alt != null) { targetUrl = alt; return@use }
+                            }
+                            writeSimple(out, 502, "Invalid Segment")
+                            return
+                        }
+
+                        val sb = StringBuilder(256)
+                        sb.append("HTTP/1.1 ").append(code).append(' ').append(statusMessage(code)).append("\r\n")
+                        sb.append("Content-Type: ").append(ct).append("\r\n")
+                        if (contentLen >= 0L) sb.append("Content-Length: ").append(contentLen).append("\r\n")
+                        if (!contentRange.isNullOrEmpty()) sb.append("Content-Range: ").append(contentRange).append("\r\n")
+                        if (!acceptRanges.isNullOrEmpty()) sb.append("Accept-Ranges: ").append(acceptRanges).append("\r\n")
+                        sb.append("Cache-Control: no-store\r\nConnection: close\r\n\r\n")
+                        out.write(sb.toString().toByteArray(Charsets.US_ASCII))
+                        out.write(firstBuf, 0, firstRead)
+
+                        val cacheBuf = if (canUseCache) ByteArrayOutputStream(maxOf(firstRead, 128 * 1024)).apply {
+                            write(firstBuf, 0, firstRead)
+                        } else null
+                        var cacheOverflow = false
+                        var total = firstRead
+
+                        val buf = ByteArray(32 * 1024)
+                        while (!stopped) {
+                            val n = inp.read(buf)
+                            if (n <= 0) break
+                            out.write(buf, 0, n)
+                            total += n
+                            if (cacheBuf != null && !cacheOverflow) {
+                                if (total <= MAX_CACHEABLE_SEG_BYTES) cacheBuf.write(buf, 0, n)
+                                else cacheOverflow = true
+                            }
+                        }
+                        out.flush()
+                        if (cacheBuf != null && !cacheOverflow && !stopped) {
+                            putCachedSeg(entry.upstreamUrl, CachedSeg(cacheBuf.toByteArray(), ct))
+                        }
+                        return
+                    }
+                } catch (_: Throwable) {
+                    return
+                } finally {
+                    try { resp.conn.disconnect() } catch (_: Throwable) {}
+                }
+            }
+        }
+
+        private fun tryRecoverSegmentUrl(entry: ResEntry): String? {
+            val (code, _) = refreshTrackPlaylist(entry.trackKey, forceRoot = true)
+            if (code != 200) return null
+            val st = tracks[entry.trackKey] ?: return null
+            if (entry.segSeq >= 0L) {
+                st.latestSeqMap[entry.segSeq]?.let { if (it != entry.upstreamUrl) return it }
+            }
+            val fn = segFileKey(entry.upstreamUrl)
+            if (fn.isNotEmpty()) {
+                st.latestNameMap[fn]?.let { if (it != entry.upstreamUrl) return it }
+            }
+            return null
+        }
+
+        private fun writeBinaryResponse(out: OutputStream, code: Int, contentType: String, bytes: ByteArray) {
+            val hdr = "HTTP/1.1 $code ${statusMessage(code)}\r\n" +
+                "Content-Type: $contentType\r\n" +
+                "Content-Length: ${bytes.size}\r\n" +
                 "Cache-Control: no-store\r\n" +
                 "Connection: close\r\n\r\n"
             out.write(hdr.toByteArray(Charsets.US_ASCII))
+            out.write(bytes)
             out.flush()
-            if (method.equals("HEAD", ignoreCase = true)) return
-            val clientNo = ++servedClientCount
-            if (clientNo > 1) {
-                cachedPat?.let { out.write(it) }
-                cachedPmt?.let { out.write(it) }
-                out.flush()
-            }
-            while (!stopped) {
-                val chunk = try { queue.poll(500, TimeUnit.MILLISECONDS) } catch (_: InterruptedException) { break }
-                if (chunk != null) {
-                    out.write(chunk)
-                    out.flush()
-                } else if (upstreamDead) {
-                    break
+        }
+
+        override fun handle(method: String, path: String, reqHeaders: Map<String, String>, out: OutputStream) {
+            val parts = path.trimStart('/').split('/')
+            // /hls/<sid>/stream.m3u8
+            if (parts.size == 3 && parts[2] == "stream.m3u8") {
+                val (code, body) = refreshTrackPlaylist("root", forceRoot = false)
+                if (code != 200 || body == null) {
+                    writeSimple(out, code, statusMessage(code))
+                    return
                 }
+                val hdr = "HTTP/1.1 200 OK\r\n" +
+                    "Content-Type: application/vnd.apple.mpegurl; charset=utf-8\r\n" +
+                    "Content-Length: ${body.size}\r\n" +
+                    "Cache-Control: no-cache\r\n" +
+                    "Connection: close\r\n\r\n"
+                out.write(hdr.toByteArray(Charsets.US_ASCII))
+                if (!method.equals("HEAD", ignoreCase = true)) out.write(body)
+                out.flush()
+                return
             }
+            // /hls/<sid>/pl/<tok>.m3u8
+            if (parts.size == 4 && parts[2] == "pl") {
+                val tok = parts[3].removeSuffix(".m3u8")
+                val (code, body) = refreshTrackPlaylist(tok, forceRoot = false)
+                if (code != 200 || body == null) {
+                    writeSimple(out, code, statusMessage(code))
+                    return
+                }
+                val hdr = "HTTP/1.1 200 OK\r\n" +
+                    "Content-Type: application/vnd.apple.mpegurl; charset=utf-8\r\n" +
+                    "Content-Length: ${body.size}\r\n" +
+                    "Cache-Control: no-cache\r\n" +
+                    "Connection: close\r\n\r\n"
+                out.write(hdr.toByteArray(Charsets.US_ASCII))
+                if (!method.equals("HEAD", ignoreCase = true)) out.write(body)
+                out.flush()
+                return
+            }
+            // /hls/<sid>/res/<tok>
+            if (parts.size == 4 && parts[2] == "res") {
+                handleResource(method, parts[3], reqHeaders, out)
+                return
+            }
+            writeSimple(out, 404, "Not Found")
         }
     }
 
     /**
      * Sessione MPEG-TS continuo (/ts/<id>/live.ts):
      * buffer locale in RAM + riconnessione silenziosa su TCP drop + deduplica su PTS video
-     * con ripartenza pulita su keyframe IDR (random_access_indicator) e PAT/PMT aggiornati.
+     * con ripartenza pulita su keyframe IDR (random_access_indicator / NAL H.264-HEVC) e PAT/PMT.
      */
     private inner class TsSession(
         override val id: String,
@@ -889,8 +989,14 @@ class LiveStreamProxy {
 
             while (!stopped) {
                 val resp = openFollowingRedirects(
-                    entryUrl, curUa, headers, cookies,
-                    connectMs = 8_000, readMs = 10_000, accept = "*/*"
+                    startUrl = entryUrl,
+                    ua = curUa,
+                    headers = headers,
+                    cookies = cookies,
+                    connectMs = 6_000,
+                    readMs = 9_000,
+                    accept = "*/*",
+                    acceptEncoding = "identity"
                 )
                 if (resp == null || resp.code !in 200..299) {
                     val code = resp?.code ?: 0
@@ -905,12 +1011,12 @@ class LiveStreamProxy {
                         break
                     }
                     consecutiveErrors++
-                    if ((!everDelivered && consecutiveErrors >= 3) || consecutiveErrors >= 10) {
+                    if ((!everDelivered && consecutiveErrors >= 3) || consecutiveErrors >= 8) {
                         upstreamDead = true
                         firstDataLatch.countDown()
                         break
                     }
-                    try { Thread.sleep(if (consecutiveErrors <= 2) 300L else 900L) } catch (_: InterruptedException) { break }
+                    try { Thread.sleep(if (consecutiveErrors <= 2) 300L else 800L) } catch (_: InterruptedException) { break }
                     continue
                 }
 
@@ -1054,7 +1160,7 @@ class LiveStreamProxy {
                 }
                 if (!gotBytesThisConn) {
                     consecutiveErrors++
-                    if (consecutiveErrors >= 6) {
+                    if (consecutiveErrors >= 5) {
                         upstreamDead = true
                         firstDataLatch.countDown()
                         break
@@ -1066,9 +1172,9 @@ class LiveStreamProxy {
             firstDataLatch.countDown()
         }
 
-        override fun handle(method: String, path: String, out: OutputStream) {
-            try { firstDataLatch.await(10, TimeUnit.SECONDS) } catch (_: InterruptedException) {}
-            if (stopped || (upstreamDead && queue.isEmpty())) {
+        override fun handle(method: String, path: String, reqHeaders: Map<String, String>, out: OutputStream) {
+            val ready = try { firstDataLatch.await(8, TimeUnit.SECONDS) } catch (_: InterruptedException) { false }
+            if (!ready || stopped || (upstreamDead && queue.isEmpty())) {
                 writeSimple(out, 503, "Service Unavailable")
                 return
             }
@@ -1106,7 +1212,7 @@ class LiveStreamProxy {
         if (closed) return 0
         if (port > 0 && serverSocket != null && !serverSocket!!.isClosed) return port
         return try {
-            val ss = ServerSocket(0, 32, InetAddress.getByName("127.0.0.1"))
+            val ss = ServerSocket(0, 64, InetAddress.getByName("127.0.0.1"))
             serverSocket = ss
             port = ss.localPort
             acceptThread = Thread({
@@ -1131,9 +1237,14 @@ class LiveStreamProxy {
             val inp = sock.getInputStream()
             val out = sock.getOutputStream()
             val reqLine = readHeaderLine(inp) ?: return
+            val reqHeaders = HashMap<String, String>()
             while (true) {
                 val l = readHeaderLine(inp) ?: break
                 if (l.isEmpty()) break
+                val colon = l.indexOf(':')
+                if (colon > 0) {
+                    reqHeaders[l.substring(0, colon).trim().lowercase(Locale.ROOT)] = l.substring(colon + 1).trim()
+                }
             }
             val parts = reqLine.split(' ')
             if (parts.size < 2) {
@@ -1153,7 +1264,7 @@ class LiveStreamProxy {
                 writeSimple(out, 404, "Session Closed")
                 return
             }
-            cur.handle(method, path, out)
+            cur.handle(method, path, reqHeaders, out)
         } catch (_: Throwable) {
         } finally {
             try { sock.close() } catch (_: Throwable) {}
@@ -1173,6 +1284,20 @@ class LiveStreamProxy {
         return sb.toString()
     }
 
+    private fun statusMessage(code: Int): String = when (code) {
+        200 -> "OK"
+        206 -> "Partial Content"
+        400 -> "Bad Request"
+        401 -> "Unauthorized"
+        403 -> "Forbidden"
+        404 -> "Not Found"
+        410 -> "Gone"
+        429 -> "Too Many Requests"
+        502 -> "Bad Gateway"
+        503 -> "Service Unavailable"
+        else -> "HTTP $code"
+    }
+
     private fun writeSimple(out: OutputStream, code: Int, msg: String) {
         try {
             val hdr = "HTTP/1.1 $code $msg\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
@@ -1182,103 +1307,24 @@ class LiveStreamProxy {
         }
     }
 
-    /**
-     * Sonda l'URL HLS (da chiamare fuori dal thread UI):
-     * - se è HLS live standard in segmenti MPEG-TS avvia lo stitcher continuo (/hls/<sid>/stream.ts)
-     * - se è cifrato/fMP4/multi-audio/VOD restituisce BypassDirectHls
-     * - se il server restituisce 401/403/404/non-M3U8 fallisce subito (Failed) per passare al fallback
-     */
-    fun startHlsOrDirect(
-        url: String,
-        ua: String,
-        headers: Map<String, String>,
-        isCancelled: () -> Boolean = { false }
-    ): HlsStartResult {
-        val uaRing = buildUaRing(ua)
-        var initial: ParsedPlaylist? = null
-        var chosenUa = uaRing[0]
-        var chosenCookies = CookieManager(null, CookiePolicy.ACCEPT_ALL)
-
-        attemptLoop@ for (attempt in 0 until minOf(2, uaRing.size)) {
-            if (closed || isCancelled()) return HlsStartResult.Failed
-            val tryUa = uaRing[attempt]
-            val cookies = CookieManager(null, CookiePolicy.ACCEPT_ALL)
-            var cur = url
-            for (hop in 0..2) {
-                if (closed || isCancelled()) return HlsStartResult.Failed
-                val resp = openFollowingRedirects(
-                    cur, tryUa, headers, cookies,
-                    connectMs = 6_000, readMs = 8_000,
-                    accept = "application/vnd.apple.mpegurl, application/x-mpegURL, */*"
-                ) ?: return HlsStartResult.Failed
-                val code = resp.code
-                val finalUrl = resp.finalUrl
-                val body = try {
-                    if (code in 200..299) resp.conn.inputStream.use { readTextBounded(it, { closed || isCancelled() }) } else ""
-                } catch (_: Throwable) {
-                    ""
-                } finally {
-                    try { resp.conn.disconnect() } catch (_: Throwable) {}
-                }
-                if (closed || isCancelled()) return HlsStartResult.Failed
-                if (code in listOf(403, 429, 509) && attempt + 1 < uaRing.size) {
-                    continue@attemptLoop
-                }
-                if (code !in 200..299 || !body.contains("#EXTM3U", ignoreCase = true)) {
-                    return HlsStartResult.Failed
-                }
-                if (shouldBypassPlaylist(body)) return HlsStartResult.BypassDirectHls
-                if (body.contains("#EXT-X-STREAM-INF", ignoreCase = true)) {
-                    val best = pickBestVariant(body, finalUrl) ?: return HlsStartResult.BypassDirectHls
-                    cur = best
-                    continue
-                }
-                val parsed = parseMediaPlaylist(body, finalUrl)
-                if (parsed.segments.isEmpty()) return HlsStartResult.Failed
-                val hasNonTs = parsed.segments.any { seg ->
-                    val low = seg.substringBefore('?').lowercase(Locale.ROOT)
-                    NON_TS_SEG_EXTS.any { low.endsWith(it) }
-                }
-                if (hasNonTs) return HlsStartResult.BypassDirectHls
-                initial = parsed
-                chosenUa = tryUa
-                chosenCookies = cookies
-                break@attemptLoop
-            }
-        }
-        val pl = initial ?: return HlsStartResult.Failed
-        synchronized(this) {
-            if (closed || isCancelled()) return HlsStartResult.Failed
-            val p = ensureStarted()
-            if (p <= 0) return HlsStartResult.BypassDirectHls
-            activeSession?.stop()
-            val sid = "s${idSeq.incrementAndGet()}"
-            val session = HlsToTsSession(sid, url, chosenUa, LinkedHashMap(headers), chosenCookies, pl)
-            activeSession = session
-            session.start()
-            return HlsStartResult.ProxiedTs("http://127.0.0.1:$p/hls/$sid/stream.ts")
-        }
-    }
-
-    /** Avvia una sessione MPEG-TS continua su 127.0.0.1 (fermando l'eventuale precedente). */
+    /** Avvia istantaneamente una sessione proxy locale su 127.0.0.1 (< 1 ms, nessun I/O bloccante). */
     @Synchronized
-    fun startTsSession(url: String, ua: String, headers: Map<String, String>): String? {
+    fun startSession(url: String, isHls: Boolean, ua: String, headers: Map<String, String>): String? {
         val p = ensureStarted()
         if (p <= 0) return null
         activeSession?.stop()
         val sid = "s${idSeq.incrementAndGet()}"
-        val session = TsSession(sid, url, ua, LinkedHashMap(headers))
+        val session: Session = if (isHls) {
+            HlsProxySession(sid, p, url, ua, LinkedHashMap(headers))
+        } else {
+            TsSession(sid, url, ua, LinkedHashMap(headers))
+        }
         activeSession = session
         session.start()
-        return "http://127.0.0.1:$p/ts/$sid/live.ts"
-    }
-
-    @Synchronized
-    fun stopSessionIf(localUrl: String) {
-        val cur = activeSession ?: return
-        if (localUrl.contains("/${cur.id}/")) {
-            cur.stop()
-            activeSession = null
+        return if (isHls) {
+            "http://127.0.0.1:$p/hls/$sid/stream.m3u8"
+        } else {
+            "http://127.0.0.1:$p/ts/$sid/live.ts"
         }
     }
 

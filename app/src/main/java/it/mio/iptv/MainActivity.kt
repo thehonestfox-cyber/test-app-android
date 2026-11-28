@@ -796,13 +796,14 @@ class MainActivity : AppCompatActivity() {
     private val httpFactory = DefaultHttpDataSource.Factory()
     private lateinit var hlsFactory: HlsMediaSource.Factory
 
-    private val loadErrorPolicy = object : DefaultLoadErrorHandlingPolicy(4) {
+    private val loadErrorPolicy = object : DefaultLoadErrorHandlingPolicy(3) {
         override fun getRetryDelayMsFor(loadErrorInfo: LoadErrorHandlingPolicy.LoadErrorInfo): Long {
             val code = (loadErrorInfo.exception as? HttpDataSource.InvalidResponseCodeException)?.responseCode
-            // Su 401/403/404/410 non restare bloccato nei backoff HTTP: passa subito al recupero/server successivo
-            if (code == 401 || code == 403 || code == 404 || code == 410) return C.TIME_UNSET
+            // Su errori definitivi o sul proxy 502/503 all'avvio non restare bloccato in backoff: cambia subito fonte
+            if (code == 401 || code == 403 || code == 404 || code == 410 || code == 509) return C.TIME_UNSET
+            if (!wasPlayingCurrentUrl && (code == 502 || code == 503)) return C.TIME_UNSET
             val base = super.getRetryDelayMsFor(loadErrorInfo)
-            return if (base == C.TIME_UNSET) C.TIME_UNSET else minOf(base, 2_000L)
+            return if (base == C.TIME_UNSET) C.TIME_UNSET else minOf(base, 1_500L)
         }
     }
 
@@ -1521,8 +1522,7 @@ class MainActivity : AppCompatActivity() {
     private fun start(fullUrl: String, asHls: Boolean) = startNow(fullUrl, asHls)
 
     private fun startNow(fullUrl: String, asHls: Boolean) {
-        val mySeq = ++startSeq
-        val myGen = playGen
+        startSeq++
         val bar = fullUrl.indexOf('|')
         val url = if (bar > 0) fullUrl.substring(0, bar) else fullUrl
         val headers = LinkedHashMap<String, String>()
@@ -1555,79 +1555,22 @@ class MainActivity : AppCompatActivity() {
         val referer = headers.entries.firstOrNull { it.key.equals("Referer", ignoreCase = true) }?.value
         val onlyBasicHeaders = headers.keys.all { it.equals("Referer", ignoreCase = true) }
         val wantVlc = vlcEngineOn() && !isDash && onlyBasicHeaders
-        activeEngineVlc = wantVlc
 
-        // Per dirette HLS: sonda il manifesto fuori dal thread UI e avvia lo stitcher continuo HLS -> MPEG-TS
-        // su 127.0.0.1 (buffer RAM ~10 MB, rinnovo token 302 silenzioso, triplo blocco anti-salti PTS/seq).
-        if (!isDash && useHls && LiveStreamProxy.shouldProxy(playUrl, true)) {
-            streamProxy.stopSession()
-            vlcEngine.stop()
-            player.stop()
-            player.clearMediaItems()
-            spinner.visibility = View.VISIBLE
-            playBtn.visibility = View.INVISIBLE
-            updateStreamControls()
-            val reqHeaders = LinkedHashMap(headers)
-            bg {
-                val res = streamProxy.startHlsOrDirect(
-                    playUrl, ua, reqHeaders,
-                    isCancelled = { mySeq != startSeq || myGen != playGen }
-                )
-                uiSafe {
-                    if (mySeq != startSeq || myGen != playGen) {
-                        if (res is LiveStreamProxy.HlsStartResult.ProxiedTs) {
-                            streamProxy.stopSessionIf(res.localUrl)
-                        }
-                        return@uiSafe
-                    }
-                    when (res) {
-                        is LiveStreamProxy.HlsStartResult.ProxiedTs ->
-                            launchPlaybackUrl(
-                                effectiveUrl = res.localUrl,
-                                isDash = false,
-                                useHls = false,
-                                forceTsMime = true,
-                                wantVlc = wantVlc,
-                                ua = ua,
-                                referer = referer,
-                                headers = headers
-                            )
-                        LiveStreamProxy.HlsStartResult.BypassDirectHls ->
-                            launchPlaybackUrl(
-                                effectiveUrl = playUrl,
-                                isDash = false,
-                                useHls = true,
-                                forceTsMime = false,
-                                wantVlc = wantVlc,
-                                ua = ua,
-                                referer = referer,
-                                headers = headers
-                            )
-                        LiveStreamProxy.HlsStartResult.Failed -> {
-                            if (wasPlayingCurrentUrl) {
-                                handleLiveStreamDrop(null, endedByServer = false)
-                            } else {
-                                tryNextCandidate(myGen, null)
-                            }
-                        }
-                    }
-                }
-            }
-            return
-        }
-
-        // Per dirette MPEG-TS: buffer locale RAM + riconnessione silenziosa allineata a PTS e keyframe IDR
-        val proxiedTs = if (!isDash && !useHls && LiveStreamProxy.shouldProxy(playUrl, false)) {
-            streamProxy.startTsSession(playUrl, ua, headers)
+        // Avvio istantaneo (< 1 ms) tramite proxy locale validante su 127.0.0.1:
+        // - HLS: playlist RFC 8216 pass-through anti-regressione + rinnovo token 302 + rotazione UA + prefetch RAM
+        // - TS: buffer RAM 10 MB + riconnessione silenziosa allineata a PTS e keyframe IDR
+        val proxiedUrl = if (!isDash && LiveStreamProxy.shouldProxy(playUrl, useHls)) {
+            streamProxy.startSession(playUrl, useHls, ua, headers)
         } else {
             streamProxy.stopSession()
             null
         }
+        val effectiveUrl = proxiedUrl ?: playUrl
         launchPlaybackUrl(
-            effectiveUrl = proxiedTs ?: playUrl,
+            effectiveUrl = effectiveUrl,
             isDash = isDash,
             useHls = useHls,
-            forceTsMime = proxiedTs != null,
+            forceTsMime = proxiedUrl != null && !useHls,
             wantVlc = wantVlc,
             ua = ua,
             referer = referer,

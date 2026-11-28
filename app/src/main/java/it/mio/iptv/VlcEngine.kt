@@ -194,14 +194,14 @@ class VlcEngine(
             val media = Media(vlc, Uri.parse(url))
             media.setHWDecoderEnabled(true, false)
             if (isLocalProxy) {
-                // Il proxy locale gestisce già buffer RAM, riconnessioni e rinnovo token:
-                // niente :http-reconnect su 127.0.0.1 così VLC non riapre la playlist saltando il playhead.
-                media.addOption(":network-caching=1000")
-                media.addOption(":live-caching=1000")
-                media.addOption(":http-reconnect=false")
+                // Il proxy locale passa una playlist HLS validata anti-regressione con prefetch RAM:
+                // caching bilanciato 1800 ms + http-reconnect attivo come su Vegeta TV.
+                media.addOption(":network-caching=1800")
+                media.addOption(":live-caching=1800")
+                media.addOption(":http-reconnect=true")
             } else {
-                media.addOption(":network-caching=1500")
-                media.addOption(":live-caching=1500")
+                media.addOption(":network-caching=1800")
+                media.addOption(":live-caching=1800")
                 media.addOption(":http-reconnect=true")
             }
             if (userAgent.isNotBlank()) media.addOption(":http-user-agent=$userAgent")
