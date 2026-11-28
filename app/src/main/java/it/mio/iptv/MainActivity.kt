@@ -174,8 +174,8 @@ class MainActivity : AppCompatActivity() {
     private lateinit var errorText: TextView
     private lateinit var nowLogo: ImageView
     private lateinit var listStatus: TextView
-    private lateinit var chipGroup: com.google.android.material.button.MaterialButtonGroup
-    private lateinit var chipScroll: HorizontalScrollView
+    private lateinit var chipList: RecyclerView
+    private lateinit var chipAdapter: CategoryChipAdapter
     private lateinit var channelList: RecyclerView
     private lateinit var liveScroll: ScrollView
     private lateinit var liveBar: MaterialToolbar
@@ -337,12 +337,10 @@ class MainActivity : AppCompatActivity() {
         else -> AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM
     }
 
-    // Colori dinamici (Material You, Android 12+) e nero AMOLED: si sovrappongono al tema base
-    private fun dynamicColorOn() = DynamicColors.isDynamicColorAvailable() && prefs.getBoolean("dynamic_color", false)
+    // Nero AMOLED (nel tema scuro)
     private fun pitchBlackOn() = prefs.getBoolean("pitch_black", false)
 
     private fun applyColorOverlays() {
-        if (dynamicColorOn()) DynamicColors.applyToActivityIfAvailable(this)
         if (pitchBlackOn() && nightNow() == Configuration.UI_MODE_NIGHT_YES) {
             theme.applyStyle(R.style.ThemeOverlay_IPTV_PitchBlack, true)
         }
@@ -817,7 +815,6 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun stopActivePlayer(clearMedia: Boolean = true) {
-        holdingLine = false
         vlcEngine.stop()
         player.stop()
         if (clearMedia) player.clearMediaItems()
@@ -867,6 +864,7 @@ class MainActivity : AppCompatActivity() {
         updatePip()
         if (isPlaying) {
             ui.removeCallbacks(bufferingWatchdog)
+            ui.removeCallbacks(stutterMarkRun)
             wasPlayingCurrentUrl = true
             hadAnyPlaybackInSession = true
             if (currentUrlPlayingSince == 0L) currentUrlPlayingSince = SystemClock.elapsedRealtime()
@@ -885,37 +883,43 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private val stutterMarkRun = Runnable {
+        if (currentUrl.isEmpty() || !isActivePlayWanted() || !isActiveBuffering() || !wasPlayingCurrentUrl) return@Runnable
+        val now = SystemClock.elapsedRealtime()
+        if (now - lastRebufferMarkAt < 2_500L) return@Runnable
+        lastRebufferMarkAt = now
+        rebufferTimes.addLast(now)
+        while (rebufferTimes.isNotEmpty() && now - rebufferTimes.first() > 35_000L) {
+            rebufferTimes.removeFirst()
+        }
+        if (rebufferTimes.size >= 4) {
+            rebufferTimes.clear()
+            handleStreamStutter()
+        }
+    }
+
     private fun onEngineBufferingChanged(buffering: Boolean) {
         spinner.visibility = if (buffering) View.VISIBLE else View.GONE
         playBtn.visibility = if (buffering) View.INVISIBLE else View.VISIBLE
         if (buffering && currentUrl.isNotEmpty() && isActivePlayWanted()) {
             ui.removeCallbacks(clearErrorRun)
             ui.removeCallbacks(bufferingWatchdog)
-            ui.postDelayed(bufferingWatchdog, 12_000L)
-            // Rileva scatti ripetuti (es. buffering ogni 2-5s) su un flusso già partito
+            ui.postDelayed(bufferingWatchdog, 14_000L)
+            // Conta uno scatto solo se il buffering dura davvero almeno 1,5s (mai sui micro-caricamenti HLS/VLC)
             if (wasPlayingCurrentUrl) {
-                val now = SystemClock.elapsedRealtime()
-                if (now - lastRebufferMarkAt >= 1_500L) {
-                    lastRebufferMarkAt = now
-                    rebufferTimes.addLast(now)
-                    while (rebufferTimes.isNotEmpty() && now - rebufferTimes.first() > 25_000L) {
-                        rebufferTimes.removeFirst()
-                    }
-                    if (rebufferTimes.size >= 3) {
-                        rebufferTimes.clear()
-                        handleStreamStutter()
-                        return
-                    }
-                }
+                ui.removeCallbacks(stutterMarkRun)
+                ui.postDelayed(stutterMarkRun, 1_500L)
             }
         } else {
             ui.removeCallbacks(bufferingWatchdog)
+            ui.removeCallbacks(stutterMarkRun)
         }
     }
 
     private fun onVlcError() {
         if (currentUrl.isEmpty() || !activeEngineVlc) return
         ui.removeCallbacks(bufferingWatchdog)
+        ui.removeCallbacks(stutterMarkRun)
         if (!triedHls && !wasPlayingCurrentUrl) {
             val twin = xtreamAlternateFormat(currentUrl)
             if (twin != null && twin !in triedUrls && isXtreamHls(twin)) {
@@ -934,8 +938,6 @@ class MainActivity : AppCompatActivity() {
 
     private fun setupPlayer() {
         player = newExo()
-        handoff = LineHandoff(this) { onLineTaken() }
-        handoff.start()
         player.addListener(object : Player.Listener {
             override fun onPlayerError(error: PlaybackException) {
                 if (!activeEngineVlc) onError(error)
@@ -1162,6 +1164,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun cancelStreamRecovery() {
         ui.removeCallbacks(bufferingWatchdog)
+        ui.removeCallbacks(stutterMarkRun)
         ui.removeCallbacks(clearErrorRun)
         reconnectRun?.let { ui.removeCallbacks(it) }
         reconnectRun = null
@@ -1511,41 +1514,7 @@ class MainActivity : AppCompatActivity() {
 
     // Alcune playlist scrivono le intestazioni dopo l'indirizzo: "http://...|User-Agent=xxx&Referer=yyy".
     // Vanno tolte dall'URL e mandate come intestazioni HTTP, altrimenti il server risponde con errore.
-    // true finché questo dispositivo tiene la linea (dall'avvio di un canale fino allo stop)
-    @Volatile private var holdingLine = false
-    private lateinit var handoff: LineHandoff
-
-    // Prima di avviare un canale chiede agli altri tuoi dispositivi (stessa rete) di rilasciare la linea
-    private fun start(fullUrl: String, asHls: Boolean) {
-        if (holdingLine) {
-            startNow(fullUrl, asHls)
-            return
-        }
-        val gen = playGen
-        holdingLine = true
-        bg {
-            handoff.claim(400)
-            uiSafe {
-                if (gen == playGen && currentUrl == fullUrl) startNow(fullUrl, asHls)
-            }
-        }
-    }
-
-    // Un altro dispositivo ha preso la linea: questo la rilascia
-    private fun onLineTaken() = uiSafe {
-        if (holdingLine) {
-            playGen++
-            cancelStreamRecovery()
-            fallbackQueue.clear()
-            currentUrl = ""
-            updateStreamControls()
-            stopActivePlayer()
-            keptAlive = false
-            resumeAfterStop = false
-            stopKeepAlive()
-            toast("Linea passata a un altro tuo dispositivo")
-        }
-    }
+    private fun start(fullUrl: String, asHls: Boolean) = startNow(fullUrl, asHls)
 
     private fun startNow(fullUrl: String, asHls: Boolean) {
         val bar = fullUrl.indexOf('|')
@@ -1589,7 +1558,6 @@ class MainActivity : AppCompatActivity() {
             vlcLayout.visibility = View.VISIBLE
             if (vlcEngine.play(playUrl, ua, referer)) {
                 updateStreamControls()
-                if (keepAliveOn()) startKeepAlive()
                 return
             }
             // Fallback automatico a ExoPlayer se LibVLC non si avvia su questo dispositivo
@@ -1629,7 +1597,6 @@ class MainActivity : AppCompatActivity() {
         player.prepare()
         player.playWhenReady = true
         updateStreamControls()
-        if (keepAliveOn()) startKeepAlive()
     }
 
     // Gestisce errori di formato, live window superata, cali temporanei su flussi già attivi e passaggio al server successivo.
@@ -1778,14 +1745,26 @@ class MainActivity : AppCompatActivity() {
         listStatus = tv("", 13f, c(MR.attr.colorOnSurfaceVariant)).apply {
             setPadding(dp(16), dp(8), dp(16), dp(4))
         }
-        chipScroll = layoutInflater.inflate(R.layout.view_filter_chips, null) as HorizontalScrollView
-        chipGroup = chipScroll.findViewById(R.id.buttonGroup)
+        chipAdapter = CategoryChipAdapter(this) { cat ->
+            selectedCategory = cat
+            applyFilter()
+        }
+        chipList = RecyclerView(this).apply {
+            layoutManager = LinearLayoutManager(context, LinearLayoutManager.HORIZONTAL, false)
+            adapter = chipAdapter
+            setHasFixedSize(false)
+            itemAnimator = null
+            clipToPadding = false
+            setPadding(dp(16), dp(4), dp(8), dp(4))
+            overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
+        }
         searchField = field("Cerca canale").apply { setPadding(dp(16), dp(4), dp(16), 0) }
         searchField.editText!!.addTextChangedListener(object : TextWatcher {
             override fun afterTextChanged(s: Editable?) {
                 query = s?.toString() ?: ""
                 ui.removeCallbacks(filterRun)
-                ui.postDelayed(filterRun, 200)   // non rifiltra la lista a ogni lettera
+                val delay = if (allChannels.size > 5_000) 260L else 180L
+                ui.postDelayed(filterRun, delay)
             }
             override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
             override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
@@ -1836,7 +1815,7 @@ class MainActivity : AppCompatActivity() {
             orientation = LinearLayout.VERTICAL
             addView(liveBar, LinearLayout.LayoutParams(MATCH, WRAP))
             addView(listStatus)
-            addView(chipScroll, LinearLayout.LayoutParams(MATCH, WRAP))
+            addView(chipList, LinearLayout.LayoutParams(MATCH, WRAP))
             addView(searchField, LinearLayout.LayoutParams(MATCH, WRAP))
             addView(channelList, lp(0, 1f))
             addView(liveScroll, lp(0, 1f).apply { setMargins(dp(16), dp(8), dp(16), dp(16)) })
@@ -1907,7 +1886,7 @@ class MainActivity : AppCompatActivity() {
         loadGen++
         currentChannel = keepPlaying
         nowTitle.text = if (live) "Scegli un evento" else "Scegli un canale"
-        chipScroll.visibility = if (live) View.GONE else View.VISIBLE
+        chipList.visibility = if (live) View.GONE else View.VISIBLE
         searchField.visibility = if (live) View.GONE else View.VISIBLE
         channelList.visibility = if (live) View.GONE else View.VISIBLE
         liveScroll.visibility = if (live) View.VISIBLE else View.GONE
@@ -2334,10 +2313,22 @@ events:{onError:function(e){Native.onError(e.data)}}});}
             val mandraCached = if (autoOn) MandraStreams.cached(cacheDir) else null
             val cached = urls.map { cachedPlaylist(it) }
             val now = System.currentTimeMillis()
-            // se scaricata da meno di 10 minuti non serve riscaricarla
-            val fresh = urls.map { cache.containsKey(it) && (fetchedAt[it] ?: 0L) + 10 * 60_000L > now }
+            // se scaricata/salvata su disco da meno di 30 minuti non serve riscaricare liste enormi a ogni apertura
+            val fresh = urls.mapIndexed { i, u -> cached[i] != null && (fetchedAt[u] ?: 0L) + 30 * 60_000L > now }
+            val vegetaFresh = !vegetaOn || VegetaPlaylists.isFresh()
+            val mandraFresh = !autoOn || MandraStreams.isFresh()
             val anyCached = !vegetaCached.isNullOrEmpty() || !mandraCached.isNullOrEmpty() || cached.any { it != null }
-            if (anyCached && (!fresh.all { it } || autoOn || vegetaOn)) {
+            val allFresh = fresh.all { it } && vegetaFresh && mandraFresh
+            if (allFresh && anyCached) {
+                val fastLists = ArrayList<List<Channel>>()
+                cached.filterNotNullTo(fastLists)
+                if (!vegetaCached.isNullOrEmpty()) fastLists.add(vegetaCached)
+                if (!mandraCached.isNullOrEmpty()) fastLists.add(mandraCached)
+                val ready = sortedAll(fastLists)
+                uiSafe { cb(ready, 0, true) }
+                return@bg
+            }
+            if (anyCached) {
                 val firstLists = ArrayList<List<Channel>>()
                 cached.filterNotNullTo(firstLists)
                 if (!vegetaCached.isNullOrEmpty()) firstLists.add(vegetaCached)
@@ -2345,19 +2336,19 @@ events:{onError:function(e){Native.onError(e.data)}}});}
                 val first = sortedAll(firstLists)
                 uiSafe { cb(first, 0, false) }
             }
-            val tasks = (if (autoOn) 1 else 0) + (if (vegetaOn) 1 else 0) + urls.size
+            val tasks = (if (!mandraFresh) 1 else 0) + (if (!vegetaFresh) 1 else 0) + fresh.count { !it }
             val pool = Executors.newFixedThreadPool(minOf(tasks.coerceAtLeast(1), 4), bgFactory)
-            val vegetaFuture = if (vegetaOn) {
+            val vegetaFuture = if (!vegetaFresh) {
                 pool.submit(Callable<List<Channel>?> { VegetaPlaylists.refresh(cacheDir) })
             } else null
-            val mandraFuture = if (autoOn) {
+            val mandraFuture = if (!mandraFresh) {
                 pool.submit(Callable<List<Channel>?> { MandraStreams.refresh(cacheDir) })
             } else null
             val futures = urls.mapIndexed { i, u ->
                 pool.submit(Callable<List<Channel>?> { if (fresh[i]) cached[i] else (downloadPlaylist(u) ?: cached[i]) })
             }
-            val vegetaList = try { vegetaFuture?.get() } catch (_: Exception) { vegetaCached }
-            val mandraList = try { mandraFuture?.get() } catch (_: Exception) { mandraCached }
+            val vegetaList = if (vegetaFresh) vegetaCached else try { vegetaFuture?.get() } catch (_: Exception) { vegetaCached }
+            val mandraList = if (mandraFresh) mandraCached else try { mandraFuture?.get() } catch (_: Exception) { mandraCached }
             var errors = 0
             val lists = futures.map { f ->
                 val r = try { f.get() } catch (e: Exception) { null }
@@ -2400,115 +2391,117 @@ events:{onError:function(e){Native.onError(e.data)}}});}
         }
     }
 
-    // order = ordine delle categorie deciso dall'admin (se null: ordine automatico)
-    private fun setChannels(list: List<Channel>, order: List<String>? = null) {
-        allChannels = list
-        val counts = allChannels.groupingBy { it.category }.eachCount()
-        categories = order ?: Categorizer.sortCategories(counts.keys)
-        selectedCategory = null
-        rebuildChips(counts)
-        // svuota la ricerca (il TextWatcher richiama applyFilter)
-        query = ""
-        ui.removeCallbacks(filterRun)
-        if (searchField.editText!!.text.isNotEmpty()) searchField.editText!!.setText("")
-        applyFilter()
-    }
+    private var channelsByCat: Map<String, List<Channel>> = emptyMap()
+    private var defaultRows: List<ChannelAdapter.Row> = emptyList()
+    private var defaultUrlIndex: Map<String, Int> = emptyMap()
+    private var setChannelsGen = 0
 
-    // Filtri a pulsanti (stile Echo): pillola tonale; quello scelto diventa giallo (evidenziatore) e cambia forma
-    private fun filterButton(group: ViewGroup, label: String, checked: Boolean): MaterialButton {
-        val b = layoutInflater.inflate(R.layout.item_filter_button, group, false) as MaterialButton
-        val st = arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf())
-        b.backgroundTintList = ColorStateList(
-            st, intArrayOf(c(MR.attr.colorSecondaryContainer), c(MR.attr.colorSurfaceContainerHighest))
-        )
-        b.setTextColor(
-            ColorStateList(st, intArrayOf(c(MR.attr.colorOnSecondaryContainer), c(MR.attr.colorOnSurface)))
-        )
-        b.text = label
-        // stessa distanza visibile del testo da tutti i bordi: sopra/sotto si somma l'aria interna della riga
-        // (altezza riga - altezza delle maiuscole), così destra/sinistra risultano uguali ad alto/basso
-        val capH = android.graphics.Rect().also { b.paint.getTextBounds("H", 0, 1, it) }.height()
-        val v = dp(8)
-        val gap = v + ((b.lineHeight - capH) / 2).coerceAtLeast(0)
-        b.setPadding(gap, v, gap, v)
-        b.isChecked = checked
-        return b
-    }
-
-    private var chipsKey: List<String>? = null
-
-    private val widthChangeMaxSetter by lazy {
-        try {
-            MaterialButton::class.java.getMethod("setWidthChangeMax", Int::class.javaPrimitiveType)
-        } catch (_: Throwable) {
-            null
-        }
-    }
-
-    private fun rebuildChips(counts: Map<String, Int>) {
-        // lista vuota (sezione appena aperta): lascio com'e' e nascondo la fila, senza toccare i pulsanti
-        if (allChannels.isEmpty()) {
-            chipGroup.visibility = View.INVISIBLE
-            return
-        }
-        chipGroup.visibility = View.VISIBLE
-        val labels = listOf("Tutti (${allChannels.size})") + categories.map { "$it (${counts[it]})" }
-        // stesse categorie e stessi numeri: non tocco i pulsanti
-        val key = labels + (selectedCategory ?: "")
-        if (key == chipsKey && chipGroup.childCount == labels.size) return
-        chipsKey = key
-        // Togliere pulsanti da un MaterialButtonGroup gia' popolato (accade solo quando si rientra in una
-        // sezione) puo' far chiudere l'app: se il numero cambia si mette un gruppo nuovo, senza togliere niente.
-        // Se il numero e' uguale si riusano i pulsanti, cambiando solo testo e stato.
-        if (chipGroup.childCount != labels.size) {
-            val fresh = layoutInflater.inflate(R.layout.view_filter_chips, null) as HorizontalScrollView
-            val g = fresh.findViewById<com.google.android.material.button.MaterialButtonGroup>(R.id.buttonGroup)
-            fresh.removeView(g)
-            chipScroll.removeAllViews()
-            chipScroll.addView(g)
-            chipGroup = g
-            repeat(labels.size) { g.addView(filterButton(g, "", false), LinearLayout.LayoutParams(WRAP, WRAP)) }
-        }
-        val buttons = ArrayList<Pair<MaterialButton, String?>>(labels.size)
-        for (i in labels.indices) {
-            val cat: String? = if (i == 0) null else categories[i - 1]
-            val b = chipGroup.getChildAt(i) as MaterialButton
-            b.text = labels[i]
-            b.isChecked = cat == selectedCategory
-            b.setOnClickListener {
-                if (cat == selectedCategory) {
-                    b.isChecked = true
-                    return@setOnClickListener
-                }
-                selectedCategory = cat
-                chipsKey = null
-                buttons.forEach { (btn, other) -> btn.isChecked = other == cat }
-                applyFilter()
+    // Costruisce righe + indice URL -> posizione in una sola passata (O(1) su select/positionOf)
+    private fun rowsAndIndex(list: List<Channel>, order: List<String>): Pair<List<ChannelAdapter.Row>, Map<String, Int>> {
+        val grouped = LinkedHashMap<String, ArrayList<Channel>>()
+        for (ch in list) {
+            var bucket = grouped[ch.category]
+            if (bucket == null) {
+                bucket = ArrayList()
+                grouped[ch.category] = bucket
             }
-            buttons += b to cat
+            bucket.add(ch)
         }
-        // con tanti pulsanti l'effetto "rimbalzo" (i vicini cambiano larghezza a ogni frame, con un nuovo
-        // calcolo del layout di tutta la fila) fa laggare: sopra i 5 pulsanti lo tolgo
-        if (chipGroup.childCount > 5) {
-            val m = widthChangeMaxSetter
-            if (m != null) for (k in 0 until chipGroup.childCount) {
-                try { m.invoke(chipGroup.getChildAt(k), 0) } catch (_: Throwable) {}
-            }
-        }
+        return rowsAndIndexFromBuckets(grouped, order, list.size)
     }
 
-    // Intestazioni di categoria + canali, nell'ordine indicato
-    private fun rowsOf(list: List<Channel>, order: List<String>): List<ChannelAdapter.Row> {
-        val rows = mutableListOf<ChannelAdapter.Row>()
+    private fun rowsAndIndexFromBuckets(
+        buckets: Map<String, List<Channel>>,
+        order: List<String>,
+        approxSize: Int
+    ): Pair<List<ChannelAdapter.Row>, Map<String, Int>> {
+        val rows = ArrayList<ChannelAdapter.Row>(approxSize + buckets.size)
+        val idx = HashMap<String, Int>(approxSize.coerceAtLeast(16))
         val pos = HashMap<String, Int>(order.size * 2)
         order.forEachIndexed { i, n -> pos[n] = i }
-        list.groupBy { it.category }
-            .entries.sortedBy { pos[it.key] ?: Int.MAX_VALUE }
-            .forEach { (cat, l) ->
-                rows.add(ChannelAdapter.Row.Header(cat, l.size))
-                l.forEach { rows.add(ChannelAdapter.Row.Item(it)) }
+        val entries = buckets.entries.sortedBy { pos[it.key] ?: Int.MAX_VALUE }
+        for ((cat, l) in entries) {
+            if (l.isEmpty()) continue
+            rows.add(ChannelAdapter.Row.Header(cat, l.size))
+            for (ch in l) {
+                val p = rows.size
+                rows.add(ChannelAdapter.Row.Item(ch))
+                if (!idx.containsKey(ch.url)) idx[ch.url] = p
             }
-        return rows
+        }
+        return rows to idx
+    }
+
+    // order = ordine delle categorie deciso dall'admin (se null: ordine automatico)
+    private fun setChannels(list: List<Channel>, order: List<String>? = null) {
+        val mySetGen = ++setChannelsGen
+        val myFilterGen = ++filterGen
+        allChannels = list
+        selectedCategory = null
+        query = ""
+        if (searchField.editText!!.text.isNotEmpty()) searchField.editText!!.setText("")
+        ui.removeCallbacks(filterRun)
+        if (list.isEmpty()) {
+            categories = emptyList()
+            channelsByCat = emptyMap()
+            defaultRows = emptyList()
+            defaultUrlIndex = emptyMap()
+            chipList.visibility = View.INVISIBLE
+            chipAdapter.submit(emptyList(), null)
+            channelAdapter.submit(emptyList(), emptyMap())
+            return
+        }
+        fun buildIndex(): Triple<List<String>, Map<String, List<Channel>>, Pair<List<ChannelAdapter.Row>, Map<String, Int>>> {
+            val buckets = LinkedHashMap<String, ArrayList<Channel>>()
+            for (ch in list) {
+                var b = buckets[ch.category]
+                if (b == null) {
+                    b = ArrayList()
+                    buckets[ch.category] = b
+                }
+                b.add(ch)
+            }
+            val cats = order ?: Categorizer.sortCategories(buckets.keys)
+            val rowsPair = rowsAndIndexFromBuckets(buckets, cats, list.size)
+            return Triple(cats, buckets, rowsPair)
+        }
+        fun applyBuilt(built: Triple<List<String>, Map<String, List<Channel>>, Pair<List<ChannelAdapter.Row>, Map<String, Int>>>) {
+            val (cats, buckets, rowsPair) = built
+            categories = cats
+            channelsByCat = buckets
+            defaultRows = rowsPair.first
+            defaultUrlIndex = rowsPair.second
+            val chips = ArrayList<CategoryChipAdapter.ChipItem>(cats.size + 1)
+            chips.add(CategoryChipAdapter.ChipItem("Tutti (${list.size})", null))
+            for (cat in cats) {
+                val cnt = buckets[cat]?.size ?: 0
+                if (cnt > 0) chips.add(CategoryChipAdapter.ChipItem("$cat ($cnt)", cat))
+            }
+            chipList.visibility = if (userLive) View.GONE else View.VISIBLE
+            chipAdapter.submit(chips, selectedCategory)
+            if (selectedCategory == null && query.isEmpty()) {
+                channelAdapter.submit(defaultRows, defaultUrlIndex)
+            } else {
+                applyFilter()
+            }
+        }
+        if (list.size <= 300) {
+            applyBuilt(buildIndex())
+            return
+        }
+        try {
+            filterExec.execute {
+                if (mySetGen != setChannelsGen) return@execute
+                val built = try { buildIndex() } catch (_: Throwable) { return@execute }
+                runOnUiThread {
+                    if (mySetGen == setChannelsGen && myFilterGen == filterGen && !isFinishing && !isDestroyed) {
+                        applyBuilt(built)
+                    }
+                }
+            }
+        } catch (_: Exception) {
+            applyBuilt(buildIndex())
+        }
     }
 
     private val filterRun = Runnable { applyFilter() }
@@ -2521,34 +2514,59 @@ events:{onError:function(e){Native.onError(e.data)}}});}
         ).apply { allowCoreThreadTimeOut(true) }
     }
 
-    // Filtro + raggruppamento per categoria: con migliaia di canali (es. "Completa") si fa in background
-    // e sul thread UI arriva solo il risultato pronto, senza bloccare l'apertura della sezione
+    // Filtro + raggruppamento per categoria: con migliaia di canali usa i bucket precalcolati in background
     private fun applyFilter() {
         val gen = ++filterGen
-        val list = allChannels
         val cat = selectedCategory
-        val order = categories
-        val q = query.trim().lowercase()
-        fun work(): List<ChannelAdapter.Row> {
-            val filtered = if (cat == null && q.isEmpty()) list else list.filter {
-                (cat == null || it.category == cat) && (q.isEmpty() || it.name.lowercase().contains(q))
-            }
-            return rowsOf(filtered, order)
+        val q = query.trim()
+        // Caso più comune ("Tutti" senza ricerca): riusa istantaneamente la lista già pronta
+        if (cat == null && q.isEmpty() && defaultRows.isNotEmpty()) {
+            channelAdapter.submit(defaultRows, defaultUrlIndex)
+            return
         }
-        if (list.size <= 300) {
-            channelAdapter.submit(work())
+        val source = if (cat != null) (channelsByCat[cat] ?: emptyList()) else allChannels
+        val order = categories
+        fun work(): Pair<List<ChannelAdapter.Row>, Map<String, Int>>? {
+            if (q.isEmpty()) {
+                return if (cat != null) {
+                    val rows = ArrayList<ChannelAdapter.Row>(source.size + 1)
+                    val idx = HashMap<String, Int>(source.size.coerceAtLeast(16))
+                    if (source.isNotEmpty()) {
+                        rows.add(ChannelAdapter.Row.Header(cat, source.size))
+                        for (ch in source) {
+                            val p = rows.size
+                            rows.add(ChannelAdapter.Row.Item(ch))
+                            if (!idx.containsKey(ch.url)) idx[ch.url] = p
+                        }
+                    }
+                    rows to idx
+                } else rowsAndIndex(source, order)
+            }
+            val filtered = ArrayList<Channel>()
+            for (i in source.indices) {
+                if ((i and 2047) == 0 && gen != filterGen) return null
+                val ch = source[i]
+                if (ch.name.contains(q, ignoreCase = true)) filtered.add(ch)
+            }
+            if (gen != filterGen) return null
+            return rowsAndIndex(filtered, order)
+        }
+        if (source.size <= 300) {
+            val res = work() ?: return
+            channelAdapter.submit(res.first, res.second)
             return
         }
         try {
             filterExec.execute {
                 if (gen != filterGen) return@execute
-                val rows = try { work() } catch (_: Throwable) { return@execute }
+                val res = try { work() } catch (_: Throwable) { return@execute } ?: return@execute
                 runOnUiThread {
-                    if (gen == filterGen && !isFinishing && !isDestroyed) channelAdapter.submit(rows)
+                    if (gen == filterGen && !isFinishing && !isDestroyed) channelAdapter.submit(res.first, res.second)
                 }
             }
         } catch (_: Exception) {
-            channelAdapter.submit(work())
+            val res = work() ?: return
+            channelAdapter.submit(res.first, res.second)
         }
     }
 
@@ -3204,30 +3222,21 @@ events:{onError:function(e){Native.onError(e.data)}}});}
         val i = themeKeys.indexOf(prefs.getString("theme", "system")).coerceAtLeast(0)
         val rows = mutableListOf<View>()
         rows += groupRow(R.drawable.ic_theme, "Tema", themeLabels[i], null) { themeDialog() }
-        if (DynamicColors.isDynamicColorAvailable()) {
-            rows += toggleRow(
-                R.drawable.ic_palette, "Colori dinamici",
-                "Usa i colori dello sfondo del telefono", dynamicColorOn()
-            ) { on -> setColorPref("dynamic_color", on) }
-        }
         rows += toggleRow(
             R.drawable.ic_dark_mode, "Nero AMOLED",
             "Sfondo nero puro nel tema scuro", pitchBlackOn()
         ) { on -> setColorPref("pitch_black", on) }
         rows += toggleRow(
-            R.drawable.ic_sec_fire, "Canali automatici MandraKodi",
-            "Recupera e collega da solo i canali agli eventi, senza dover aggiungere liste M3U",
-            mandraAutoOn()
+            R.drawable.ic_play, "Motore player VLC (consigliato)",
+            "LibVLC con FFmpeg e riconnessione automatica; spegnilo per ExoPlayer",
+            vlcEngineOn()
         ) { on ->
-            prefs.edit().putBoolean("mandra_auto", on).apply()
-            sortKey = emptyList()
-            warmEvents.clear()
-            lastWarmNet = 0L
-            prefetchLive()
+            prefs.edit().putBoolean("vlc_engine", on).apply()
+            if (currentUrl.isNotEmpty()) startNow(currentUrl, triedHls)
         }
         rows += toggleRow(
             R.drawable.ic_sec_library, "Playlist italiane Vegeta TV",
-            "Sincronizza automaticamente le playlist M3U italiane di Vegeta TV",
+            "Sincronizza automaticamente le playlist italiane di Vegeta TV",
             vegetaAutoOn()
         ) { on ->
             prefs.edit().putBoolean("vegeta_auto", on).apply()
@@ -3237,20 +3246,15 @@ events:{onError:function(e){Native.onError(e.data)}}});}
             prefetchLive()
         }
         rows += toggleRow(
-            R.drawable.ic_play, "Motore player VLC (consigliato)",
-            "Usa LibVLC integrato con FFmpeg e riconnessione automatica sui flussi IPTV; spegnilo per usare ExoPlayer",
-            vlcEngineOn()
+            R.drawable.ic_sec_fire, "Canali automatici MandraKodi",
+            "Collega da solo i canali agli eventi live",
+            mandraAutoOn()
         ) { on ->
-            prefs.edit().putBoolean("vlc_engine", on).apply()
-            if (currentUrl.isNotEmpty()) startNow(currentUrl, triedHls)
-        }
-        rows += toggleRow(
-            R.drawable.ic_tv, "Resta collegato in background",
-            "Il canale continua anche fuori dall'app e la linea non si libera. Indietro nell'app la libera.",
-            keepAliveOn()
-        ) { on ->
-            prefs.edit().putBoolean("keep_alive", on).apply()
-            if (on) { if (isActivePlayWanted() && currentUrl.isNotEmpty()) startKeepAlive() } else stopKeepAlive()
+            prefs.edit().putBoolean("mandra_auto", on).apply()
+            sortKey = emptyList()
+            warmEvents.clear()
+            lastWarmNet = 0L
+            prefetchLive()
         }
         adminList.addView(roundedGroup(rows))
     }
@@ -3848,35 +3852,79 @@ events:{onError:function(e){Native.onError(e.data)}}});}
             .apply { setPadding(dp(4), dp(8), dp(4), dp(4)) }
         var list = listOf<Channel>()
         var order = listOf<String>()
+        var pickGen = 0
         lateinit var pickAdapter: ChannelAdapter
         pickAdapter = ChannelAdapter(this) { ch ->
             pickAdapter.select(ch.url)
             onPick(ch)
         }
-        fun refilter() {
-            val q = search.editText!!.text.toString().trim().lowercase()
-            pickAdapter.submit(rowsOf(list.filter { q.isEmpty() || it.name.lowercase().contains(q) }, order))
+        fun runPickFilter() {
+            val myGen = ++pickGen
+            val snap = list
+            val ord = order
+            val q = search.editText!!.text.toString().trim()
+            if (snap.size <= 300) {
+                val filtered = if (q.isEmpty()) snap else snap.filter { it.name.contains(q, ignoreCase = true) }
+                val res = rowsAndIndex(filtered, ord)
+                pickAdapter.submit(res.first, res.second)
+                return
+            }
+            try {
+                filterExec.execute {
+                    if (myGen != pickGen) return@execute
+                    val filtered = if (q.isEmpty()) snap else {
+                        val out = ArrayList<Channel>()
+                        for (i in snap.indices) {
+                            if ((i and 2047) == 0 && myGen != pickGen) return@execute
+                            val ch = snap[i]
+                            if (ch.name.contains(q, ignoreCase = true)) out.add(ch)
+                        }
+                        out
+                    }
+                    if (myGen != pickGen) return@execute
+                    val res = rowsAndIndex(filtered, ord)
+                    runOnUiThread {
+                        if (myGen == pickGen && !isFinishing && !isDestroyed) pickAdapter.submit(res.first, res.second)
+                    }
+                }
+            } catch (_: Exception) {
+            }
         }
+        val pickFilterRun = Runnable { runPickFilter() }
         search.editText!!.addTextChangedListener(object : TextWatcher {
-            override fun afterTextChanged(s: Editable?) = refilter()
+            override fun afterTextChanged(s: Editable?) {
+                ui.removeCallbacks(pickFilterRun)
+                ui.postDelayed(pickFilterRun, if (list.size > 5_000) 260L else 150L)
+            }
             override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
             override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
         })
         val recycler = RecyclerView(this).apply {
             scrollbar()
             layoutManager = LinearLayoutManager(context)
+            setHasFixedSize(true)
+            itemAnimator = null
             this.adapter = pickAdapter
         }
         loadPlaylistChannels { all, errors, final ->
             list = all
-            order = Categorizer.sortCategories(list.map { it.category }.toSet())
             status.text = when {
                 !final -> "${list.size} canali · aggiornamento…"
                 list.isEmpty() && errors == 0 -> "Nessun canale: aggiungi prima una playlist."
                 errors > 0 -> "Errore nel caricamento di $errors playlist" + (if (lastPlaylistError.isNotEmpty()) " ($lastPlaylistError)" else "") + " · ${list.size} canali"
                 else -> "${list.size} canali · tocca per scegliere"
             }
-            refilter()
+            bg {
+                val cats = HashSet<String>()
+                for (ch in all) cats.add(ch.category)
+                val sorted = Categorizer.sortCategories(cats)
+                uiSafe {
+                    if (list === all) {
+                        order = sorted
+                        runPickFilter()
+                    }
+                }
+            }
         }
         return PickerViews(search, status, recycler, pickAdapter)
     }
@@ -4205,7 +4253,11 @@ events:{onError:function(e){Native.onError(e.data)}}});}
         cache[url]?.let { return it }
         return try {
             val f = cacheFile(url)
-            if (f.exists()) f.bufferedReader().use { M3U.parse(it, playlistRank(url)) }.also { cache[url] = it } else null
+            if (f.exists()) f.bufferedReader().use { M3U.parse(it, playlistRank(url)) }.also {
+                cache[url] = it
+                val lm = f.lastModified()
+                if (lm > 0L && !fetchedAt.containsKey(url)) fetchedAt[url] = lm
+            } else null
         } catch (e: Exception) {
             null
         }
@@ -4312,45 +4364,11 @@ events:{onError:function(e){Native.onError(e.data)}}});}
 
     private fun vlcEngineOn() = prefs.getBoolean("vlc_engine", true)
 
-    // Collegamento "sempre acceso": con l'interruttore attivo (Impostazioni) il canale continua anche fuori dall'app,
-    // così nessun altro può prendere il posto sulla linea. Con l'interruttore spento, uscendo il collegamento si chiude.
-    private fun keepAliveOn() = prefs.getBoolean("keep_alive", true)
-
-    private fun startKeepAlive() {
-        try {
-            androidx.core.content.ContextCompat.startForegroundService(this, Intent(this, KeepAliveService::class.java))
-        } catch (_: Exception) {
-        }
-    }
-
-    private fun stopKeepAlive() {
-        try { stopService(Intent(this, KeepAliveService::class.java)) } catch (_: Exception) {}
-    }
-
-    private fun setVideoDisabled(off: Boolean) {
-        if (activeEngineVlc) {
-            vlcEngine.setVideoDisabled(off)
-        } else {
-            player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
-                .setTrackTypeDisabled(androidx.media3.common.C.TRACK_TYPE_VIDEO, off).build()
-        }
-    }
-
     private var resumeAfterStop = false
-    private var keptAlive = false
 
     override fun onStart() {
         super.onStart()
-        if (keptAlive) {
-            // il flusso non si è mai fermato: riattiva il video (e se era terminato in background lo riconnette)
-            keptAlive = false
-            setVideoDisabled(false)
-            if (currentUrl.isNotEmpty() && isActiveEndedOrIdle()) {
-                sameUrlReconnects = 0
-                currentUrlPlayingSince = 0L
-                start(currentUrl, triedHls)
-            }
-        } else if (resumeAfterStop && currentUrl.isNotEmpty()) {
+        if (resumeAfterStop && currentUrl.isNotEmpty()) {
             resumeAfterStop = false
             triedHls = currentUrl.contains(".m3u8", ignoreCase = true)
             start(currentUrl, triedHls)
@@ -4360,21 +4378,13 @@ events:{onError:function(e){Native.onError(e.data)}}});}
     override fun onStop() {
         super.onStop()
         val playing = currentUrl.isNotEmpty() && isActivePlayWanted()
-        if (playing && keepAliveOn() && !isFinishing && !isChangingConfigurations) {
-            keptAlive = true
-            setVideoDisabled(true)   // niente video in background: si risparmiano batteria e dati
-            return
-        }
         cancelStreamRecovery()
         resumeAfterStop = playing && !isFinishing
         stopActivePlayer()
-        stopKeepAlive()
     }
 
     override fun onDestroy() {
         ui.removeCallbacksAndMessages(null)
-        stopKeepAlive()
-        handoff.stop()
         vlcEngine.release()
         player.release()
         super.onDestroy()

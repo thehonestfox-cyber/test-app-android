@@ -326,14 +326,33 @@ object MandraStreams {
 
     // ---------- Unione dei doppioni (un solo canale in lista, tutti i server nei fallbacks) ----------
 
+    // Chiave di deduplica a singola passata (zero regex ripetute su liste da 100.000+ canali)
     private fun mergeKey(name: String): String {
-        val shifted = plusShiftRe.replace(name) { " plus${it.groupValues[1]} " }
-        val tokens = nonAlnumRe.replace(FixtureParsers.fold(shifted), " ").trim().split(' ')
-            .filter { it.isNotEmpty() && it !in qualityTok }
-            .flatMap { w -> tokRe.findAll(w).map { it.value }.toList() }
-            .filter { it.isNotEmpty() }
-            .map { numWords[it] ?: it }
-        val compact = tokens.joinToString("")
+        val folded = FixtureParsers.fold(if (name.indexOf('+') >= 0) plusShiftRe.replace(name) { " plus${it.groupValues[1]} " } else name)
+        val n = folded.length
+        val sb = StringBuilder(n)
+        var i = 0
+        while (i < n) {
+            val c = folded[i]
+            if ((c in 'a'..'z') || (c in '0'..'9')) {
+                val start = i
+                val isDigit = c in '0'..'9'
+                i++
+                while (i < n) {
+                    val cc = folded[i]
+                    val match = if (isDigit) (cc in '0'..'9') else (cc in 'a'..'z')
+                    if (!match) break
+                    i++
+                }
+                val tok = folded.substring(start, i)
+                if (tok !in qualityTok) {
+                    sb.append(numWords[tok] ?: tok)
+                }
+            } else {
+                i++
+            }
+        }
+        val compact = sb.toString()
         return if (compact == "20mediaset") "20" else compact
     }
 
@@ -342,22 +361,37 @@ object MandraStreams {
     }
 
     private fun mergeByChannel(list: List<Channel>): List<Channel> {
-        val groups = LinkedHashMap<String, MutableList<Channel>>()
+        val groups = LinkedHashMap<String, MutableList<Channel>>(list.size)
         for (ch in list) {
             val k = mergeKey(ch.name)
             if (k.isEmpty()) continue
-            groups.getOrPut(k) { ArrayList() }.add(ch)
+            var bucket = groups[k]
+            if (bucket == null) {
+                bucket = ArrayList(1)
+                groups[k] = bucket
+            }
+            bucket.add(ch)
         }
         val out = ArrayList<Channel>(groups.size)
-        for ((_, chs) in groups) {
+        for (chs in groups.values) {
+            if (chs.size == 1) {
+                out.add(chs[0])
+                continue
+            }
             val sorted = chs.sortedWith(compareBy<Channel>({ it.sourceRank }, { qualityOrder(it.quality) }))
             val best = sorted.first()
-            val allUrls = sorted.flatMap { listOf(it.url) + it.fallbacks }.filter { it.isNotEmpty() }.distinct()
-            val allLogos = sorted.flatMap { it.logos }.filter { it.isNotEmpty() }.distinct()
+            val allUrls = LinkedHashSet<String>()
+            val allLogos = LinkedHashSet<String>()
+            for (c in sorted) {
+                if (c.url.isNotEmpty()) allUrls.add(c.url)
+                for (fb in c.fallbacks) if (fb.isNotEmpty()) allUrls.add(fb)
+                for (lg in c.logos) if (lg.isNotEmpty()) allLogos.add(lg)
+            }
+            allUrls.remove(best.url)
             out.add(
                 best.copy(
-                    logos = allLogos,
-                    fallbacks = allUrls.filter { it != best.url }
+                    logos = ArrayList(allLogos),
+                    fallbacks = ArrayList(allUrls)
                 )
             )
         }

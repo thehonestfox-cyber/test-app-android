@@ -12,8 +12,8 @@ import org.videolan.libvlc.util.VLCVideoLayout
 /**
  * Motore VLC (LibVLC) integrato per dirette IPTV (.ts / .m3u8):
  * - demuxer e codec FFmpeg nativi (gestisce bene flussi broadcast 1080i/50fps, AC3/EAC3/MP2, HEVC)
- * - riconnessione HTTP integrata (:http-reconnect=true) senza interrompere la superficie video
- * - buffer di rete stabile da 2.5s
+ * - riconnessione HTTP integrata (:http-reconnect=true)
+ * - filtro anti-falsi-buffering: ignora i micro-riempimenti cache di LibVLC finché il video scorre
  */
 class VlcEngine(
     private val context: Context,
@@ -33,6 +33,9 @@ class VlcEngine(
     private var attached = false
     private var gen = 0
     private var reachedFirstPlay = false
+    private var lastTimeMs = -1L
+    private var stallConfirmRun: Runnable? = null
+
     @Volatile var wantsPlay = false
         private set
     @Volatile var isBuffering = false
@@ -41,7 +44,6 @@ class VlcEngine(
         private set
     @Volatile var isEndedOrError = true
         private set
-    private var lastVideoTrack = -1
 
     private fun ensureInit(): MediaPlayer? {
         mediaPlayer?.let { return it }
@@ -49,12 +51,10 @@ class VlcEngine(
             val args = arrayListOf(
                 "--no-video-title-show",
                 "--http-reconnect",
-                "--network-caching=2500",
-                "--live-caching=2500",
-                "--file-caching=2000",
+                "--network-caching=1500",
+                "--live-caching=1500",
                 "--drop-late-frames",
-                "--skip-frames",
-                "--avcodec-fast"
+                "--skip-frames"
             )
             val vlc = LibVLC(context.applicationContext, args)
             val mp = MediaPlayer(vlc)
@@ -78,7 +78,13 @@ class VlcEngine(
         }
     }
 
+    private fun cancelStallConfirm() {
+        stallConfirmRun?.let { ui.removeCallbacks(it) }
+        stallConfirmRun = null
+    }
+
     private fun markPlaying() {
+        cancelStallConfirm()
         reachedFirstPlay = true
         if (isBuffering) {
             isBuffering = false
@@ -93,24 +99,26 @@ class VlcEngine(
     fun play(url: String, userAgent: String, referer: String?): Boolean {
         val mp = ensureInit() ?: return false
         attachIfNeeded(mp)
+        cancelStallConfirm()
         val myGen = ++gen
         wantsPlay = true
         reachedFirstPlay = false
+        lastTimeMs = -1L
         isPlayingNow = false
         isBuffering = true
         isEndedOrError = false
-        lastVideoTrack = -1
         callbacks.onBufferingChanged(true)
 
         mp.setEventListener { ev ->
             val type = ev.type
             val buf = ev.buffering
             val vout = ev.voutCount
+            val timeChanged = ev.timeChanged
             ui.post {
                 if (myGen != gen) return@post
                 when (type) {
                     MediaPlayer.Event.Opening -> {
-                        if (!isBuffering) {
+                        if (!reachedFirstPlay && !isBuffering) {
                             isBuffering = true
                             callbacks.onBufferingChanged(true)
                         }
@@ -118,30 +126,41 @@ class VlcEngine(
                     MediaPlayer.Event.Buffering -> {
                         if (buf >= 99.5f) {
                             if (wantsPlay) markPlaying()
-                        } else if (reachedFirstPlay && !isBuffering) {
-                            // Notifica un nuovo buffering solo dopo l'avvio reale (evita falsi scatti iniziali)
-                            isBuffering = true
-                            callbacks.onBufferingChanged(true)
+                        } else if (reachedFirstPlay && !isBuffering && stallConfirmRun == null) {
+                            // LibVLC invia brevi eventi Buffering durante il normale cambio segmento HLS/TS:
+                            // conferma il blocco solo se il video resta davvero fermo per almeno 1,2 s.
+                            val r = Runnable {
+                                stallConfirmRun = null
+                                if (myGen != gen || !wantsPlay || isBuffering) return@Runnable
+                                isBuffering = true
+                                callbacks.onBufferingChanged(true)
+                            }
+                            stallConfirmRun = r
+                            ui.postDelayed(r, 1_200L)
                         }
                     }
                     MediaPlayer.Event.Vout -> {
                         if (vout > 0 && wantsPlay) markPlaying()
                     }
                     MediaPlayer.Event.TimeChanged -> {
-                        if (wantsPlay && (!reachedFirstPlay || isBuffering)) markPlaying()
+                        if (wantsPlay && timeChanged != lastTimeMs) {
+                            lastTimeMs = timeChanged
+                            cancelStallConfirm()
+                            if (!reachedFirstPlay || isBuffering || !isPlayingNow) markPlaying()
+                        }
                     }
                     MediaPlayer.Event.Playing -> {
-                        // In LibVLC Event.Playing arriva spesso prima del riempimento buffer iniziale:
-                        // aggiorna subito se siamo già usciti dal buffering iniziale (es. ripresa da pausa)
                         if (reachedFirstPlay && wantsPlay) markPlaying()
                     }
                     MediaPlayer.Event.Paused -> {
+                        cancelStallConfirm()
                         isBuffering = false
                         isPlayingNow = false
                         callbacks.onBufferingChanged(false)
                         callbacks.onPlayingChanged(false)
                     }
                     MediaPlayer.Event.Stopped -> {
+                        cancelStallConfirm()
                         isBuffering = false
                         isPlayingNow = false
                         isEndedOrError = true
@@ -149,6 +168,7 @@ class VlcEngine(
                         callbacks.onPlayingChanged(false)
                     }
                     MediaPlayer.Event.EndReached -> {
+                        cancelStallConfirm()
                         isBuffering = false
                         isPlayingNow = false
                         isEndedOrError = true
@@ -157,6 +177,7 @@ class VlcEngine(
                         if (wantsPlay) callbacks.onEndReached()
                     }
                     MediaPlayer.Event.EncounteredError -> {
+                        cancelStallConfirm()
                         isBuffering = false
                         isPlayingNow = false
                         isEndedOrError = true
@@ -172,8 +193,8 @@ class VlcEngine(
             val vlc = libVlc ?: return false
             val media = Media(vlc, Uri.parse(url))
             media.setHWDecoderEnabled(true, false)
-            media.addOption(":network-caching=2500")
-            media.addOption(":live-caching=2500")
+            media.addOption(":network-caching=1500")
+            media.addOption(":live-caching=1500")
             media.addOption(":http-reconnect=true")
             if (userAgent.isNotBlank()) media.addOption(":http-user-agent=$userAgent")
             if (!referer.isNullOrBlank()) media.addOption(":http-referrer=$referer")
@@ -189,6 +210,7 @@ class VlcEngine(
     }
 
     fun pause() {
+        cancelStallConfirm()
         wantsPlay = false
         try {
             val mp = mediaPlayer ?: return
@@ -208,8 +230,10 @@ class VlcEngine(
 
     fun stop() {
         gen++
+        cancelStallConfirm()
         wantsPlay = false
         reachedFirstPlay = false
+        lastTimeMs = -1L
         isBuffering = false
         isPlayingNow = false
         isEndedOrError = true
@@ -232,26 +256,6 @@ class VlcEngine(
             if (!mp.isSeekable || mp.length <= 0L) return
             val target = (mp.time + deltaMs).coerceAtLeast(0L)
             mp.time = target
-        } catch (_: Throwable) {
-        }
-    }
-
-    fun setVideoDisabled(off: Boolean) {
-        try {
-            val mp = mediaPlayer ?: return
-            if (off) {
-                val cur = mp.videoTrack
-                if (cur >= 0) lastVideoTrack = cur
-                mp.videoTrack = -1
-            } else {
-                if (lastVideoTrack >= 0) {
-                    mp.videoTrack = lastVideoTrack
-                } else {
-                    val tracks = mp.videoTracks
-                    val first = tracks?.firstOrNull { it.id >= 0 }
-                    if (first != null) mp.videoTrack = first.id
-                }
-            }
         } catch (_: Throwable) {
         }
     }

@@ -97,7 +97,9 @@ class ChannelAdapter(
     private val MATCH = ViewGroup.LayoutParams.MATCH_PARENT
     private val WRAP = ViewGroup.LayoutParams.WRAP_CONTENT
     private var rows: List<Row> = emptyList()
+    private var urlIndex: Map<String, Int>? = null
     private var selectedUrl: String? = null
+    private var selectedPos: Int = -1
 
     private fun dp(v: Int) = (v * ctx.resources.displayMetrics.density).toInt()
     private fun col(attr: Int) = MaterialColors.getColor(ctx, attr, Color.MAGENTA)
@@ -109,24 +111,32 @@ class ChannelAdapter(
     private val cOnSurfVar by lazy { col(MR.attr.colorOnSurfaceVariant) }
     private val cOnSec by lazy { col(MR.attr.colorOnSecondaryContainer) }
 
-    fun submit(r: List<Row>) {
-        if (r === rows || r == rows) return   // identica: niente rebind né ricarica dei loghi
+    fun submit(r: List<Row>, prebuiltIndex: Map<String, Int>? = null) {
+        if (r === rows || (r.size == rows.size && r.size <= 500 && r == rows)) return
         rows = r
+        urlIndex = prebuiltIndex
+        selectedPos = selectedUrl?.let { findPos(it) } ?: -1
         notifyDataSetChanged()
     }
 
-    // Aggiorna solo le righe che cambiano (così il focus del telecomando non salta in cima alla lista
-    // e non si ricaricano tutti i loghi mentre parte il video)
+    private fun findPos(url: String): Int {
+        urlIndex?.let { return it[url] ?: -1 }
+        return rows.indexOfFirst { it is Row.Item && it.ch.url == url }
+    }
+
+    // Aggiorna solo le righe che cambiano in O(1) grazie all'indice precalcolato
     fun select(url: String?) {
         val old = selectedUrl
         if (old == url) return
+        val oldPos = selectedPos
         selectedUrl = url
-        rows.forEachIndexed { i, r ->
-            if (r is Row.Item && (r.ch.url == old || r.ch.url == url)) notifyItemChanged(i)
-        }
+        val newPos = if (url != null) findPos(url) else -1
+        selectedPos = newPos
+        if (oldPos in rows.indices) notifyItemChanged(oldPos)
+        if (newPos in rows.indices && newPos != oldPos) notifyItemChanged(newPos)
     }
 
-    fun positionOf(url: String): Int = rows.indexOfFirst { it is Row.Item && it.ch.url == url }
+    fun positionOf(url: String): Int = findPos(url)
 
     // Se sopra la riga con il focus c'è un'intestazione tagliata o fuori vista, la lista scorre fino a mostrarla
     private fun revealHeaderAbove(v: View) {
@@ -224,3 +234,87 @@ class ChannelAdapter(
         }
     }
 }
+
+/**
+ * Pillole categoria riciclate in un RecyclerView orizzontale:
+ * istantaneo anche con centinaia di categorie (a differenza di un HorizontalScrollView con centinaia di pulsanti).
+ */
+class CategoryChipAdapter(
+    private val ctx: Context,
+    private val onSelect: (String?) -> Unit
+) : RecyclerView.Adapter<CategoryChipAdapter.Holder>() {
+
+    data class ChipItem(val label: String, val category: String?)
+
+    class Holder(val card: MaterialCardView, val tv: TextView) : RecyclerView.ViewHolder(card)
+
+    private var items: List<ChipItem> = emptyList()
+    private var selectedCategory: String? = null
+    private var selectedPos: Int = 0
+
+    private fun dp(v: Int) = (v * ctx.resources.displayMetrics.density).toInt()
+    private fun col(attr: Int) = MaterialColors.getColor(ctx, attr, Color.MAGENTA)
+
+    private val cSelBg by lazy { col(MR.attr.colorSecondaryContainer) }
+    private val cSelFg by lazy { col(MR.attr.colorOnSecondaryContainer) }
+    private val cDefBg by lazy { col(MR.attr.colorSurfaceContainerHighest) }
+    private val cDefFg by lazy { col(MR.attr.colorOnSurface) }
+
+    fun submit(newItems: List<ChipItem>, selected: String?) {
+        if (newItems == items && selected == selectedCategory) return
+        items = newItems
+        selectedCategory = selected
+        selectedPos = items.indexOfFirst { it.category == selected }.coerceAtLeast(0)
+        notifyDataSetChanged()
+    }
+
+    override fun getItemCount(): Int = items.size
+
+    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder {
+        val tv = TextView(ctx).apply {
+            textSize = 13.5f
+            setTypeface(typeface, Typeface.BOLD)
+            includeFontPadding = false
+            maxLines = 1
+            gravity = Gravity.CENTER
+            setPadding(dp(14), dp(8), dp(14), dp(8))
+        }
+        val card = MaterialCardView(ctx).apply {
+            radius = dp(20).toFloat()
+            cardElevation = 0f
+            strokeWidth = 0
+            isClickable = true
+            isFocusable = true
+            enableFocusRing()
+            addView(tv, ViewGroup.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            layoutParams = RecyclerView.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply {
+                marginEnd = dp(8)
+            }
+        }
+        return Holder(card, tv)
+    }
+
+    override fun onBindViewHolder(holder: Holder, position: Int) {
+        val item = items[position]
+        val checked = item.category == selectedCategory
+        holder.tv.text = item.label
+        holder.card.setCardBackgroundColor(if (checked) cSelBg else cDefBg)
+        holder.tv.setTextColor(if (checked) cSelFg else cDefFg)
+        holder.card.setOnClickListener {
+            val pos = holder.bindingAdapterPosition
+            if (pos == RecyclerView.NO_POSITION) return@setOnClickListener
+            val tapped = items[pos]
+            if (tapped.category == selectedCategory) return@setOnClickListener
+            val prev = selectedPos
+            selectedCategory = tapped.category
+            selectedPos = pos
+            if (prev in items.indices) notifyItemChanged(prev)
+            notifyItemChanged(pos)
+            onSelect(tapped.category)
+        }
+    }
+}
+
