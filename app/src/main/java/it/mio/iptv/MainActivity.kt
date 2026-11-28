@@ -193,10 +193,11 @@ class MainActivity : AppCompatActivity() {
     private var categories = listOf<String>()
     private var selectedCategory: String? = null
     private var query = ""
-    private var currentUrl = ""
+    @Volatile private var currentUrl = ""
     private var triedHls = false
     private var firstPlayError: PlaybackException? = null   // errore del primo tentativo (prima del riprovo come HLS)
-    private var playGen = 0
+    @Volatile private var playGen = 0
+    @Volatile private var startSeq = 0
     private val fallbackQueue = ArrayDeque<String>()
     private var fullscreen = false
     private var userLive = false             // la sezione aperta è di tipo "eventi live": niente player, schermo intero alla scelta
@@ -816,6 +817,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun stopActivePlayer(clearMedia: Boolean = true) {
+        startSeq++
         streamProxy.stopSession()
         vlcEngine.stop()
         player.stop()
@@ -1519,6 +1521,8 @@ class MainActivity : AppCompatActivity() {
     private fun start(fullUrl: String, asHls: Boolean) = startNow(fullUrl, asHls)
 
     private fun startNow(fullUrl: String, asHls: Boolean) {
+        val mySeq = ++startSeq
+        val myGen = playGen
         val bar = fullUrl.indexOf('|')
         val url = if (bar > 0) fullUrl.substring(0, bar) else fullUrl
         val headers = LinkedHashMap<String, String>()
@@ -1551,16 +1555,96 @@ class MainActivity : AppCompatActivity() {
         val referer = headers.entries.firstOrNull { it.key.equals("Referer", ignoreCase = true) }?.value
         val onlyBasicHeaders = headers.keys.all { it.equals("Referer", ignoreCase = true) }
         val wantVlc = vlcEngineOn() && !isDash && onlyBasicHeaders
+        activeEngineVlc = wantVlc
 
-        // Passa le dirette HTTP/HLS/TS dal proxy locale (pre-buffer RAM, rinnovo token 302 e anti-duplicati PTS/HLS)
-        val proxiedUrl = if (!isDash && LiveStreamProxy.shouldProxy(playUrl, useHls)) {
-            streamProxy.startSession(playUrl, useHls, ua, headers)
+        // Per dirette HLS: sonda il manifesto fuori dal thread UI e avvia lo stitcher continuo HLS -> MPEG-TS
+        // su 127.0.0.1 (buffer RAM ~10 MB, rinnovo token 302 silenzioso, triplo blocco anti-salti PTS/seq).
+        if (!isDash && useHls && LiveStreamProxy.shouldProxy(playUrl, true)) {
+            streamProxy.stopSession()
+            vlcEngine.stop()
+            player.stop()
+            player.clearMediaItems()
+            spinner.visibility = View.VISIBLE
+            playBtn.visibility = View.INVISIBLE
+            updateStreamControls()
+            val reqHeaders = LinkedHashMap(headers)
+            bg {
+                val res = streamProxy.startHlsOrDirect(
+                    playUrl, ua, reqHeaders,
+                    isCancelled = { mySeq != startSeq || myGen != playGen }
+                )
+                uiSafe {
+                    if (mySeq != startSeq || myGen != playGen) {
+                        if (res is LiveStreamProxy.HlsStartResult.ProxiedTs) {
+                            streamProxy.stopSessionIf(res.localUrl)
+                        }
+                        return@uiSafe
+                    }
+                    when (res) {
+                        is LiveStreamProxy.HlsStartResult.ProxiedTs ->
+                            launchPlaybackUrl(
+                                effectiveUrl = res.localUrl,
+                                isDash = false,
+                                useHls = false,
+                                forceTsMime = true,
+                                wantVlc = wantVlc,
+                                ua = ua,
+                                referer = referer,
+                                headers = headers
+                            )
+                        LiveStreamProxy.HlsStartResult.BypassDirectHls ->
+                            launchPlaybackUrl(
+                                effectiveUrl = playUrl,
+                                isDash = false,
+                                useHls = true,
+                                forceTsMime = false,
+                                wantVlc = wantVlc,
+                                ua = ua,
+                                referer = referer,
+                                headers = headers
+                            )
+                        LiveStreamProxy.HlsStartResult.Failed -> {
+                            if (wasPlayingCurrentUrl) {
+                                handleLiveStreamDrop(null, endedByServer = false)
+                            } else {
+                                tryNextCandidate(myGen, null)
+                            }
+                        }
+                    }
+                }
+            }
+            return
+        }
+
+        // Per dirette MPEG-TS: buffer locale RAM + riconnessione silenziosa allineata a PTS e keyframe IDR
+        val proxiedTs = if (!isDash && !useHls && LiveStreamProxy.shouldProxy(playUrl, false)) {
+            streamProxy.startTsSession(playUrl, ua, headers)
         } else {
             streamProxy.stopSession()
             null
         }
-        val effectiveUrl = proxiedUrl ?: playUrl
+        launchPlaybackUrl(
+            effectiveUrl = proxiedTs ?: playUrl,
+            isDash = isDash,
+            useHls = useHls,
+            forceTsMime = proxiedTs != null,
+            wantVlc = wantVlc,
+            ua = ua,
+            referer = referer,
+            headers = headers
+        )
+    }
 
+    private fun launchPlaybackUrl(
+        effectiveUrl: String,
+        isDash: Boolean,
+        useHls: Boolean,
+        forceTsMime: Boolean,
+        wantVlc: Boolean,
+        ua: String,
+        referer: String?,
+        headers: LinkedHashMap<String, String>
+    ) {
         if (wantVlc) {
             player.stop()
             player.clearMediaItems()
@@ -1598,6 +1682,7 @@ class MainActivity : AppCompatActivity() {
         when {
             isDash -> itemBuilder.setMimeType(MimeTypes.APPLICATION_MPD)
             useHls -> itemBuilder.setMimeType(MimeTypes.APPLICATION_M3U8)
+            forceTsMime -> itemBuilder.setMimeType(MimeTypes.VIDEO_MP2T)
         }
         val item = itemBuilder.build()
         if (useHls) {
