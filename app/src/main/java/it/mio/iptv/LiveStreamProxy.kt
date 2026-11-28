@@ -300,13 +300,44 @@ class LiveStreamProxy {
         fun handle(method: String, path: String, reqHeaders: Map<String, String>, out: OutputStream)
     }
 
+    private data class ResEntry(
+        val upstreamUrl: String,
+        val trackKey: String,
+        val segSeq: Long,
+        val isSegment: Boolean
+    )
+
+    private data class CachedSeg(val bytes: ByteArray, val contentType: String)
+
+    private class TrackState(var upstreamUrl: String, val variantIndex: Int = -1) {
+        var activeUrl: String = upstreamUrl
+        var lastGoodSeq: Long = -1L
+        var lastGoodLastSegKey: String = ""
+        var lastGoodBody: ByteArray? = null
+        var lastTargetDurationSec: Int = 6
+        var lastAdvancedAt: Long = System.currentTimeMillis()
+        var isVod: Boolean = false
+        // Mappa seq -> upstreamUrl e filename -> upstreamUrl dell'ultima playlist valida (per recupero 403/404 segmento)
+        var latestSeqMap: Map<Long, String> = emptyMap()
+        var latestNameMap: Map<String, String> = emptyMap()
+    }
+
+    private data class MediaValidation(
+        val ok: Boolean,
+        val isVod: Boolean,
+        val targetDurationSec: Int,
+        val mediaSequence: Long,
+        val segUrls: List<String>,
+        val rewrittenBytes: ByteArray
+    )
+
     /**
      * Sessione HLS pass-through validante (/hls/<id>/stream.m3u8, /hls/<id>/pl/<tok>.m3u8, /hls/<id>/res/<tok>):
      * - Preserva intatti tutti i tag HLS RFC 8216 (#EXT-X-MEDIA-SEQUENCE, #EXT-X-KEY, #EXT-X-MAP, multi-audio)
      * - Blocca regressioni di sequenza (niente salti indietro!)
      * - Rinnova silenziosamente token/redirect 302 dall'URL radice su 401/403/404/410/429/509 o playlist ferma
      * - Ruota User-Agent su 403/429/509 (linee condivise)
-     * - Prefetch singolo-volo in RAM dell'ultimo segmento
+     * - Cache RAM LRU dei segmenti già scaricati (nessuna doppia connessione)
      */
     private inner class HlsProxySession(
         override val id: String,
@@ -315,37 +346,6 @@ class LiveStreamProxy {
         primaryUa: String,
         private val headers: Map<String, String>
     ) : Session {
-
-        private data class ResEntry(
-            val upstreamUrl: String,
-            val trackKey: String,
-            val segSeq: Long,
-            val isSegment: Boolean
-        )
-
-        private data class CachedSeg(val bytes: ByteArray, val contentType: String)
-
-        private class TrackState(var upstreamUrl: String, val variantIndex: Int = -1) {
-            var activeUrl: String = upstreamUrl
-            var lastGoodSeq: Long = -1L
-            var lastGoodLastSegKey: String = ""
-            var lastGoodBody: ByteArray? = null
-            var lastTargetDurationSec: Int = 6
-            var lastAdvancedAt: Long = System.currentTimeMillis()
-            var isVod: Boolean = false
-            // Mappa seq -> upstreamUrl e filename -> upstreamUrl dell'ultima playlist valida (per recupero 403/404 segmento)
-            var latestSeqMap: Map<Long, String> = emptyMap()
-            var latestNameMap: Map<String, String> = emptyMap()
-        }
-
-        private data class MediaValidation(
-            val ok: Boolean,
-            val isVod: Boolean,
-            val targetDurationSec: Int,
-            val mediaSequence: Long,
-            val segUrls: List<String>,
-            val rewrittenBytes: ByteArray
-        )
 
         @Volatile private var stopped = false
         private val cookies = CookieManager(null, CookiePolicy.ACCEPT_ALL)
