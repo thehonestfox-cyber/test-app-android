@@ -2323,9 +2323,45 @@
    },
    {
     "r": 19,
+    "h": "Grosseto",
+    "a": "Forlì",
+    "s": 1797622200000
+   },
+   {
+    "r": 19,
     "h": "Monopoli",
     "a": "Picerno",
     "s": 1797622200000
+   },
+   {
+    "r": 19,
+    "h": "Sambenedettese",
+    "a": "Ostiamare",
+    "s": 1797622200000
+   },
+   {
+    "r": 19,
+    "h": "Scafatese",
+    "a": "Savoia",
+    "s": 1797622200000
+   },
+   {
+    "r": 19,
+    "h": "Alcione Milano",
+    "a": "Juventus Next Gen",
+    "s": 1797687000000
+   },
+   {
+    "r": 19,
+    "h": "Pianese",
+    "a": "Spezia",
+    "s": 1797687000000
+   },
+   {
+    "r": 19,
+    "h": "Trento",
+    "a": "Novara",
+    "s": 1797687000000
    }
   ]
  },
@@ -2907,299 +2943,13 @@
  "sky_at": 1795820400000,
  "hl": {
   "monza|fiorentina|12": "10B18PMOwK0",
-  "venezia|bologna|13": "dNPKJDcBhWg"
+  "venezia|bologna|13": "dNPKJDcBhWg",
+  "frosinone|parma|13": "p92njFn6Tbc"
  },
  "sport": {
-  "aggiornato": "2026-11-28T11:01:32+01:00",
+  "aggiornato": "2026-11-28T19:09:12+01:00",
   "stato": "ok",
   "eventi": [
-   {
-    "t": "MotoGP: Valencian Community Grand Prix - FP2",
-    "c": "Motori",
-    "s": "MotoGP",
-    "i": 1795857000000,
-    "d": 75,
-    "tv": [
-     "Sky Sport MotoGP",
-     "NOW"
-    ]
-   },
-   {
-    "t": "MotoGP: Valencian Community Grand Prix - Q1",
-    "c": "Motori",
-    "s": "MotoGP",
-    "i": 1795859400000,
-    "d": 75,
-    "tv": [
-     "TV8",
-     "Sky Sport MotoGP",
-     "NOW"
-    ]
-   },
-   {
-    "t": "Primavera 1: Milan-Lecce",
-    "c": "Calcio",
-    "s": "Primavera 1",
-    "i": 1795860000000,
-    "d": 150,
-    "tv": [
-     "Sportitalia"
-    ]
-   },
-   {
-    "t": "MotoGP: Valencian Community Grand Prix - Q2",
-    "c": "Motori",
-    "s": "MotoGP",
-    "i": 1795860900000,
-    "d": 75,
-    "tv": [
-     "TV8",
-     "Sky Sport MotoGP",
-     "NOW"
-    ]
-   },
-   {
-    "t": "Moto2 e Moto3: M3 - Valencian GP - Quali",
-    "c": "Motori",
-    "s": "Moto2 e Moto3",
-    "i": 1795866900000,
-    "d": 75,
-    "tv": []
-   },
-   {
-    "t": "Bundesliga 2: Hertha-Karlsruhe",
-    "c": "Calcio",
-    "s": "Bundesliga 2",
-    "i": 1795867200000,
-    "d": 150,
-    "tv": [
-     "Sky Sport Max"
-    ]
-   },
-   {
-    "t": "Primavera 1: Juventus-Hellas Verona",
-    "c": "Calcio",
-    "s": "Primavera 1",
-    "i": 1795867200000,
-    "d": 150,
-    "tv": [
-     "Sportitalia"
-    ]
-   },
-   {
-    "t": "Moto2 e Moto3: M2 - Valencian GP - Quali",
-    "c": "Motori",
-    "s": "Moto2 e Moto3",
-    "i": 1795870200000,
-    "d": 75,
-    "tv": []
-   },
-   {
-    "t": "Nations Championship: Galles-Giappone",
-    "c": "Altri sport",
-    "s": "Rugby",
-    "i": 1795871400000,
-    "d": 150,
-    "tv": [
-     "Sky Sport Arena"
-    ]
-   },
-   {
-    "t": "Serie C: Athletic Carpi vs Lecco",
-    "c": "Calcio",
-    "s": "Serie C",
-    "i": 1795872600000,
-    "d": 150,
-    "tv": [
-     "Sky Sport 254",
-     "SKY Go Italia",
-     "NOW TV"
-    ]
-   },
-   {
-    "t": "Serie C: Giugliano vs Team Altamura",
-    "c": "Calcio",
-    "s": "Serie C",
-    "i": 1795872600000,
-    "d": 150,
-    "tv": [
-     "Sky Sport 255",
-     "SKY Go Italia",
-     "NOW TV"
-    ]
-   },
-   {
-    "t": "Serie C: Gubbio vs Vado",
-    "c": "Calcio",
-    "s": "Serie C",
-    "i": 1795872600000,
-    "d": 150,
-    "tv": [
-     "Sky Sport 253",
-     "SKY Go Italia",
-     "NOW TV"
-    ]
-   },
-   {
-    "t": "Serie C: Novara vs Alcione",
-    "c": "Calcio",
-    "s": "Serie C",
-    "i": 1795872600000,
-    "d": 150,
-    "tv": [
-     "Sky Sport 256",
-     "SKY Go Italia",
-     "NOW TV"
-    ]
-   },
-   {
-    "t": "Serie C: Nuova Monterosi vs Campobasso",
-    "c": "Calcio",
-    "s": "Serie C",
-    "i": 1795872600000,
-    "d": 150,
-    "tv": [
-     "Sky Sport 252",
-     "SKY Go Italia",
-     "NOW TV"
-    ]
-   },
-   {
-    "t": "Serie C: Pescara-Pianese",
-    "c": "Calcio",
-    "s": "Serie C",
-    "i": 1795872600000,
-    "d": 150,
-    "tv": [
-     "Sky Sport Calcio"
-    ]
-   },
-   {
-    "t": "Serie A: Frosinone vs Parma",
-    "c": "Calcio",
-    "s": "Serie A",
-    "i": 1795874400000,
-    "d": 150,
-    "tv": [
-     "Paramount+",
-     "Peacock",
-     "ESPN Mexico",
-     "Disney+ Premium Caribbean",
-     "DAZN",
-     "DAZN Canada"
-    ]
-   },
-   {
-    "t": "Serie B: Ascoli vs Virtus Entella",
-    "c": "Calcio",
-    "s": "Serie B",
-    "i": 1795874400000,
-    "d": 150,
-    "tv": [
-     "LAB Channel",
-     "DAZN",
-     "DAZN Italia"
-    ]
-   },
-   {
-    "t": "Serie B: Carrarese vs Juve Stabia",
-    "c": "Calcio",
-    "s": "Serie B",
-    "i": 1795874400000,
-    "d": 150,
-    "tv": [
-     "LAB Channel",
-     "DAZN",
-     "DAZN Italia"
-    ]
-   },
-   {
-    "t": "Serie B: Empoli vs Verona",
-    "c": "Calcio",
-    "s": "Serie B",
-    "i": 1795874400000,
-    "d": 150,
-    "tv": [
-     "LAB Channel",
-     "DAZN",
-     "DAZN Italia"
-    ]
-   },
-   {
-    "t": "MotoGP: Valencian Community Grand Prix - Sprint",
-    "c": "Motori",
-    "s": "MotoGP",
-    "i": 1795874400000,
-    "d": 60,
-    "tv": [
-     "TV8",
-     "Sky Sport MotoGP",
-     "NOW"
-    ]
-   },
-   {
-    "t": "Saudi League: Al Ettifaq-Al Hilal",
-    "c": "Calcio",
-    "s": "Saudi League",
-    "i": 1795875600000,
-    "d": 150,
-    "tv": [
-     "Sportitalia"
-    ]
-   },
-   {
-    "t": "Coppa del Mondo – Killington: Slalom Gigante F (1a manche): 1a manche",
-    "c": "Altri sport",
-    "s": "Sci alpino",
-    "i": 1795876200000,
-    "d": 150,
-    "tv": [
-     "Rai Sport"
-    ]
-   },
-   {
-    "t": "Bundesliga: Amburgo-Bayern Monaco",
-    "c": "Calcio",
-    "s": "Bundesliga",
-    "i": 1795876200000,
-    "d": 150,
-    "tv": [
-     "Sky Sport Max"
-    ]
-   },
-   {
-    "t": "Formula 1: Qatar Grand Prix - FP3",
-    "c": "Motori",
-    "s": "Formula 1",
-    "i": 1795876200000,
-    "d": 75,
-    "tv": [
-     "Sky Sport F1",
-     "Sky Sport 1",
-     "Sky Sport 4K",
-     "NOW"
-    ]
-   },
-   {
-    "t": "Premier League: Leeds United-Coventry City",
-    "c": "Calcio",
-    "s": "Premier League",
-    "i": 1795878000000,
-    "d": 150,
-    "tv": [
-     "Sky Sport Mix"
-    ]
-   },
-   {
-    "t": "Premier League: Manchester United-Brentford",
-    "c": "Calcio",
-    "s": "Premier League",
-    "i": 1795878000000,
-    "d": 150,
-    "tv": [
-     "Sky Sport 1"
-    ]
-   },
    {
     "t": "Serie A1: Napoli-Posillipo",
     "c": "Altri sport",
@@ -3418,7 +3168,9 @@
     "s": "Moto2 e Moto3",
     "i": 1795946400000,
     "d": 150,
-    "tv": []
+    "tv": [
+     "TV8"
+    ]
    },
    {
     "t": "Moto2 e Moto3: M2 - Valencian GP - Race",
@@ -3426,7 +3178,9 @@
     "s": "Moto2 e Moto3",
     "i": 1795950900000,
     "d": 150,
-    "tv": []
+    "tv": [
+     "TV8"
+    ]
    },
    {
     "t": "Serie A: Udinese vs Fiorentina",
@@ -4309,6 +4063,20 @@
     "i": 1796549100000,
     "d": 150,
     "tv": []
+   },
+   {
+    "t": "Formula 1: Abu Dhabi Grand Prix - Gara",
+    "c": "Motori",
+    "s": "Formula 1",
+    "i": 1796562000000,
+    "d": 150,
+    "tv": [
+     "Sky Sport F1",
+     "Sky Sport 1",
+     "Sky Sport 4K",
+     "TV8",
+     "NOW"
+    ]
    }
   ]
  }
