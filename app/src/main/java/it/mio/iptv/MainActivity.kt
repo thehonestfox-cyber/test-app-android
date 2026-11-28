@@ -25,6 +25,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.text.Editable
 import android.text.TextUtils
 import android.text.TextWatcher
@@ -66,6 +67,7 @@ import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
 import androidx.media3.ui.PlayerView
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
@@ -758,6 +760,7 @@ class MainActivity : AppCompatActivity() {
         liveBuildGen++
         filterGen++
         playGen++
+        cancelStreamRecovery()
         fallbackQueue.clear()
         ui.removeCallbacks(filterRun)
         ui.removeCallbacks(hideRun)
@@ -782,23 +785,26 @@ class MainActivity : AppCompatActivity() {
         val http = httpFactory
             .setUserAgent("VLC/3.0.20 LibVLC/3.0.20")
             .setAllowCrossProtocolRedirects(true)
-            .setConnectTimeoutMs(15000)
-            .setReadTimeoutMs(15000)
+            .setConnectTimeoutMs(12_000)
+            .setReadTimeoutMs(12_000)
         // decoder: se quello hardware è occupato prova gli altri; coda asincrona = video più fluido anche su telefoni meno recenti
         val rf = DefaultRenderersFactory(this)
             .setEnableDecoderFallback(true)
-        // Buffer corto = meno ritardo rispetto alla diretta (di default il player accumula fino a 50 secondi)
+        // Buffer bilanciato per dirette IPTV: avvio rapido (2.5s) e scorta ampia (15-30s) per assorbire cali di banda senza scatti
         val lc = DefaultLoadControl.Builder()
             .setBufferDurationsMs(
-                /* minBufferMs */ 4000,
-                /* maxBufferMs */ 8000,
-                /* bufferForPlaybackMs */ 1000,
-                /* bufferForPlaybackAfterRebufferMs */ 2500
+                /* minBufferMs */ 15_000,
+                /* maxBufferMs */ 30_000,
+                /* bufferForPlaybackMs */ 2_500,
+                /* bufferForPlaybackAfterRebufferMs */ 5_000
             )
+            .setPrioritizeTimeOverSizeThresholds(true)
             .build()
+        val msf = DefaultMediaSourceFactory(DefaultDataSource.Factory(this, http))
+            .setLoadErrorHandlingPolicy(DefaultLoadErrorHandlingPolicy(4))
         val b = ExoPlayer.Builder(this, rf)
             .setLoadControl(lc)
-            .setMediaSourceFactory(DefaultMediaSourceFactory(DefaultDataSource.Factory(this, http)))
+            .setMediaSourceFactory(msf)
         return b.build()
     }
 
@@ -810,13 +816,35 @@ class MainActivity : AppCompatActivity() {
             override fun onPlayerError(error: PlaybackException) = onError(error)
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 setPlayIcon(isPlaying)
-                showControls()
                 updatePip()
+                if (isPlaying) {
+                    ui.removeCallbacks(bufferingWatchdog)
+                    wasPlayingCurrentUrl = true
+                    hadAnyPlaybackInSession = true
+                    if (currentUrlPlayingSince == 0L) currentUrlPlayingSince = SystemClock.elapsedRealtime()
+                    setError("")
+                    if (controls.visibility == View.VISIBLE) {
+                        ui.removeCallbacks(hideRun)
+                        ui.postDelayed(hideRun, 3000)
+                    }
+                } else if (player.playbackState == Player.STATE_READY && !player.playWhenReady) {
+                    cancelStreamRecovery()
+                    showControls()
+                }
             }
             override fun onPlaybackStateChanged(state: Int) {
                 val buffering = state == Player.STATE_BUFFERING
                 spinner.visibility = if (buffering) View.VISIBLE else View.GONE
                 playBtn.visibility = if (buffering) View.INVISIBLE else View.VISIBLE
+                if (buffering && currentUrl.isNotEmpty() && player.playWhenReady) {
+                    ui.removeCallbacks(bufferingWatchdog)
+                    ui.postDelayed(bufferingWatchdog, 18_000L)
+                } else {
+                    ui.removeCallbacks(bufferingWatchdog)
+                }
+                if (state == Player.STATE_ENDED && currentUrl.isNotEmpty() && player.playWhenReady) {
+                    handleLiveStreamDrop(null)
+                }
             }
         })
 
@@ -956,10 +984,108 @@ class MainActivity : AppCompatActivity() {
         errorText.visibility = if (t.isEmpty()) View.GONE else View.VISIBLE
     }
 
+    private var wasPlayingCurrentUrl = false
+    private var currentUrlPlayingSince = 0L
+    private var sameUrlReconnects = 0
+    private var behindLiveRetries = 0
+    private var queueRecycles = 0
+    private var hadAnyPlaybackInSession = false
+    private var reconnectRun: Runnable? = null
+
+    private val bufferingWatchdog = Runnable {
+        if (currentUrl.isNotEmpty() && player.playWhenReady && player.playbackState == Player.STATE_BUFFERING) {
+            handleLiveStreamDrop(null)
+        }
+    }
+
+    private fun cancelStreamRecovery() {
+        ui.removeCallbacks(bufferingWatchdog)
+        reconnectRun?.let { ui.removeCallbacks(it) }
+        reconnectRun = null
+    }
+
+    private fun hostOf(url: String): String = try {
+        val raw = url.substringBefore('|')
+        if (MandraStreams.isDynamic(raw)) raw.substringBeforeLast('/')
+        else (java.net.URI(raw).host ?: "").lowercase(Locale.ROOT)
+    } catch (_: Exception) {
+        ""
+    }
+
+    // Sposta in coda gli altri URL dello stesso server (es. .ts sullo stesso host saturo) per provare subito un server diverso
+    private fun deprioritizeHost(url: String) {
+        val host = hostOf(url)
+        if (host.isEmpty() || fallbackQueue.size <= 1) return
+        val others = ArrayList<String>(fallbackQueue.size)
+        val same = ArrayList<String>()
+        for (u in fallbackQueue) {
+            if (hostOf(u) == host) same.add(u) else others.add(u)
+        }
+        if (others.isNotEmpty() && same.isNotEmpty()) {
+            fallbackQueue.clear()
+            fallbackQueue.addAll(others)
+            fallbackQueue.addAll(same)
+        }
+    }
+
+    // Gestisce chiusura pulita (STATE_ENDED), buffering bloccato o calo rete su una diretta attiva:
+    // riprova prima rapidamente lo stesso flusso, poi passa in automatico al server di riserva successivo.
+    private fun handleLiveStreamDrop(lastErr: PlaybackException?) {
+        if (currentUrl.isEmpty()) return
+        cancelStreamRecovery()
+        val playedMs = if (currentUrlPlayingSince > 0L) SystemClock.elapsedRealtime() - currentUrlPlayingSince else 0L
+        if (playedMs >= 20_000L) {
+            sameUrlReconnects = 0
+            behindLiveRetries = 0
+        }
+        spinner.visibility = View.VISIBLE
+        playBtn.visibility = View.INVISIBLE
+        if (sameUrlReconnects < 2) {
+            sameUrlReconnects++
+            val delayMs = if (sameUrlReconnects == 1) 350L else 1_000L
+            val gen = playGen
+            val retryUrl = currentUrl
+            val retryHls = triedHls
+            val r = Runnable {
+                reconnectRun = null
+                if (gen != playGen || currentUrl != retryUrl) return@Runnable
+                currentUrlPlayingSince = 0L
+                start(retryUrl, retryHls)
+            }
+            reconnectRun = r
+            ui.postDelayed(r, delayMs)
+            return
+        }
+        deprioritizeHost(currentUrl)
+        tryNextCandidate(playGen, lastErr)
+    }
+
     private fun togglePlay() {
-        if (player.isPlaying) player.pause() else {
-            if (player.playbackState == Player.STATE_IDLE) player.prepare()
-            player.play()
+        cancelStreamRecovery()
+        if (player.isPlaying) {
+            player.pause()
+        } else {
+            val ch = currentChannel
+            val st = player.playbackState
+            when {
+                currentUrl.isEmpty() && ch != null -> playChannel(ch)
+                st == Player.STATE_ENDED || st == Player.STATE_IDLE -> {
+                    if (currentUrl.isNotEmpty()) {
+                        sameUrlReconnects = 0
+                        currentUrlPlayingSince = 0L
+                        setError("")
+                        spinner.visibility = View.VISIBLE
+                        playBtn.visibility = View.INVISIBLE
+                        start(currentUrl, triedHls)
+                    } else if (ch != null) {
+                        playChannel(ch)
+                    }
+                }
+                else -> {
+                    if (player.isCurrentMediaItemLive) player.seekToDefaultPosition()
+                    player.play()
+                }
+            }
         }
     }
 
@@ -1000,6 +1126,7 @@ class MainActivity : AppCompatActivity() {
     private fun onLineTaken() = uiSafe {
         if (holdingLine) {
             playGen++
+            cancelStreamRecovery()
             fallbackQueue.clear()
             currentUrl = ""
             player.stop()
@@ -1041,13 +1168,13 @@ class MainActivity : AppCompatActivity() {
         }
         httpFactory.setUserAgent(ua)
         httpFactory.setDefaultRequestProperties(headers)
-        // Diretta: punta a stare vicino al "bordo live" e, se resta indietro, accelera leggermente (fino a 1.05x)
+        // Diretta: offset comodo (8s) e variazioni di velocità dolci (0.97-1.03x) per evitare scatti sui segmenti HLS IPTV
         val live = MediaItem.LiveConfiguration.Builder()
-            .setTargetOffsetMs(3000)
-            .setMinOffsetMs(1500)
-            .setMaxOffsetMs(8000)
-            .setMinPlaybackSpeed(0.98f)
-            .setMaxPlaybackSpeed(1.05f)
+            .setTargetOffsetMs(8_000)
+            .setMinOffsetMs(4_000)
+            .setMaxOffsetMs(20_000)
+            .setMinPlaybackSpeed(0.97f)
+            .setMaxPlaybackSpeed(1.03f)
             .build()
         val cleanPath = playUrl.substringBefore('?')
         val item = MediaItem.Builder().setUri(playUrl).setLiveConfiguration(live).apply {
@@ -1062,18 +1189,31 @@ class MainActivity : AppCompatActivity() {
         if (keepAliveOn()) startKeepAlive()
     }
 
-    // Se il formato non si capisce dall'URL, riprova una volta come HLS; se fallisce ancora, prova il server successivo.
+    // Gestisce errori di formato, live window superata, cali temporanei su flussi già attivi e passaggio al server successivo.
     private fun onError(e: PlaybackException) {
         if (currentUrl.isEmpty()) return
+        ui.removeCallbacks(bufferingWatchdog)
+        // Se la finestra live HLS è andata avanti (es. breve micro-blocco), riallinea subito al bordo live senza cambiare canale
+        if (e.errorCode == PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW && behindLiveRetries < 3) {
+            behindLiveRetries++
+            player.seekToDefaultPosition()
+            player.prepare()
+            player.playWhenReady = true
+            return
+        }
         val isDash = currentUrl.substringBefore('|').substringBefore('?').endsWith(".mpd", ignoreCase = true)
-        // Riprova come HLS solo se il problema può essere il formato (non per errori del decoder o flussi DASH)
-        if (!triedHls && !isDash && !Playback.isDecoderError(e)) {
+        // Riprova come HLS solo se il problema può essere il formato all'avvio (non per errori del decoder o flussi DASH)
+        if (!triedHls && !isDash && !wasPlayingCurrentUrl && !Playback.isDecoderError(e)) {
             triedHls = true
             firstPlayError = e
             start(currentUrl, true)
             return
         }
         val shown = Playback.pickError(firstPlayError, e)
+        if (wasPlayingCurrentUrl && !Playback.isDecoderError(e)) {
+            handleLiveStreamDrop(shown)
+            return
+        }
         tryNextCandidate(playGen, shown)
     }
 
@@ -1094,6 +1234,7 @@ class MainActivity : AppCompatActivity() {
             ctl.show(WindowInsetsCompat.Type.systemBars())
             if (userLive && currentView === userView) {
                 playGen++
+                cancelStreamRecovery()
                 fallbackQueue.clear()
                 currentUrl = ""
                 spinner.visibility = View.GONE
@@ -1984,8 +2125,15 @@ events:{onError:function(e){Native.onError(e.data)}}});}
 
     private fun playChannel(ch: Channel) {
         val gen = ++playGen
+        cancelStreamRecovery()
         currentChannel = ch
         currentUrl = ""
+        wasPlayingCurrentUrl = false
+        currentUrlPlayingSince = 0L
+        sameUrlReconnects = 0
+        behindLiveRetries = 0
+        queueRecycles = 0
+        hadAnyPlaybackInSession = false
         triedUrls.clear()
         mandraRescueDone = false
         fallbackQueue.clear()
@@ -2049,8 +2197,40 @@ events:{onError:function(e){Native.onError(e.data)}}});}
                 }
                 return
             }
+            // Se durante questa visione il canale aveva già trasmesso, riprova un nuovo giro dei server dopo una breve pausa
+            val ch = currentChannel
+            if (hadAnyPlaybackInSession && queueRecycles < 2 && ch != null) {
+                queueRecycles++
+                val lastUrl = currentUrl
+                triedUrls.clear()
+                fallbackQueue.clear()
+                if ("pcdn07.cssott02.com" !in ch.url && !ch.url.startsWith("mandra://amstaff/")) {
+                    fallbackQueue.add(ch.url)
+                }
+                ch.fallbacks.forEach {
+                    if (it.isNotEmpty() && it != ch.url && "pcdn07.cssott02.com" !in it && !it.startsWith("mandra://amstaff/")) {
+                        fallbackQueue.add(it)
+                    }
+                }
+                if (lastUrl.isNotEmpty()) deprioritizeHost(lastUrl)
+                if (fallbackQueue.isNotEmpty()) {
+                    spinner.visibility = View.VISIBLE
+                    playBtn.visibility = View.INVISIBLE
+                    val r = Runnable {
+                        reconnectRun = null
+                        if (gen != playGen) return@Runnable
+                        tryNextCandidate(gen, lastErr)
+                    }
+                    reconnectRun = r
+                    ui.postDelayed(r, 1_200L)
+                    return
+                }
+            }
+            cancelStreamRecovery()
+            currentUrl = ""
             spinner.visibility = View.GONE
             playBtn.visibility = View.VISIBLE
+            showControls()
             val msg = if (lastErr != null) {
                 val http = (lastErr.cause as? androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException)?.responseCode
                 "Impossibile riprodurre questo canale (${lastErr.errorCodeName}${if (http != null) ", HTTP $http" else ""})."
@@ -2088,7 +2268,12 @@ events:{onError:function(e){Native.onError(e.data)}}});}
 
     private fun launchDirectUrl(gen: Int, url: String) {
         if (gen != playGen) return
+        cancelStreamRecovery()
         currentUrl = url
+        wasPlayingCurrentUrl = false
+        currentUrlPlayingSince = 0L
+        sameUrlReconnects = 0
+        behindLiveRetries = 0
         val clean = url.substringBefore('|').substringBefore('?')
         triedHls = clean.contains(".m3u8", ignoreCase = true)
         firstPlayError = null
@@ -3643,9 +3828,16 @@ events:{onError:function(e){Native.onError(e.data)}}});}
     override fun onStart() {
         super.onStart()
         if (keptAlive) {
-            // il flusso non si è mai fermato: basta riattivare il video
+            // il flusso non si è mai fermato: riattiva il video (e se era terminato in background lo riconnette)
             keptAlive = false
             setVideoDisabled(false)
+            if (currentUrl.isNotEmpty() &&
+                (player.playbackState == Player.STATE_ENDED || player.playbackState == Player.STATE_IDLE)
+            ) {
+                sameUrlReconnects = 0
+                currentUrlPlayingSince = 0L
+                start(currentUrl, triedHls)
+            }
         } else if (resumeAfterStop && currentUrl.isNotEmpty()) {
             resumeAfterStop = false
             triedHls = currentUrl.contains(".m3u8", ignoreCase = true)
@@ -3661,6 +3853,7 @@ events:{onError:function(e){Native.onError(e.data)}}});}
             setVideoDisabled(true)   // niente video in background: si risparmiano batteria e dati
             return
         }
+        cancelStreamRecovery()
         resumeAfterStop = playing && !isFinishing
         player.stop().also { holdingLine = false }
         player.clearMediaItems()
