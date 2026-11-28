@@ -25,15 +25,20 @@ object M3U {
     private val groupRe = Regex("group-title=\"([^\"]*)\"", RegexOption.IGNORE_CASE)
     private val logoRe = Regex("tvg-logo=\"([^\"]*)\"", RegexOption.IGNORE_CASE)
 
-    fun parse(text: String, sourceRank: Int = 1): List<Channel> {
-        val out = mutableListOf<Channel>()
+    fun parse(text: String, sourceRank: Int = 1): List<Channel> =
+        parse(java.io.BufferedReader(java.io.StringReader(text)), sourceRank)
+
+    /** Parsing riga per riga: evita di caricare in RAM file M3U enormi (decine di MB) durante la riproduzione. */
+    fun parse(reader: java.io.BufferedReader, sourceRank: Int = 1): List<Channel> {
+        val out = ArrayList<Channel>()
         var name = ""
         var group = ""
         var logo = ""
         var ua = ""       // #EXTVLCOPT:http-user-agent=...
         var ref = ""      // #EXTVLCOPT:http-referrer=...
         var origin = ""   // #EXTVLCOPT:http-header=Origin: ...
-        for (raw in text.lines()) {
+        while (true) {
+            val raw = reader.readLine() ?: break
             val l = raw.trim()
             if (l.isEmpty()) continue
             if (l.startsWith("#EXTINF")) {
