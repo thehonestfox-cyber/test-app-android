@@ -68,15 +68,13 @@ import androidx.media3.datasource.HttpDataSource
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
-import androidx.media3.exoplayer.hls.DefaultHlsExtractorFactory
 import androidx.media3.exoplayer.hls.HlsMediaSource
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
 import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy
 import androidx.media3.extractor.DefaultExtractorsFactory
-import androidx.media3.extractor.ts.DefaultTsPayloadReaderFactory
-import androidx.media3.extractor.ts.TsExtractor
 import androidx.media3.ui.PlayerView
+import org.videolan.libvlc.util.VLCVideoLayout
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.appbar.MaterialToolbar
@@ -144,12 +142,16 @@ class MainActivity : AppCompatActivity() {
     private lateinit var root: FrameLayout
     private lateinit var player: ExoPlayer
     private lateinit var playerView: PlayerView
+    private lateinit var vlcLayout: VLCVideoLayout
+    private lateinit var vlcEngine: VlcEngine
+    private var activeEngineVlc = false
     private lateinit var playerBox: Ratio
     private lateinit var controls: FrameLayout
     private lateinit var titleView: TextView
     private lateinit var playBtn: ImageButton
     private lateinit var fsBtn: ImageButton
     private lateinit var pipBtn: ImageButton
+    private lateinit var engineBtn: TextView
     private lateinit var formatBtn: TextView
     private lateinit var sourceBtn: TextView
     private lateinit var spinner: CircularProgressIndicator
@@ -779,8 +781,7 @@ class MainActivity : AppCompatActivity() {
         ui.removeCallbacks(hideRun)
         channelList.stopScroll()
         currentUrl = ""   // un errore in ritardo non deve far ripartire il canale mentre sei nella home
-        player.stop().also { holdingLine = false }
-        player.clearMediaItems()   // libera subito decoder e connessione del canale lasciato
+        stopActivePlayer()   // libera subito decoder e connessione del canale lasciato
         if (fullscreen) setFullscreen(false)
         currentChannel = null
         updateStreamControls()
@@ -805,6 +806,23 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun isActivePlaying(): Boolean = if (activeEngineVlc) vlcEngine.isPlayingNow else player.isPlaying
+    private fun isActivePlayWanted(): Boolean = if (activeEngineVlc) vlcEngine.wantsPlay else player.playWhenReady
+    private fun isActiveBuffering(): Boolean = if (activeEngineVlc) vlcEngine.isBuffering else player.playbackState == Player.STATE_BUFFERING
+    private fun isActiveSeekable(): Boolean = if (activeEngineVlc) vlcEngine.isSeekable() else player.isCurrentMediaItemSeekable
+    private fun isActiveEndedOrIdle(): Boolean = if (activeEngineVlc) {
+        vlcEngine.isEndedOrError || (!vlcEngine.isPlayingNow && !vlcEngine.isBuffering && !vlcEngine.isSeekable())
+    } else {
+        player.playbackState == Player.STATE_ENDED || player.playbackState == Player.STATE_IDLE
+    }
+
+    private fun stopActivePlayer(clearMedia: Boolean = true) {
+        holdingLine = false
+        vlcEngine.stop()
+        player.stop()
+        if (clearMedia) player.clearMediaItems()
+    }
+
     private fun newExo(): ExoPlayer {
         if (CookieHandler.getDefault() == null) {
             CookieHandler.setDefault(CookieManager(null, CookiePolicy.ACCEPT_ORIGINAL_SERVER))
@@ -813,33 +831,27 @@ class MainActivity : AppCompatActivity() {
         val http = httpFactory
             .setUserAgent("VLC/3.0.20 LibVLC/3.0.20")
             .setAllowCrossProtocolRedirects(true)
-            .setConnectTimeoutMs(10_000)
-            .setReadTimeoutMs(12_000)
+            .setConnectTimeoutMs(12_000)
+            .setReadTimeoutMs(20_000)
         val dsf = DefaultDataSource.Factory(this, http)
-        // Flag MPEG-TS per flussi SAT/FHD 50fps broadcast (Open-GOP / non-IDR keyframes e sincronizzazione rapida)
-        val tsFlags = DefaultTsPayloadReaderFactory.FLAG_ALLOW_NON_IDR_KEYFRAMES or
-            DefaultTsPayloadReaderFactory.FLAG_DETECT_ACCESS_UNITS
+        // Estrattori standard (niente flag forzati che alterano il riordino dei frame H.264 su flussi SAT/HLS)
         val extractors = DefaultExtractorsFactory()
-            .setTsExtractorFlags(tsFlags)
-            .setTsExtractorTimestampSearchBytes(TsExtractor.DEFAULT_TIMESTAMP_SEARCH_BYTES * 4)
         hlsFactory = HlsMediaSource.Factory(dsf)
-            .setExtractorFactory(DefaultHlsExtractorFactory(tsFlags, true))
             .setAllowChunklessPreparation(true)
             .setLoadErrorHandlingPolicy(loadErrorPolicy)
         // decoder: coda asincrona + fallback automatico se quello hardware è occupato o fatica su FHD/HEVC
         val rf = DefaultRenderersFactory(this)
             .setEnableDecoderFallback(true)
             .forceEnableMediaCodecAsynchronousQueueing()
-        // Buffer solido per dirette IPTV: scorta iniziale 3.5s, recupero 4.5s, fino a 45s in memoria
+        // Buffer bilanciato per HLS a finestra corta e flussi MPEG-TS live
         val lc = DefaultLoadControl.Builder()
             .setBufferDurationsMs(
-                /* minBufferMs */ 20_000,
-                /* maxBufferMs */ 45_000,
-                /* bufferForPlaybackMs */ 3_500,
-                /* bufferForPlaybackAfterRebufferMs */ 4_500
+                /* minBufferMs */ 15_000,
+                /* maxBufferMs */ 30_000,
+                /* bufferForPlaybackMs */ 2_000,
+                /* bufferForPlaybackAfterRebufferMs */ 3_000
             )
             .setBackBuffer(5_000, false)
-            .setPrioritizeTimeOverSizeThresholds(true)
             .build()
         val msf = DefaultMediaSourceFactory(dsf, extractors)
             .setLoadErrorHandlingPolicy(loadErrorPolicy)
@@ -850,61 +862,94 @@ class MainActivity : AppCompatActivity() {
             .build()
     }
 
+    private fun onEnginePlayingChanged(isPlaying: Boolean, pausedByUser: Boolean) {
+        setPlayIcon(isPlaying)
+        updatePip()
+        if (isPlaying) {
+            ui.removeCallbacks(bufferingWatchdog)
+            wasPlayingCurrentUrl = true
+            hadAnyPlaybackInSession = true
+            if (currentUrlPlayingSince == 0L) currentUrlPlayingSince = SystemClock.elapsedRealtime()
+            // Se era mostrato un avviso di rete/server instabile, lo pulisce dopo 8s di riproduzione stabile
+            ui.removeCallbacks(clearErrorRun)
+            if (errorText.visibility == View.VISIBLE) {
+                ui.postDelayed(clearErrorRun, 8_000L)
+            }
+            if (controls.visibility == View.VISIBLE) {
+                ui.removeCallbacks(hideRun)
+                ui.postDelayed(hideRun, 3000)
+            }
+        } else if (pausedByUser) {
+            cancelStreamRecovery()
+            showControls()
+        }
+    }
+
+    private fun onEngineBufferingChanged(buffering: Boolean) {
+        spinner.visibility = if (buffering) View.VISIBLE else View.GONE
+        playBtn.visibility = if (buffering) View.INVISIBLE else View.VISIBLE
+        if (buffering && currentUrl.isNotEmpty() && isActivePlayWanted()) {
+            ui.removeCallbacks(clearErrorRun)
+            ui.removeCallbacks(bufferingWatchdog)
+            ui.postDelayed(bufferingWatchdog, 12_000L)
+            // Rileva scatti ripetuti (es. buffering ogni 2-5s) su un flusso già partito
+            if (wasPlayingCurrentUrl) {
+                val now = SystemClock.elapsedRealtime()
+                if (now - lastRebufferMarkAt >= 1_500L) {
+                    lastRebufferMarkAt = now
+                    rebufferTimes.addLast(now)
+                    while (rebufferTimes.isNotEmpty() && now - rebufferTimes.first() > 25_000L) {
+                        rebufferTimes.removeFirst()
+                    }
+                    if (rebufferTimes.size >= 3) {
+                        rebufferTimes.clear()
+                        handleStreamStutter()
+                        return
+                    }
+                }
+            }
+        } else {
+            ui.removeCallbacks(bufferingWatchdog)
+        }
+    }
+
+    private fun onVlcError() {
+        if (currentUrl.isEmpty() || !activeEngineVlc) return
+        ui.removeCallbacks(bufferingWatchdog)
+        if (!triedHls && !wasPlayingCurrentUrl) {
+            val twin = xtreamAlternateFormat(currentUrl)
+            if (twin != null && twin !in triedUrls && isXtreamHls(twin)) {
+                fallbackQueue.remove(twin)
+                triedUrls.add(twin)
+                launchDirectUrl(playGen, twin)
+                return
+            }
+        }
+        if (wasPlayingCurrentUrl) {
+            handleLiveStreamDrop(null, endedByServer = false)
+            return
+        }
+        tryNextCandidate(playGen, null)
+    }
+
     private fun setupPlayer() {
         player = newExo()
         handoff = LineHandoff(this) { onLineTaken() }
         handoff.start()
         player.addListener(object : Player.Listener {
-            override fun onPlayerError(error: PlaybackException) = onError(error)
+            override fun onPlayerError(error: PlaybackException) {
+                if (!activeEngineVlc) onError(error)
+            }
             override fun onIsPlayingChanged(isPlaying: Boolean) {
-                setPlayIcon(isPlaying)
-                updatePip()
-                if (isPlaying) {
-                    ui.removeCallbacks(bufferingWatchdog)
-                    wasPlayingCurrentUrl = true
-                    hadAnyPlaybackInSession = true
-                    if (currentUrlPlayingSince == 0L) currentUrlPlayingSince = SystemClock.elapsedRealtime()
-                    // Se era mostrato un avviso di rete/server instabile, lo pulisce dopo 8s di riproduzione stabile
-                    ui.removeCallbacks(clearErrorRun)
-                    if (errorText.visibility == View.VISIBLE) {
-                        ui.postDelayed(clearErrorRun, 8_000L)
-                    }
-                    if (controls.visibility == View.VISIBLE) {
-                        ui.removeCallbacks(hideRun)
-                        ui.postDelayed(hideRun, 3000)
-                    }
-                } else if (player.playbackState == Player.STATE_READY && !player.playWhenReady) {
-                    cancelStreamRecovery()
-                    showControls()
-                }
+                if (activeEngineVlc) return
+                onEnginePlayingChanged(
+                    isPlaying = isPlaying,
+                    pausedByUser = player.playbackState == Player.STATE_READY && !player.playWhenReady
+                )
             }
             override fun onPlaybackStateChanged(state: Int) {
-                val buffering = state == Player.STATE_BUFFERING
-                spinner.visibility = if (buffering) View.VISIBLE else View.GONE
-                playBtn.visibility = if (buffering) View.INVISIBLE else View.VISIBLE
-                if (buffering && currentUrl.isNotEmpty() && player.playWhenReady) {
-                    ui.removeCallbacks(clearErrorRun)
-                    ui.removeCallbacks(bufferingWatchdog)
-                    ui.postDelayed(bufferingWatchdog, 10_000L)
-                    // Rileva scatti ripetuti (es. buffering ogni 2-5s) su un flusso già partito
-                    if (wasPlayingCurrentUrl) {
-                        val now = SystemClock.elapsedRealtime()
-                        if (now - lastRebufferMarkAt >= 1_500L) {
-                            lastRebufferMarkAt = now
-                            rebufferTimes.addLast(now)
-                            while (rebufferTimes.isNotEmpty() && now - rebufferTimes.first() > 25_000L) {
-                                rebufferTimes.removeFirst()
-                            }
-                            if (rebufferTimes.size >= 3) {
-                                rebufferTimes.clear()
-                                handleStreamStutter()
-                                return
-                            }
-                        }
-                    }
-                } else {
-                    ui.removeCallbacks(bufferingWatchdog)
-                }
+                if (activeEngineVlc) return
+                onEngineBufferingChanged(state == Player.STATE_BUFFERING)
                 if (state == Player.STATE_ENDED && currentUrl.isNotEmpty() && player.playWhenReady) {
                     handleLiveStreamDrop(null, endedByServer = true)
                 }
@@ -916,6 +961,30 @@ class MainActivity : AppCompatActivity() {
             keepScreenOn = true
             this.player = this@MainActivity.player
         }
+        vlcLayout = VLCVideoLayout(this).apply {
+            keepScreenOn = true
+            visibility = View.GONE
+        }
+        vlcEngine = VlcEngine(this, vlcLayout, object : VlcEngine.Callbacks {
+            override fun onBufferingChanged(buffering: Boolean) {
+                if (!activeEngineVlc) return
+                onEngineBufferingChanged(buffering)
+            }
+            override fun onPlayingChanged(playing: Boolean) {
+                if (!activeEngineVlc) return
+                onEnginePlayingChanged(
+                    isPlaying = playing,
+                    pausedByUser = !playing && !vlcEngine.wantsPlay
+                )
+            }
+            override fun onEndReached() {
+                if (!activeEngineVlc || currentUrl.isEmpty() || !vlcEngine.wantsPlay) return
+                handleLiveStreamDrop(null, endedByServer = true)
+            }
+            override fun onError() {
+                onVlcError()
+            }
+        })
 
         val white = Color.WHITE
         titleView = tv("", 16f, white, true).apply {
@@ -925,13 +994,13 @@ class MainActivity : AppCompatActivity() {
         }
         playBtn = iconBtn(R.drawable.ic_play, white, dp(14), 0x80000000.toInt()) { togglePlay() }
         playShown = null
-        fsBtn = iconBtn(R.drawable.ic_fullscreen, white, dp(10), null) { setFullscreen(!fullscreen) }
-        pipBtn = iconBtn(R.drawable.ic_pip, white, dp(10), null) { enterPip() }
+        fsBtn = iconBtn(R.drawable.ic_fullscreen, white, dp(8), null) { setFullscreen(!fullscreen) }
+        pipBtn = iconBtn(R.drawable.ic_pip, white, dp(8), null) { enterPip() }
         if (!pipSupported()) pipBtn.visibility = View.GONE
-        fun pillBtn(label: String, onClick: () -> Unit): TextView = tv(label, 11.5f, white, true).apply {
+        fun pillBtn(label: String, onClick: () -> Unit): TextView = tv(label, 11f, white, true).apply {
             includeFontPadding = false
             gravity = Gravity.CENTER
-            setPadding(dp(10), dp(6), dp(10), dp(6))
+            setPadding(dp(8), dp(6), dp(8), dp(6))
             background = GradientDrawable().apply {
                 cornerRadius = dp(16).toFloat()
                 setColor(0x80000000.toInt())
@@ -945,6 +1014,7 @@ class MainActivity : AppCompatActivity() {
                 showControls()
             }
         }
+        engineBtn = pillBtn("VLC") { togglePlayerEngine() }
         formatBtn = pillBtn("TS") { toggleXtreamFormat() }
         sourceBtn = pillBtn("↻ Fonte") { switchToNextSource() }
         val liveDot = View(this).apply {
@@ -958,15 +1028,16 @@ class MainActivity : AppCompatActivity() {
             addView(liveDot, LinearLayout.LayoutParams(dp(8), dp(8)).apply { rightMargin = dp(6) })
             addView(tv("DIRETTA", 12f, white, true).apply { includeFontPadding = false })
         }
-        // Barra in basso: "DIRETTA", pulsanti rapidi TS/HLS e Fonte, e icone sulla stessa riga
+        // Barra in basso: "DIRETTA", pulsanti rapidi VLC/EXO, TS/HLS, Fonte e icone sulla stessa riga
         val bottomBar = LinearLayout(this).apply {
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(16), 0, dp(8), dp(4))
-            addView(live, LinearLayout.LayoutParams(0, dp(44), 1f))
-            addView(formatBtn, LinearLayout.LayoutParams(WRAP, WRAP).apply { rightMargin = dp(6) })
-            addView(sourceBtn, LinearLayout.LayoutParams(WRAP, WRAP).apply { rightMargin = dp(4) })
-            addView(pipBtn, LinearLayout.LayoutParams(dp(44), dp(44)))
-            addView(fsBtn, LinearLayout.LayoutParams(dp(44), dp(44)))
+            setPadding(dp(12), 0, dp(6), dp(4))
+            addView(live, LinearLayout.LayoutParams(0, dp(42), 1f))
+            addView(engineBtn, LinearLayout.LayoutParams(WRAP, WRAP).apply { rightMargin = dp(4) })
+            addView(formatBtn, LinearLayout.LayoutParams(WRAP, WRAP).apply { rightMargin = dp(4) })
+            addView(sourceBtn, LinearLayout.LayoutParams(WRAP, WRAP).apply { rightMargin = dp(2) })
+            addView(pipBtn, LinearLayout.LayoutParams(dp(40), dp(40)))
+            addView(fsBtn, LinearLayout.LayoutParams(dp(40), dp(40)))
         }
         controls = FrameLayout(this).apply {
             addView(View(context).apply { setBackgroundColor(0x66000000) }, FrameLayout.LayoutParams(MATCH, MATCH))
@@ -989,6 +1060,7 @@ class MainActivity : AppCompatActivity() {
         playerBox = Ratio(this).apply {
             setBackgroundColor(Color.BLACK)
             addView(playerView, FrameLayout.LayoutParams(MATCH, MATCH))
+            addView(vlcLayout, FrameLayout.LayoutParams(MATCH, MATCH))
             addView(controls, FrameLayout.LayoutParams(MATCH, MATCH))
             addView(spinner, FrameLayout.LayoutParams(WRAP, WRAP, Gravity.CENTER))
             addView(seekFlash, FrameLayout.LayoutParams(WRAP, WRAP, Gravity.CENTER))
@@ -1019,7 +1091,7 @@ class MainActivity : AppCompatActivity() {
                     true
                 }
                 KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT ->
-                    if (player.isCurrentMediaItemSeekable) {
+                    if (isActiveSeekable()) {
                         seekBy(if (code == KeyEvent.KEYCODE_DPAD_LEFT) -10000L else 10000L)
                         showControls()
                         true
@@ -1033,8 +1105,8 @@ class MainActivity : AppCompatActivity() {
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
         if (currentChannel != null) when (keyCode) {
             KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE -> { togglePlay(); showControls(); return true }
-            KeyEvent.KEYCODE_MEDIA_PLAY -> { if (!player.isPlaying) togglePlay(); return true }
-            KeyEvent.KEYCODE_MEDIA_PAUSE -> { if (player.isPlaying) togglePlay(); return true }
+            KeyEvent.KEYCODE_MEDIA_PLAY -> { if (!isActivePlaying()) togglePlay(); return true }
+            KeyEvent.KEYCODE_MEDIA_PAUSE -> { if (isActivePlaying()) togglePlay(); return true }
             KeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> { seekBy(10000L); return true }
             KeyEvent.KEYCODE_MEDIA_REWIND -> { seekBy(-10000L); return true }
         }
@@ -1053,7 +1125,7 @@ class MainActivity : AppCompatActivity() {
         controls.animate().cancel()
         controls.alpha = 1f
         controls.visibility = View.VISIBLE
-        if (player.isPlaying) ui.postDelayed(hideRun, 3000)
+        if (isActivePlaying()) ui.postDelayed(hideRun, 3000)
     }
 
     private fun toggleControls() {
@@ -1083,7 +1155,7 @@ class MainActivity : AppCompatActivity() {
     private val clearErrorRun = Runnable { setError("") }
 
     private val bufferingWatchdog = Runnable {
-        if (currentUrl.isNotEmpty() && player.playWhenReady && player.playbackState == Player.STATE_BUFFERING) {
+        if (currentUrl.isNotEmpty() && isActivePlayWanted() && isActiveBuffering()) {
             handleLiveStreamDrop(null, endedByServer = false)
         }
     }
@@ -1181,6 +1253,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun updateStreamControls() {
+        engineBtn.visibility = if (currentUrl.isNotEmpty()) View.VISIBLE else View.GONE
+        engineBtn.text = if (activeEngineVlc) "VLC" else "EXO"
         val hasTwin = currentUrl.isNotEmpty() && xtreamAlternateFormat(currentUrl) != null
         formatBtn.visibility = if (hasTwin) View.VISIBLE else View.GONE
         if (hasTwin) {
@@ -1194,6 +1268,30 @@ class MainActivity : AppCompatActivity() {
                 vegetaAutoOn()
             )
         sourceBtn.visibility = if (hasMoreSources) View.VISIBLE else View.GONE
+    }
+
+    private fun togglePlayerEngine() {
+        val nextVlc = !vlcEngineOn()
+        prefs.edit().putBoolean("vlc_engine", nextVlc).apply()
+        if (currentUrl.isEmpty()) {
+            toast("Motore: ${if (nextVlc) "VLC" else "ExoPlayer"}")
+            updateStreamControls()
+            return
+        }
+        cancelStreamRecovery()
+        sameUrlReconnects = 0
+        behindLiveRetries = 0
+        shortDropCount = 0
+        rebufferTimes.clear()
+        setError("")
+        spinner.visibility = View.VISIBLE
+        playBtn.visibility = View.INVISIBLE
+        startNow(currentUrl, triedHls)
+        if (nextVlc && !activeEngineVlc) {
+            toast("Questo flusso richiede ExoPlayer")
+        } else {
+            toast("Motore: ${if (activeEngineVlc) "VLC" else "ExoPlayer"}")
+        }
     }
 
     private fun toggleXtreamFormat() {
@@ -1346,7 +1444,7 @@ class MainActivity : AppCompatActivity() {
             }
             if (shortDropCount >= 2) {
                 markHostUnstable(currentUrl)
-                setError("Il server chiude la connessione (linea condivisa o in uso su un altro dispositivo).")
+                setError("Connessione chiusa dal server: prova TS/HLS, VLC/EXO o ↻ Fonte.")
             }
         }
         if (sameUrlReconnects < 2) {
@@ -1372,14 +1470,13 @@ class MainActivity : AppCompatActivity() {
 
     private fun togglePlay() {
         cancelStreamRecovery()
-        if (player.isPlaying) {
-            player.pause()
+        if (isActivePlaying()) {
+            if (activeEngineVlc) vlcEngine.pause() else player.pause()
         } else {
             val ch = currentChannel
-            val st = player.playbackState
             when {
                 currentUrl.isEmpty() && ch != null -> playChannel(ch)
-                st == Player.STATE_ENDED || st == Player.STATE_IDLE -> {
+                isActiveEndedOrIdle() -> {
                     if (currentUrl.isNotEmpty()) {
                         sameUrlReconnects = 0
                         currentUrlPlayingSince = 0L
@@ -1391,6 +1488,7 @@ class MainActivity : AppCompatActivity() {
                         playChannel(ch)
                     }
                 }
+                activeEngineVlc -> vlcEngine.resume()
                 else -> {
                     if (player.isCurrentMediaItemLive) player.seekToDefaultPosition()
                     player.play()
@@ -1400,8 +1498,9 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun seekBy(ms: Long) {
-        if (!player.isCurrentMediaItemSeekable) return
-        player.seekTo((player.currentPosition + ms).coerceAtLeast(0))
+        if (!isActiveSeekable()) return
+        if (activeEngineVlc) vlcEngine.seekBy(ms)
+        else player.seekTo((player.currentPosition + ms).coerceAtLeast(0))
         seekFlash.text = if (ms < 0) "−10 s" else "+10 s"
         seekFlash.visibility = View.VISIBLE
         (seekFlash.layoutParams as FrameLayout.LayoutParams).gravity =
@@ -1440,9 +1539,7 @@ class MainActivity : AppCompatActivity() {
             fallbackQueue.clear()
             currentUrl = ""
             updateStreamControls()
-            player.stop()
-            holdingLine = false
-            player.clearMediaItems()
+            stopActivePlayer()
             keptAlive = false
             resumeAfterStop = false
             stopKeepAlive()
@@ -1477,24 +1574,48 @@ class MainActivity : AppCompatActivity() {
             }
         } catch (_: Exception) {
         }
-        httpFactory.setUserAgent(ua)
-        httpFactory.setDefaultRequestProperties(headers)
         val cleanPath = playUrl.substringBefore('?')
         val isDash = cleanPath.endsWith(".mpd", ignoreCase = true)
         val useHls = !isDash && (asHls || cleanPath.endsWith(".m3u8", ignoreCase = true))
-        val itemBuilder = MediaItem.Builder().setUri(playUrl)
-        // LiveConfiguration solo su HLS/DASH con velocità bloccata a 1.0x:
-        // evita che ExoPlayer acceleri verso il bordo live svuotando il buffer e causando micro-scatti
-        if (useHls || isDash) {
-            val live = MediaItem.LiveConfiguration.Builder()
-                .setTargetOffsetMs(10_000)
-                .setMinOffsetMs(4_000)
-                .setMaxOffsetMs(30_000)
-                .setMinPlaybackSpeed(1.0f)
-                .setMaxPlaybackSpeed(1.0f)
-                .build()
-            itemBuilder.setLiveConfiguration(live)
+        val referer = headers.entries.firstOrNull { it.key.equals("Referer", ignoreCase = true) }?.value
+        val onlyBasicHeaders = headers.keys.all { it.equals("Referer", ignoreCase = true) }
+        val wantVlc = vlcEngineOn() && !isDash && onlyBasicHeaders
+
+        if (wantVlc) {
+            player.stop()
+            player.clearMediaItems()
+            activeEngineVlc = true
+            playerView.visibility = View.GONE
+            vlcLayout.visibility = View.VISIBLE
+            if (vlcEngine.play(playUrl, ua, referer)) {
+                updateStreamControls()
+                if (keepAliveOn()) startKeepAlive()
+                return
+            }
+            // Fallback automatico a ExoPlayer se LibVLC non si avvia su questo dispositivo
+            vlcEngine.stop()
         }
+
+        activeEngineVlc = false
+        vlcEngine.stop()
+        vlcLayout.visibility = View.GONE
+        playerView.visibility = View.VISIBLE
+
+        if (!headers.keys.any { it.equals("Accept", ignoreCase = true) }) {
+            headers["Accept"] = "application/vnd.apple.mpegurl, application/x-mpegURL, */*"
+        }
+        if (!headers.keys.any { it.equals("Cache-Control", ignoreCase = true) }) {
+            headers["Cache-Control"] = "no-cache"
+        }
+        if (!headers.keys.any { it.equals("Pragma", ignoreCase = true) }) {
+            headers["Pragma"] = "no-cache"
+        }
+        if (!headers.keys.any { it.equals("Connection", ignoreCase = true) }) {
+            headers["Connection"] = "keep-alive"
+        }
+        httpFactory.setUserAgent(ua)
+        httpFactory.setDefaultRequestProperties(headers)
+        val itemBuilder = MediaItem.Builder().setUri(playUrl)
         when {
             isDash -> itemBuilder.setMimeType(MimeTypes.APPLICATION_MPD)
             useHls -> itemBuilder.setMimeType(MimeTypes.APPLICATION_M3U8)
@@ -1515,12 +1636,10 @@ class MainActivity : AppCompatActivity() {
     private fun onError(e: PlaybackException) {
         if (currentUrl.isEmpty()) return
         ui.removeCallbacks(bufferingWatchdog)
-        // Se la finestra live HLS è andata avanti (es. breve micro-blocco), riallinea subito al bordo live senza cambiare canale
+        // Se la finestra live HLS è andata avanti o il token redirect è scaduto, ricrea la sorgente dall'URL originale
         if (e.errorCode == PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW && behindLiveRetries < 3) {
             behindLiveRetries++
-            player.seekToDefaultPosition()
-            player.prepare()
-            player.playWhenReady = true
+            startNow(currentUrl, triedHls)
             return
         }
         val isDash = currentUrl.substringBefore('|').substringBefore('?').endsWith(".mpd", ignoreCase = true)
@@ -1560,8 +1679,9 @@ class MainActivity : AppCompatActivity() {
                 fallbackQueue.clear()
                 currentUrl = ""
                 spinner.visibility = View.GONE
-                player.stop().also { holdingLine = false }
+                stopActivePlayer()
                 currentChannel = null
+                updateStreamControls()
                 liveSelect(null)
             }
             restoreFocus(last)
@@ -1591,7 +1711,7 @@ class MainActivity : AppCompatActivity() {
         val b = PictureInPictureParams.Builder().setAspectRatio(Rational(16, 9))
         // Android 12+: entra da solo in PiP quando si esce dall'app mentre il canale è in riproduzione
         if (Build.VERSION.SDK_INT >= 31) {
-            b.setAutoEnterEnabled(pipSupported() && currentView === userView && player.isPlaying)
+            b.setAutoEnterEnabled(pipSupported() && currentView === userView && isActivePlaying())
         }
         return b.build()
     }
@@ -1616,7 +1736,7 @@ class MainActivity : AppCompatActivity() {
     // Android 8-11: si entra in PiP quando l'utente esce dall'app (tasto home)
     override fun onUserLeaveHint() {
         super.onUserLeaveHint()
-        if (Build.VERSION.SDK_INT < 31 && currentView === userView && player.isPlaying) enterPip()
+        if (Build.VERSION.SDK_INT < 31 && currentView === userView && isActivePlaying()) enterPip()
     }
 
     override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: Configuration) {
@@ -1955,7 +2075,9 @@ class MainActivity : AppCompatActivity() {
      */
     private fun showHighlights(ch: Channel) {
         val id = ch.highlight
-        if (player.isPlaying) player.pause()
+        if (isActivePlaying()) {
+            if (activeEngineVlc) vlcEngine.pause() else player.pause()
+        }
         val dialog = Dialog(this, android.R.style.Theme_Black_NoTitleBar_Fullscreen)
         val root = FrameLayout(this).apply { setBackgroundColor(Color.BLACK) }
         val web = WebView(this).apply {
@@ -2504,6 +2626,7 @@ events:{onError:function(e){Native.onError(e.data)}}});}
         mandraRescueDone = false
         fallbackQueue.clear()
         fallbackQueue.addAll(collectChannelCandidates(ch))
+        vlcEngine.stop()
         player.stop()
         player.clearMediaItems()
         showNowPlaying(ch)
@@ -3114,12 +3237,20 @@ events:{onError:function(e){Native.onError(e.data)}}});}
             prefetchLive()
         }
         rows += toggleRow(
+            R.drawable.ic_play, "Motore player VLC (consigliato)",
+            "Usa LibVLC integrato con FFmpeg e riconnessione automatica sui flussi IPTV; spegnilo per usare ExoPlayer",
+            vlcEngineOn()
+        ) { on ->
+            prefs.edit().putBoolean("vlc_engine", on).apply()
+            if (currentUrl.isNotEmpty()) startNow(currentUrl, triedHls)
+        }
+        rows += toggleRow(
             R.drawable.ic_tv, "Resta collegato in background",
             "Il canale continua anche fuori dall'app e la linea non si libera. Indietro nell'app la libera.",
             keepAliveOn()
         ) { on ->
             prefs.edit().putBoolean("keep_alive", on).apply()
-            if (on) { if (player.playWhenReady && currentUrl.isNotEmpty()) startKeepAlive() } else stopKeepAlive()
+            if (on) { if (isActivePlayWanted() && currentUrl.isNotEmpty()) startKeepAlive() } else stopKeepAlive()
         }
         adminList.addView(roundedGroup(rows))
     }
@@ -4179,6 +4310,8 @@ events:{onError:function(e){Native.onError(e.data)}}});}
 
     private fun vegetaAutoOn() = prefs.getBoolean("vegeta_auto", true)
 
+    private fun vlcEngineOn() = prefs.getBoolean("vlc_engine", true)
+
     // Collegamento "sempre acceso": con l'interruttore attivo (Impostazioni) il canale continua anche fuori dall'app,
     // così nessun altro può prendere il posto sulla linea. Con l'interruttore spento, uscendo il collegamento si chiude.
     private fun keepAliveOn() = prefs.getBoolean("keep_alive", true)
@@ -4195,8 +4328,12 @@ events:{onError:function(e){Native.onError(e.data)}}});}
     }
 
     private fun setVideoDisabled(off: Boolean) {
-        player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
-            .setTrackTypeDisabled(androidx.media3.common.C.TRACK_TYPE_VIDEO, off).build()
+        if (activeEngineVlc) {
+            vlcEngine.setVideoDisabled(off)
+        } else {
+            player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+                .setTrackTypeDisabled(androidx.media3.common.C.TRACK_TYPE_VIDEO, off).build()
+        }
     }
 
     private var resumeAfterStop = false
@@ -4208,9 +4345,7 @@ events:{onError:function(e){Native.onError(e.data)}}});}
             // il flusso non si è mai fermato: riattiva il video (e se era terminato in background lo riconnette)
             keptAlive = false
             setVideoDisabled(false)
-            if (currentUrl.isNotEmpty() &&
-                (player.playbackState == Player.STATE_ENDED || player.playbackState == Player.STATE_IDLE)
-            ) {
+            if (currentUrl.isNotEmpty() && isActiveEndedOrIdle()) {
                 sameUrlReconnects = 0
                 currentUrlPlayingSince = 0L
                 start(currentUrl, triedHls)
@@ -4224,7 +4359,7 @@ events:{onError:function(e){Native.onError(e.data)}}});}
 
     override fun onStop() {
         super.onStop()
-        val playing = currentUrl.isNotEmpty() && player.playWhenReady
+        val playing = currentUrl.isNotEmpty() && isActivePlayWanted()
         if (playing && keepAliveOn() && !isFinishing && !isChangingConfigurations) {
             keptAlive = true
             setVideoDisabled(true)   // niente video in background: si risparmiano batteria e dati
@@ -4232,8 +4367,7 @@ events:{onError:function(e){Native.onError(e.data)}}});}
         }
         cancelStreamRecovery()
         resumeAfterStop = playing && !isFinishing
-        player.stop().also { holdingLine = false }
-        player.clearMediaItems()
+        stopActivePlayer()
         stopKeepAlive()
     }
 
@@ -4241,6 +4375,7 @@ events:{onError:function(e){Native.onError(e.data)}}});}
         ui.removeCallbacksAndMessages(null)
         stopKeepAlive()
         handoff.stop()
+        vlcEngine.release()
         player.release()
         super.onDestroy()
     }
