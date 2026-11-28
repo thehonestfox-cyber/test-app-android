@@ -56,6 +56,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
@@ -63,11 +64,18 @@ import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.datasource.HttpDataSource
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.hls.DefaultHlsExtractorFactory
+import androidx.media3.exoplayer.hls.HlsMediaSource
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
+import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy
+import androidx.media3.extractor.DefaultExtractorsFactory
+import androidx.media3.extractor.ts.DefaultTsPayloadReaderFactory
+import androidx.media3.extractor.ts.TsExtractor
 import androidx.media3.ui.PlayerView
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
@@ -86,6 +94,9 @@ import com.google.android.material.tabs.TabLayout
 import com.google.android.material.textfield.TextInputEditText
 import com.google.android.material.textfield.TextInputLayout
 import org.json.JSONArray
+import java.net.CookieHandler
+import java.net.CookieManager
+import java.net.CookiePolicy
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.concurrent.Callable
@@ -139,6 +150,8 @@ class MainActivity : AppCompatActivity() {
     private lateinit var playBtn: ImageButton
     private lateinit var fsBtn: ImageButton
     private lateinit var pipBtn: ImageButton
+    private lateinit var formatBtn: TextView
+    private lateinit var sourceBtn: TextView
     private lateinit var spinner: CircularProgressIndicator
     private lateinit var seekFlash: TextView
 
@@ -770,6 +783,7 @@ class MainActivity : AppCompatActivity() {
         player.clearMediaItems()   // libera subito decoder e connessione del canale lasciato
         if (fullscreen) setFullscreen(false)
         currentChannel = null
+        updateStreamControls()
         refreshHome()
         show(homeView)
     }
@@ -779,33 +793,61 @@ class MainActivity : AppCompatActivity() {
     // Un nuovo ExoPlayer con le impostazioni di rete dell'app
     // Factory HTTP unica: intestazioni e User-Agent si cambiano per ogni canale (vedi start)
     private val httpFactory = DefaultHttpDataSource.Factory()
+    private lateinit var hlsFactory: HlsMediaSource.Factory
+
+    private val loadErrorPolicy = object : DefaultLoadErrorHandlingPolicy(4) {
+        override fun getRetryDelayMsFor(loadErrorInfo: LoadErrorHandlingPolicy.LoadErrorInfo): Long {
+            val code = (loadErrorInfo.exception as? HttpDataSource.InvalidResponseCodeException)?.responseCode
+            // Su 401/403/404/410 non restare bloccato nei backoff HTTP: passa subito al recupero/server successivo
+            if (code == 401 || code == 403 || code == 404 || code == 410) return C.TIME_UNSET
+            val base = super.getRetryDelayMsFor(loadErrorInfo)
+            return if (base == C.TIME_UNSET) C.TIME_UNSET else minOf(base, 2_000L)
+        }
+    }
 
     private fun newExo(): ExoPlayer {
+        if (CookieHandler.getDefault() == null) {
+            CookieHandler.setDefault(CookieManager(null, CookiePolicy.ACCEPT_ORIGINAL_SERVER))
+        }
         // User-Agent da lettore IPTV: molti server rifiutano quello di default.
         val http = httpFactory
             .setUserAgent("VLC/3.0.20 LibVLC/3.0.20")
             .setAllowCrossProtocolRedirects(true)
-            .setConnectTimeoutMs(12_000)
+            .setConnectTimeoutMs(10_000)
             .setReadTimeoutMs(12_000)
-        // decoder: se quello hardware è occupato prova gli altri; coda asincrona = video più fluido anche su telefoni meno recenti
+        val dsf = DefaultDataSource.Factory(this, http)
+        // Flag MPEG-TS per flussi SAT/FHD 50fps broadcast (Open-GOP / non-IDR keyframes e sincronizzazione rapida)
+        val tsFlags = DefaultTsPayloadReaderFactory.FLAG_ALLOW_NON_IDR_KEYFRAMES or
+            DefaultTsPayloadReaderFactory.FLAG_DETECT_ACCESS_UNITS
+        val extractors = DefaultExtractorsFactory()
+            .setTsExtractorFlags(tsFlags)
+            .setTsExtractorTimestampSearchBytes(TsExtractor.DEFAULT_TIMESTAMP_SEARCH_BYTES * 4)
+        hlsFactory = HlsMediaSource.Factory(dsf)
+            .setExtractorFactory(DefaultHlsExtractorFactory(tsFlags, true))
+            .setAllowChunklessPreparation(true)
+            .setLoadErrorHandlingPolicy(loadErrorPolicy)
+        // decoder: coda asincrona + fallback automatico se quello hardware è occupato o fatica su FHD/HEVC
         val rf = DefaultRenderersFactory(this)
             .setEnableDecoderFallback(true)
-        // Buffer bilanciato per dirette IPTV: avvio rapido (2.5s) e scorta ampia (15-30s) per assorbire cali di banda senza scatti
+            .forceEnableMediaCodecAsynchronousQueueing()
+        // Buffer solido per dirette IPTV: scorta iniziale 3.5s, recupero 4.5s, fino a 45s in memoria
         val lc = DefaultLoadControl.Builder()
             .setBufferDurationsMs(
-                /* minBufferMs */ 15_000,
-                /* maxBufferMs */ 30_000,
-                /* bufferForPlaybackMs */ 2_500,
-                /* bufferForPlaybackAfterRebufferMs */ 5_000
+                /* minBufferMs */ 20_000,
+                /* maxBufferMs */ 45_000,
+                /* bufferForPlaybackMs */ 3_500,
+                /* bufferForPlaybackAfterRebufferMs */ 4_500
             )
+            .setBackBuffer(5_000, false)
             .setPrioritizeTimeOverSizeThresholds(true)
             .build()
-        val msf = DefaultMediaSourceFactory(DefaultDataSource.Factory(this, http))
-            .setLoadErrorHandlingPolicy(DefaultLoadErrorHandlingPolicy(4))
-        val b = ExoPlayer.Builder(this, rf)
+        val msf = DefaultMediaSourceFactory(dsf, extractors)
+            .setLoadErrorHandlingPolicy(loadErrorPolicy)
+        return ExoPlayer.Builder(this, rf)
             .setLoadControl(lc)
             .setMediaSourceFactory(msf)
-        return b.build()
+            .setWakeMode(C.WAKE_MODE_NETWORK)
+            .build()
     }
 
     private fun setupPlayer() {
@@ -822,7 +864,11 @@ class MainActivity : AppCompatActivity() {
                     wasPlayingCurrentUrl = true
                     hadAnyPlaybackInSession = true
                     if (currentUrlPlayingSince == 0L) currentUrlPlayingSince = SystemClock.elapsedRealtime()
-                    setError("")
+                    // Se era mostrato un avviso di rete/server instabile, lo pulisce dopo 8s di riproduzione stabile
+                    ui.removeCallbacks(clearErrorRun)
+                    if (errorText.visibility == View.VISIBLE) {
+                        ui.postDelayed(clearErrorRun, 8_000L)
+                    }
                     if (controls.visibility == View.VISIBLE) {
                         ui.removeCallbacks(hideRun)
                         ui.postDelayed(hideRun, 3000)
@@ -837,13 +883,30 @@ class MainActivity : AppCompatActivity() {
                 spinner.visibility = if (buffering) View.VISIBLE else View.GONE
                 playBtn.visibility = if (buffering) View.INVISIBLE else View.VISIBLE
                 if (buffering && currentUrl.isNotEmpty() && player.playWhenReady) {
+                    ui.removeCallbacks(clearErrorRun)
                     ui.removeCallbacks(bufferingWatchdog)
-                    ui.postDelayed(bufferingWatchdog, 18_000L)
+                    ui.postDelayed(bufferingWatchdog, 10_000L)
+                    // Rileva scatti ripetuti (es. buffering ogni 2-5s) su un flusso già partito
+                    if (wasPlayingCurrentUrl) {
+                        val now = SystemClock.elapsedRealtime()
+                        if (now - lastRebufferMarkAt >= 1_500L) {
+                            lastRebufferMarkAt = now
+                            rebufferTimes.addLast(now)
+                            while (rebufferTimes.isNotEmpty() && now - rebufferTimes.first() > 25_000L) {
+                                rebufferTimes.removeFirst()
+                            }
+                            if (rebufferTimes.size >= 3) {
+                                rebufferTimes.clear()
+                                handleStreamStutter()
+                                return
+                            }
+                        }
+                    }
                 } else {
                     ui.removeCallbacks(bufferingWatchdog)
                 }
                 if (state == Player.STATE_ENDED && currentUrl.isNotEmpty() && player.playWhenReady) {
-                    handleLiveStreamDrop(null)
+                    handleLiveStreamDrop(null, endedByServer = true)
                 }
             }
         })
@@ -865,6 +928,25 @@ class MainActivity : AppCompatActivity() {
         fsBtn = iconBtn(R.drawable.ic_fullscreen, white, dp(10), null) { setFullscreen(!fullscreen) }
         pipBtn = iconBtn(R.drawable.ic_pip, white, dp(10), null) { enterPip() }
         if (!pipSupported()) pipBtn.visibility = View.GONE
+        fun pillBtn(label: String, onClick: () -> Unit): TextView = tv(label, 11.5f, white, true).apply {
+            includeFontPadding = false
+            gravity = Gravity.CENTER
+            setPadding(dp(10), dp(6), dp(10), dp(6))
+            background = GradientDrawable().apply {
+                cornerRadius = dp(16).toFloat()
+                setColor(0x80000000.toInt())
+            }
+            isClickable = true
+            isFocusable = true
+            ring(16)
+            visibility = View.GONE
+            setOnClickListener {
+                onClick()
+                showControls()
+            }
+        }
+        formatBtn = pillBtn("TS") { toggleXtreamFormat() }
+        sourceBtn = pillBtn("↻ Fonte") { switchToNextSource() }
         val liveDot = View(this).apply {
             background = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
@@ -876,11 +958,13 @@ class MainActivity : AppCompatActivity() {
             addView(liveDot, LinearLayout.LayoutParams(dp(8), dp(8)).apply { rightMargin = dp(6) })
             addView(tv("DIRETTA", 12f, white, true).apply { includeFontPadding = false })
         }
-        // Barra in basso: "DIRETTA" e icone sulla stessa riga, centrate in verticale
+        // Barra in basso: "DIRETTA", pulsanti rapidi TS/HLS e Fonte, e icone sulla stessa riga
         val bottomBar = LinearLayout(this).apply {
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(16), 0, dp(8), dp(4))
             addView(live, LinearLayout.LayoutParams(0, dp(44), 1f))
+            addView(formatBtn, LinearLayout.LayoutParams(WRAP, WRAP).apply { rightMargin = dp(6) })
+            addView(sourceBtn, LinearLayout.LayoutParams(WRAP, WRAP).apply { rightMargin = dp(4) })
             addView(pipBtn, LinearLayout.LayoutParams(dp(44), dp(44)))
             addView(fsBtn, LinearLayout.LayoutParams(dp(44), dp(44)))
         }
@@ -990,18 +1074,65 @@ class MainActivity : AppCompatActivity() {
     private var behindLiveRetries = 0
     private var queueRecycles = 0
     private var hadAnyPlaybackInSession = false
+    private var shortDropCount = 0
+    private var lastRebufferMarkAt = 0L
+    private val rebufferTimes = ArrayDeque<Long>()
     private var reconnectRun: Runnable? = null
+    private val unstableHosts = HashMap<String, Long>()
+
+    private val clearErrorRun = Runnable { setError("") }
 
     private val bufferingWatchdog = Runnable {
         if (currentUrl.isNotEmpty() && player.playWhenReady && player.playbackState == Player.STATE_BUFFERING) {
-            handleLiveStreamDrop(null)
+            handleLiveStreamDrop(null, endedByServer = false)
         }
     }
 
     private fun cancelStreamRecovery() {
         ui.removeCallbacks(bufferingWatchdog)
+        ui.removeCallbacks(clearErrorRun)
         reconnectRun?.let { ui.removeCallbacks(it) }
         reconnectRun = null
+    }
+
+    private val xtreamLiveUrlRe = Regex(
+        """^(https?://[^/]+)/(live/)?([^/?#]+)/([^/?#]+)/(\d+)(?:\.(ts|m3u8))?(\?[^#]*)?$""",
+        RegexOption.IGNORE_CASE
+    )
+    private val xtreamNonLiveSegs = setOf("movie", "series", "timeshift", "live", "hls", "vod")
+
+    private fun isXtreamHls(url: String): Boolean =
+        url.substringBefore('|').substringBefore('?').endsWith(".m3u8", ignoreCase = true)
+
+    // Per flussi Xtream live genera la variante gemella (.ts <-> .m3u8) preservando query e intestazioni "|..."
+    private fun xtreamAlternateFormat(url: String): String? {
+        val bar = url.indexOf('|')
+        val raw = if (bar > 0) url.substring(0, bar) else url
+        val pipe = if (bar > 0) url.substring(bar) else ""
+        val m = xtreamLiveUrlRe.matchEntire(raw) ?: return null
+        val user = m.groupValues[3]
+        if (user.lowercase(Locale.ROOT) in xtreamNonLiveSegs) return null
+        val base = m.groupValues[1]
+        val pass = m.groupValues[4]
+        val id = m.groupValues[5]
+        val ext = m.groupValues[6]
+        val query = m.groupValues[7]
+        val targetExt = if (ext.equals("m3u8", ignoreCase = true)) "ts" else "m3u8"
+        return "$base/live/$user/$pass/$id.$targetExt$query$pipe"
+    }
+
+    private fun preferredXtreamFormat(): String = prefs.getString("xtream_fmt", "") ?: ""
+
+    private fun applyXtreamPreference(url: String): String {
+        val pref = preferredXtreamFormat()
+        if (pref.isEmpty()) return url
+        val twin = xtreamAlternateFormat(url) ?: return url
+        val isHls = isXtreamHls(url)
+        return when {
+            pref == "hls" && !isHls -> twin
+            pref == "ts" && isHls -> twin
+            else -> url
+        }
     }
 
     private fun hostOf(url: String): String = try {
@@ -1010,6 +1141,22 @@ class MainActivity : AppCompatActivity() {
         else (java.net.URI(raw).host ?: "").lowercase(Locale.ROOT)
     } catch (_: Exception) {
         ""
+    }
+
+    private fun markHostUnstable(url: String) {
+        val host = hostOf(url)
+        if (host.isNotEmpty()) unstableHosts[host] = SystemClock.elapsedRealtime()
+    }
+
+    private fun isHostUnstable(url: String): Boolean {
+        val host = hostOf(url)
+        if (host.isEmpty()) return false
+        val at = unstableHosts[host] ?: return false
+        if (SystemClock.elapsedRealtime() - at > 5 * 60_000L) {
+            unstableHosts.remove(host)
+            return false
+        }
+        return true
     }
 
     // Sposta in coda gli altri URL dello stesso server (es. .ts sullo stesso host saturo) per provare subito un server diverso
@@ -1028,21 +1175,183 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun hasDifferentHostWaiting(): Boolean {
+        val curHost = hostOf(currentUrl)
+        return fallbackQueue.any { it !in triedUrls && hostOf(it) != curHost && !isHostUnstable(it) }
+    }
+
+    private fun updateStreamControls() {
+        val hasTwin = currentUrl.isNotEmpty() && xtreamAlternateFormat(currentUrl) != null
+        formatBtn.visibility = if (hasTwin) View.VISIBLE else View.GONE
+        if (hasTwin) {
+            formatBtn.text = if (triedHls || isXtreamHls(currentUrl)) "HLS" else "TS"
+        }
+        val ch = currentChannel
+        val hasMoreSources = ch != null && (
+            fallbackQueue.isNotEmpty() ||
+                ch.fallbacks.isNotEmpty() ||
+                mandraAutoOn() ||
+                vegetaAutoOn()
+            )
+        sourceBtn.visibility = if (hasMoreSources) View.VISIBLE else View.GONE
+    }
+
+    private fun toggleXtreamFormat() {
+        val twin = xtreamAlternateFormat(currentUrl) ?: return
+        val toHls = isXtreamHls(twin)
+        prefs.edit().putString("xtream_fmt", if (toHls) "hls" else "ts").apply()
+        fallbackQueue.remove(twin)
+        triedUrls.add(twin)
+        setError("")
+        toast("Formato: ${if (toHls) "HLS (.m3u8)" else "MPEG-TS (.ts)"}")
+        launchDirectUrl(playGen, twin)
+    }
+
+    private fun switchToNextSource() {
+        val ch = currentChannel ?: return
+        cancelStreamRecovery()
+        val prevUrl = currentUrl
+        if (prevUrl.isNotEmpty()) deprioritizeHost(prevUrl)
+        if (fallbackQueue.isEmpty() && mandraRescueDone) {
+            // Permette di scorrere nuovamente tutte le fonti del canale mettendo quella attuale in fondo
+            triedUrls.clear()
+            val all = collectChannelCandidates(ch)
+            for (u in all) {
+                if (u != prevUrl && u !in fallbackQueue) fallbackQueue.add(u)
+            }
+            if (prevUrl.isNotEmpty()) triedUrls.add(prevUrl)
+        }
+        if (fallbackQueue.isEmpty() && mandraRescueDone) {
+            toast("Nessun'altra fonte disponibile per questo canale")
+            return
+        }
+        toast("Provo fonte alternativa…")
+        setError("")
+        spinner.visibility = View.VISIBLE
+        playBtn.visibility = View.INVISIBLE
+        tryNextCandidate(playGen, null)
+    }
+
+    // Chiamato quando il flusso va in buffering 3+ volte in 25 secondi (scatti continui):
+    // cambia automaticamente server o formato (.ts <-> .m3u8) se esiste un'alternativa non ancora provata.
+    private fun handleStreamStutter() {
+        if (currentUrl.isEmpty()) return
+        val gen = playGen
+        val activeUrl = currentUrl
+        if (hasDifferentHostWaiting()) {
+            markHostUnstable(activeUrl)
+            deprioritizeHost(activeUrl)
+            setError("Server lento (buffering frequente): passo a un altro server…")
+            spinner.visibility = View.VISIBLE
+            playBtn.visibility = View.INVISIBLE
+            tryNextCandidate(gen, null)
+            return
+        }
+        val twin = xtreamAlternateFormat(activeUrl)
+        if (twin != null && twin !in triedUrls) {
+            fallbackQueue.remove(twin)
+            triedUrls.add(twin)
+            val fmt = if (isXtreamHls(twin)) "HLS" else "TS"
+            setError("Flusso a scatti: provo formato $fmt…")
+            spinner.visibility = View.VISIBLE
+            playBtn.visibility = View.INVISIBLE
+            launchDirectUrl(gen, twin)
+            return
+        }
+        val otherUntried = fallbackQueue.firstOrNull { it !in triedUrls }
+        if (otherUntried != null) {
+            markHostUnstable(activeUrl)
+            setError("Server lento: provo una fonte alternativa…")
+            spinner.visibility = View.VISIBLE
+            playBtn.visibility = View.INVISIBLE
+            tryNextCandidate(gen, null)
+            return
+        }
+        val chName = currentChannel?.name.orEmpty()
+        val autoOn = mandraAutoOn()
+        val vegetaOn = vegetaAutoOn()
+        if (!mandraRescueDone && chName.isNotEmpty() && (autoOn || vegetaOn)) {
+            mandraRescueDone = true
+            bg {
+                val extra = ArrayList<String>()
+                if (vegetaOn) {
+                    if (!VegetaPlaylists.isFresh()) {
+                        try { VegetaPlaylists.refresh(cacheDir) } catch (_: Exception) {}
+                    }
+                    extra.addAll(VegetaPlaylists.fallbacksForName(cacheDir, chName))
+                }
+                if (autoOn) {
+                    if (!MandraStreams.isFresh()) {
+                        try { MandraStreams.refresh(cacheDir) } catch (_: Exception) {}
+                    }
+                    extra.addAll(MandraStreams.fallbacksForName(cacheDir, chName))
+                }
+                uiSafe {
+                    if (gen != playGen || currentUrl != activeUrl) return@uiSafe
+                    var added = 0
+                    for (u in extra) {
+                        if (u !in triedUrls && u !in fallbackQueue) {
+                            fallbackQueue.add(u)
+                            added++
+                        }
+                    }
+                    updateStreamControls()
+                    if (added > 0) {
+                        markHostUnstable(activeUrl)
+                        setError("Server lento: passo a una fonte alternativa…")
+                        tryNextCandidate(gen, null)
+                    } else {
+                        setError("Server lento o saturo (buffering frequente): tocca TS/HLS sul video o prova un altro canale.")
+                    }
+                }
+            }
+            return
+        }
+        setError("Server lento o saturo (buffering frequente): tocca TS/HLS o ↻ Fonte sul video, oppure prova un altro canale.")
+    }
+
     // Gestisce chiusura pulita (STATE_ENDED), buffering bloccato o calo rete su una diretta attiva:
-    // riprova prima rapidamente lo stesso flusso, poi passa in automatico al server di riserva successivo.
-    private fun handleLiveStreamDrop(lastErr: PlaybackException?) {
+    // se il server chiude dopo pochi secondi (linea condivisa/occupata) cambia subito server o formato;
+    // altrimenti tenta riconnessioni rapide prima di passare al server di riserva successivo.
+    private fun handleLiveStreamDrop(lastErr: PlaybackException?, endedByServer: Boolean = false) {
         if (currentUrl.isEmpty()) return
         cancelStreamRecovery()
         val playedMs = if (currentUrlPlayingSince > 0L) SystemClock.elapsedRealtime() - currentUrlPlayingSince else 0L
-        if (playedMs >= 20_000L) {
+        if (playedMs >= 25_000L) {
             sameUrlReconnects = 0
             behindLiveRetries = 0
+            shortDropCount = 0
+            rebufferTimes.clear()
+        } else {
+            shortDropCount++
         }
         spinner.visibility = View.VISIBLE
         playBtn.visibility = View.INVISIBLE
+        if (endedByServer && playedMs < 12_000L) {
+            if (hasDifferentHostWaiting()) {
+                markHostUnstable(currentUrl)
+                deprioritizeHost(currentUrl)
+                setError("Connessione chiusa dal server: passo a un altro server…")
+                tryNextCandidate(playGen, lastErr)
+                return
+            }
+            val twin = xtreamAlternateFormat(currentUrl)
+            if (twin != null && twin !in triedUrls) {
+                fallbackQueue.remove(twin)
+                triedUrls.add(twin)
+                val fmt = if (isXtreamHls(twin)) "HLS" else "TS"
+                setError("Connessione chiusa dal server: provo formato $fmt…")
+                launchDirectUrl(playGen, twin)
+                return
+            }
+            if (shortDropCount >= 2) {
+                markHostUnstable(currentUrl)
+                setError("Il server chiude la connessione (linea condivisa o in uso su un altro dispositivo).")
+            }
+        }
         if (sameUrlReconnects < 2) {
             sameUrlReconnects++
-            val delayMs = if (sameUrlReconnects == 1) 350L else 1_000L
+            val delayMs = if (sameUrlReconnects == 1) 500L else 1_200L
             val gen = playGen
             val retryUrl = currentUrl
             val retryHls = triedHls
@@ -1056,6 +1365,7 @@ class MainActivity : AppCompatActivity() {
             ui.postDelayed(r, delayMs)
             return
         }
+        markHostUnstable(currentUrl)
         deprioritizeHost(currentUrl)
         tryNextCandidate(playGen, lastErr)
     }
@@ -1129,6 +1439,7 @@ class MainActivity : AppCompatActivity() {
             cancelStreamRecovery()
             fallbackQueue.clear()
             currentUrl = ""
+            updateStreamControls()
             player.stop()
             holdingLine = false
             player.clearMediaItems()
@@ -1168,24 +1479,35 @@ class MainActivity : AppCompatActivity() {
         }
         httpFactory.setUserAgent(ua)
         httpFactory.setDefaultRequestProperties(headers)
-        // Diretta: offset comodo (8s) e variazioni di velocità dolci (0.97-1.03x) per evitare scatti sui segmenti HLS IPTV
-        val live = MediaItem.LiveConfiguration.Builder()
-            .setTargetOffsetMs(8_000)
-            .setMinOffsetMs(4_000)
-            .setMaxOffsetMs(20_000)
-            .setMinPlaybackSpeed(0.97f)
-            .setMaxPlaybackSpeed(1.03f)
-            .build()
         val cleanPath = playUrl.substringBefore('?')
-        val item = MediaItem.Builder().setUri(playUrl).setLiveConfiguration(live).apply {
-            when {
-                cleanPath.endsWith(".mpd", ignoreCase = true) -> setMimeType(MimeTypes.APPLICATION_MPD)
-                asHls -> setMimeType(MimeTypes.APPLICATION_M3U8)
-            }
-        }.build()
-        player.setMediaItem(item)
+        val isDash = cleanPath.endsWith(".mpd", ignoreCase = true)
+        val useHls = !isDash && (asHls || cleanPath.endsWith(".m3u8", ignoreCase = true))
+        val itemBuilder = MediaItem.Builder().setUri(playUrl)
+        // LiveConfiguration solo su HLS/DASH con velocità bloccata a 1.0x:
+        // evita che ExoPlayer acceleri verso il bordo live svuotando il buffer e causando micro-scatti
+        if (useHls || isDash) {
+            val live = MediaItem.LiveConfiguration.Builder()
+                .setTargetOffsetMs(10_000)
+                .setMinOffsetMs(4_000)
+                .setMaxOffsetMs(30_000)
+                .setMinPlaybackSpeed(1.0f)
+                .setMaxPlaybackSpeed(1.0f)
+                .build()
+            itemBuilder.setLiveConfiguration(live)
+        }
+        when {
+            isDash -> itemBuilder.setMimeType(MimeTypes.APPLICATION_MPD)
+            useHls -> itemBuilder.setMimeType(MimeTypes.APPLICATION_M3U8)
+        }
+        val item = itemBuilder.build()
+        if (useHls) {
+            player.setMediaSource(hlsFactory.createMediaSource(item))
+        } else {
+            player.setMediaItem(item)
+        }
         player.prepare()
         player.playWhenReady = true
+        updateStreamControls()
         if (keepAliveOn()) startKeepAlive()
     }
 
@@ -1211,7 +1533,7 @@ class MainActivity : AppCompatActivity() {
         }
         val shown = Playback.pickError(firstPlayError, e)
         if (wasPlayingCurrentUrl && !Playback.isDecoderError(e)) {
-            handleLiveStreamDrop(shown)
+            handleLiveStreamDrop(shown, endedByServer = false)
             return
         }
         tryNextCandidate(playGen, shown)
@@ -2123,6 +2445,47 @@ events:{onError:function(e){Native.onError(e.data)}}});}
     private val triedUrls = HashSet<String>()
     private var mandraRescueDone = false
 
+    // Costruisce la coda candidati di un canale:
+    // - rispetta eventuale preferenza TS/HLS scelta dall'utente
+    // - mette prima gli host sani rispetto a quelli risultati instabili negli ultimi 5 minuti
+    // - aggiunge in coda la variante gemella Xtream (.ts <-> .m3u8) se non già presente
+    private fun collectChannelCandidates(ch: Channel): List<String> {
+        val raw = ArrayList<String>()
+        fun accept(u: String) {
+            if (u.isNotEmpty() && "pcdn07.cssott02.com" !in u && !u.startsWith("mandra://amstaff/")) {
+                if (u !in raw) raw.add(u)
+            }
+        }
+        accept(ch.url)
+        ch.fallbacks.forEach { accept(it) }
+
+        val primary = LinkedHashSet<String>()
+        val twins = LinkedHashSet<String>()
+        for (u in raw) {
+            val pref = applyXtreamPreference(u)
+            primary.add(pref)
+            val alt = xtreamAlternateFormat(pref)
+            if (alt != null && alt != pref) twins.add(alt)
+        }
+        val healthyPrimary = ArrayList<String>()
+        val unstablePrimary = ArrayList<String>()
+        for (u in primary) {
+            if (isHostUnstable(u)) unstablePrimary.add(u) else healthyPrimary.add(u)
+        }
+        val healthyTwins = ArrayList<String>()
+        val unstableTwins = ArrayList<String>()
+        for (u in twins) {
+            if (u in primary) continue
+            if (isHostUnstable(u)) unstableTwins.add(u) else healthyTwins.add(u)
+        }
+        val out = ArrayList<String>(primary.size + twins.size)
+        out.addAll(healthyPrimary)
+        out.addAll(healthyTwins)
+        out.addAll(unstablePrimary)
+        out.addAll(unstableTwins)
+        return out
+    }
+
     private fun playChannel(ch: Channel) {
         val gen = ++playGen
         cancelStreamRecovery()
@@ -2133,21 +2496,18 @@ events:{onError:function(e){Native.onError(e.data)}}});}
         sameUrlReconnects = 0
         behindLiveRetries = 0
         queueRecycles = 0
+        shortDropCount = 0
+        lastRebufferMarkAt = 0L
+        rebufferTimes.clear()
         hadAnyPlaybackInSession = false
         triedUrls.clear()
         mandraRescueDone = false
         fallbackQueue.clear()
-        if ("pcdn07.cssott02.com" !in ch.url && !ch.url.startsWith("mandra://amstaff/")) {
-            fallbackQueue.add(ch.url)
-        }
-        ch.fallbacks.forEach {
-            if (it.isNotEmpty() && it != ch.url && "pcdn07.cssott02.com" !in it && !it.startsWith("mandra://amstaff/")) {
-                fallbackQueue.add(it)
-            }
-        }
+        fallbackQueue.addAll(collectChannelCandidates(ch))
         player.stop()
         player.clearMediaItems()
         showNowPlaying(ch)
+        updateStreamControls()
         spinner.visibility = View.VISIBLE
         playBtn.visibility = View.INVISIBLE
         showControls()
@@ -2190,7 +2550,10 @@ events:{onError:function(e){Native.onError(e.data)}}});}
                     uiSafe {
                         if (gen != playGen) return@uiSafe
                         for (u in extra) {
-                            if (u !in triedUrls && u !in fallbackQueue) fallbackQueue.add(u)
+                            val pref = applyXtreamPreference(u)
+                            if (pref !in triedUrls && pref !in fallbackQueue) fallbackQueue.add(pref)
+                            val alt = xtreamAlternateFormat(pref)
+                            if (alt != null && alt !in triedUrls && alt !in fallbackQueue) fallbackQueue.add(alt)
                         }
                         tryNextCandidate(gen, lastErr)
                     }
@@ -2204,14 +2567,7 @@ events:{onError:function(e){Native.onError(e.data)}}});}
                 val lastUrl = currentUrl
                 triedUrls.clear()
                 fallbackQueue.clear()
-                if ("pcdn07.cssott02.com" !in ch.url && !ch.url.startsWith("mandra://amstaff/")) {
-                    fallbackQueue.add(ch.url)
-                }
-                ch.fallbacks.forEach {
-                    if (it.isNotEmpty() && it != ch.url && "pcdn07.cssott02.com" !in it && !it.startsWith("mandra://amstaff/")) {
-                        fallbackQueue.add(it)
-                    }
-                }
+                fallbackQueue.addAll(collectChannelCandidates(ch))
                 if (lastUrl.isNotEmpty()) deprioritizeHost(lastUrl)
                 if (fallbackQueue.isNotEmpty()) {
                     spinner.visibility = View.VISIBLE
@@ -2228,11 +2584,12 @@ events:{onError:function(e){Native.onError(e.data)}}});}
             }
             cancelStreamRecovery()
             currentUrl = ""
+            updateStreamControls()
             spinner.visibility = View.GONE
             playBtn.visibility = View.VISIBLE
             showControls()
             val msg = if (lastErr != null) {
-                val http = (lastErr.cause as? androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException)?.responseCode
+                val http = (lastErr.cause as? HttpDataSource.InvalidResponseCodeException)?.responseCode
                 "Impossibile riprodurre questo canale (${lastErr.errorCodeName}${if (http != null) ", HTTP $http" else ""})."
             } else {
                 "Impossibile risolvere il flusso di questo canale al momento."
@@ -2274,6 +2631,8 @@ events:{onError:function(e){Native.onError(e.data)}}});}
         currentUrlPlayingSince = 0L
         sameUrlReconnects = 0
         behindLiveRetries = 0
+        lastRebufferMarkAt = 0L
+        rebufferTimes.clear()
         val clean = url.substringBefore('|').substringBefore('?')
         triedHls = clean.contains(".m3u8", ignoreCase = true)
         firstPlayError = null
@@ -3715,7 +4074,7 @@ events:{onError:function(e){Native.onError(e.data)}}});}
         cache[url]?.let { return it }
         return try {
             val f = cacheFile(url)
-            if (f.exists()) M3U.parse(f.readText(), playlistRank(url)).also { cache[url] = it } else null
+            if (f.exists()) f.bufferedReader().use { M3U.parse(it, playlistRank(url)) }.also { cache[url] = it } else null
         } catch (e: Exception) {
             null
         }
@@ -3725,40 +4084,61 @@ events:{onError:function(e){Native.onError(e.data)}}});}
     // Ultimo motivo di errore del download (mostrato nella barra di stato)
     @Volatile private var lastPlaylistError = ""
 
-    // Scarica un indirizzo una volta sola: restituisce i canali oppure null (e imposta lastPlaylistError)
-    private fun fetchPlaylistOnce(url: String, ua: String, rank: Int): Pair<List<Channel>, String>? = try {
-        val conn = URL(url).openConnection() as HttpURLConnection
-        conn.connectTimeout = 20000
-        conn.readTimeout = 60000   // le playlist m3u_plus sono grandi: il server può essere lento
-        conn.instanceFollowRedirects = true
-        conn.setRequestProperty("User-Agent", ua)
-        conn.setRequestProperty("Accept", "*/*")
-        val code = conn.responseCode
-        if (code !in 200..299) {
-            lastPlaylistError = when (code) {
-                401, 403 -> "accesso negato ($code): controlla utente/password o se l'abbonamento è attivo"
-                404 -> "indirizzo non trovato (404)"
-                884, 429, 509 -> "server occupato o connessione già in uso ($code)"
-                else -> "risposta del server: $code"
+    // Scarica un indirizzo direttamente su file temporaneo e fa il parsing riga per riga (basso uso RAM su liste enormi)
+    private fun fetchPlaylistOnce(url: String, ua: String, rank: Int, dest: java.io.File): List<Channel>? {
+        val tmp = java.io.File(dest.parentFile, dest.name + ".tmp")
+        var conn: HttpURLConnection? = null
+        return try {
+            conn = (URL(url).openConnection() as HttpURLConnection).apply {
+                connectTimeout = 20000
+                readTimeout = 60000   // le playlist m3u_plus sono grandi: il server può essere lento
+                instanceFollowRedirects = true
+                setRequestProperty("User-Agent", ua)
+                setRequestProperty("Accept", "*/*")
             }
-            null
-        } else {
-            val text = conn.inputStream.bufferedReader().use { it.readText() }
-            val list = M3U.parse(text, rank)
-            if (list.isEmpty()) {
-                lastPlaylistError = "il server ha risposto ma senza canali (credenziali errate, scadute o linea già in uso)"
+            val code = conn.responseCode
+            if (code !in 200..299) {
+                lastPlaylistError = when (code) {
+                    401, 403 -> "accesso negato ($code): controlla utente/password o se l'abbonamento è attivo"
+                    404 -> "indirizzo non trovato (404)"
+                    884, 429, 509 -> "server occupato o connessione già in uso ($code)"
+                    else -> "risposta del server: $code"
+                }
                 null
-            } else list to text
+            } else {
+                conn.inputStream.use { inp ->
+                    tmp.outputStream().use { out ->
+                        inp.copyTo(out, 16 * 1024)
+                    }
+                }
+                val list = tmp.bufferedReader().use { M3U.parse(it, rank) }
+                if (list.isEmpty()) {
+                    tmp.delete()
+                    lastPlaylistError = "il server ha risposto ma senza canali (credenziali errate, scadute o linea già in uso)"
+                    null
+                } else {
+                    if (!tmp.renameTo(dest)) {
+                        try { tmp.copyTo(dest, overwrite = true) } catch (_: Exception) {}
+                        tmp.delete()
+                    }
+                    list
+                }
+            }
+        } catch (e: java.net.UnknownHostException) {
+            tmp.delete()
+            lastPlaylistError = "server non raggiungibile (indirizzo sconosciuto)"
+            null
+        } catch (e: java.net.SocketTimeoutException) {
+            tmp.delete()
+            lastPlaylistError = "il server non risponde (timeout)"
+            null
+        } catch (e: Exception) {
+            tmp.delete()
+            lastPlaylistError = e.javaClass.simpleName + (e.message?.let { ": $it" } ?: "")
+            null
+        } finally {
+            conn?.disconnect()
         }
-    } catch (e: java.net.UnknownHostException) {
-        lastPlaylistError = "server non raggiungibile (indirizzo sconosciuto)"
-        null
-    } catch (e: java.net.SocketTimeoutException) {
-        lastPlaylistError = "il server non risponde (timeout)"
-        null
-    } catch (e: Exception) {
-        lastPlaylistError = e.javaClass.simpleName + (e.message?.let { ": $it" } ?: "")
-        null
     }
 
     // Per i link Xtream (get.php) prova da solo i formati: prima quello scritto, poi le alternative.
@@ -3775,21 +4155,18 @@ events:{onError:function(e){Native.onError(e.data)}}});}
 
     private fun downloadPlaylist(url: String): List<Channel>? {
         val rank = playlistRank(url)
+        val dest = cacheFile(url)
         val uas = listOf("VLC/3.0.20 LibVLC/3.0.20", "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36")
         var denied = false
         for ((i, cand) in playlistCandidates(url).withIndex()) {
             // se il primo tentativo è "accesso negato" riprova con l'altro User-Agent, altrimenti uno solo per variante
-            val res = fetchPlaylistOnce(cand, uas[0], rank)
-                ?: if (i == 0 && lastPlaylistError.contains("negato")) fetchPlaylistOnce(cand, uas[1], rank) else null
-            if (res != null) {
+            val list = fetchPlaylistOnce(cand, uas[0], rank, dest)
+                ?: if (i == 0 && lastPlaylistError.contains("negato")) fetchPlaylistOnce(cand, uas[1], rank, dest) else null
+            if (list != null) {
                 lastPlaylistError = ""
-                cache[url] = res.first
+                cache[url] = list
                 fetchedAt[url] = System.currentTimeMillis()
-                try {
-                    cacheFile(url).writeText(res.second)
-                } catch (_: Exception) {
-                }
-                return res.first
+                return list
             }
             if (lastPlaylistError.contains("negato")) denied = true
             // credenziali rifiutate o server irraggiungibile: inutile provare altri formati
