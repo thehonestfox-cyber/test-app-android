@@ -138,10 +138,19 @@ object Categorizer {
         RegexOption.IGNORE_CASE
     )
     private val spaces = Regex("""\s+""")
-    private val tok = Regex("""\d+|\D+""")
+    private val diacritics = Regex("""\p{M}+""")
 
-    private fun stripAccents(s: String) =
-        Normalizer.normalize(s, Normalizer.Form.NFD).replace(Regex("""\p{M}+"""), "")
+    private fun stripAccents(s: String): String {
+        var ascii = true
+        for (i in 0 until s.length) {
+            if (s[i].code >= 128) {
+                ascii = false
+                break
+            }
+        }
+        if (ascii) return s
+        return Normalizer.normalize(s, Normalizer.Form.NFD).replace(diacritics, "")
+    }
 
     /** "IT: RAI 1 FHD [50fps]" -> ("RAI 1", "FHD") */
     fun clean(raw: String): Pair<String, String> {
@@ -155,8 +164,9 @@ object Categorizer {
         }
         s = langPrefix.replace(s, "")
         s = junk.replace(s, " ")
-        s = brackets.replace(s, " ")
-        s = spaces.replace(s.replace('_', ' '), " ").trim().trim('-', '|', ':', ' ')
+        if (s.indexOf('[') >= 0 || s.indexOf('(') >= 0) s = brackets.replace(s, " ")
+        if (s.indexOf('_') >= 0) s = s.replace('_', ' ')
+        s = spaces.replace(s, " ").trim().trim('-', '|', ':', ' ')
         return (if (s.isEmpty()) raw.trim() else s) to quality
     }
 
@@ -184,36 +194,54 @@ object Categorizer {
 
     private fun qualityRank(q: String) = when (q) { "4K" -> 5; "FHD" -> 4; "HD" -> 3; "" -> 2; else -> 1 }
 
-    private fun tokens(s: String) = tok.findAll(s.lowercase()).map { it.value }.toList()
+    // Confronto naturale senza allocazioni (niente Regex o liste temporanee su 100.000+ canali)
+    private fun compareNatural(a: String, b: String): Int {
+        var ia = 0
+        var ib = 0
+        val na = a.length
+        val nb = b.length
+        while (ia < na && ib < nb) {
+            val ca = a[ia]
+            val cb = b[ib]
+            if (ca in '0'..'9' && cb in '0'..'9') {
+                var za = ia
+                while (za < na && a[za] == '0') za++
+                var ea = za
+                while (ea < na && a[ea] in '0'..'9') ea++
+
+                var zb = ib
+                while (zb < nb && b[zb] == '0') zb++
+                var eb = zb
+                while (eb < nb && b[eb] in '0'..'9') eb++
+
+                val lenA = ea - za
+                val lenB = eb - zb
+                if (lenA != lenB) return lenA - lenB
+                for (k in 0 until lenA) {
+                    val d = a[za + k] - b[zb + k]
+                    if (d != 0) return d
+                }
+                ia = ea
+                ib = eb
+            } else {
+                val la = ca.lowercaseChar()
+                val lb = cb.lowercaseChar()
+                if (la != lb) return la.compareTo(lb)
+                ia++
+                ib++
+            }
+        }
+        return (na - ia) - (nb - ib)
+    }
 
     /** Ordine "naturale": RAI 1, RAI 2, ... RAI 10 (e a parità di nome, qualità migliore prima). */
     val channelOrder = Comparator<Channel> { a, b ->
-        val c = natural(tokens(a.name), tokens(b.name))
+        val c = compareNatural(a.name, b.name)
         if (c != 0) c else qualityRank(b.quality) - qualityRank(a.quality)
     }
 
-    /** Come channelOrder ma veloce: spezza i nomi una volta sola (da usare per liste grandi). */
-    fun sortChannels(list: List<Channel>): List<Channel> =
-        list.map { it to tokens(it.name) }
-            .sortedWith(Comparator { a, b ->
-                val c = natural(a.second, b.second)
-                if (c != 0) c else qualityRank(b.first.quality) - qualityRank(a.first.quality)
-            })
-            .map { it.first }
-
-    private fun natural(x: List<String>, y: List<String>): Int {
-        for (i in 0 until minOf(x.size, y.size)) {
-            val p = x[i]
-            val q = y[i]
-            val c = if (p[0].isDigit() && q[0].isDigit()) {
-                val t = p.trimStart('0')
-                val u = q.trimStart('0')
-                if (t.length != u.length) t.length - u.length else t.compareTo(u)
-            } else p.compareTo(q)
-            if (c != 0) return c
-        }
-        return x.size - y.size
-    }
+    /** Ordina in modo naturale senza allocazioni intermedie (veloce anche oltre 100.000 canali). */
+    fun sortChannels(list: List<Channel>): List<Channel> = list.sortedWith(channelOrder)
 }
 
 /**

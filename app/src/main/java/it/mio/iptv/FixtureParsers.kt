@@ -21,8 +21,17 @@ object FixtureParsers {
 
     private val accentRe = Regex("""\p{M}+""")
 
-    fun fold(s: String): String =
-        Normalizer.normalize(s.lowercase(), Normalizer.Form.NFD).replace(accentRe, "")
+    fun fold(s: String): String {
+        var ascii = true
+        for (i in 0 until s.length) {
+            if (s[i].code >= 128) {
+                ascii = false
+                break
+            }
+        }
+        val low = s.lowercase()
+        return if (ascii) low else Normalizer.normalize(low, Normalizer.Form.NFD).replace(accentRe, "")
+    }
 
     // ------------------------------------------------------------------ "giornata per giornata"
 
