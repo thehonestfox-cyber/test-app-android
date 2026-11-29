@@ -1565,42 +1565,6 @@
   "B": [
    {
     "r": 13,
-    "h": "Juve Stabia",
-    "a": "Catanzaro",
-    "s": 1795543200000
-   },
-   {
-    "r": 13,
-    "h": "Benevento",
-    "a": "Empoli",
-    "s": 1795546800000
-   },
-   {
-    "r": 13,
-    "h": "Cesena",
-    "a": "Ascoli",
-    "s": 1795546800000
-   },
-   {
-    "r": 13,
-    "h": "L.R. Vicenza",
-    "a": "Carrarese",
-    "s": 1795546800000
-   },
-   {
-    "r": 13,
-    "h": "Palermo",
-    "a": "Südtirol",
-    "s": 1795546800000
-   },
-   {
-    "r": 13,
-    "h": "Virtus Entella",
-    "a": "Hellas Verona",
-    "s": 1795546800000
-   },
-   {
-    "r": 13,
     "h": "Cremonese",
     "a": "Avellino",
     "s": 1795629600000
@@ -2353,9 +2317,51 @@
    },
    {
     "r": 19,
+    "h": "Torres",
+    "a": "Vis Pesaro",
+    "s": 1797687000000
+   },
+   {
+    "r": 19,
     "h": "Trento",
     "a": "Novara",
     "s": 1797687000000
+   },
+   {
+    "r": 19,
+    "h": "Audace Cerignola",
+    "a": "Bari",
+    "s": 1797697800000
+   },
+   {
+    "r": 19,
+    "h": "Campobasso",
+    "a": "Reggiana",
+    "s": 1797697800000
+   },
+   {
+    "r": 19,
+    "h": "Casertana",
+    "a": "Crotone",
+    "s": 1797697800000
+   },
+   {
+    "r": 19,
+    "h": "Livorno",
+    "a": "Gubbio",
+    "s": 1797697800000
+   },
+   {
+    "r": 19,
+    "h": "Pescara",
+    "a": "Latina",
+    "s": 1797697800000
+   },
+   {
+    "r": 19,
+    "h": "Vado",
+    "a": "Pineto",
+    "s": 1797697800000
    },
    {
     "r": 19,
@@ -2371,9 +2377,57 @@
    },
    {
     "r": 19,
+    "h": "Inter Under 23",
+    "a": "Casarano",
+    "s": 1797766200000
+   },
+   {
+    "r": 19,
+    "h": "Catania",
+    "a": "Foggia",
+    "s": 1797773400000
+   },
+   {
+    "r": 19,
     "h": "Folgore Caratese",
     "a": "Ospitaletto F.",
     "s": 1797773400000
+   },
+   {
+    "r": 19,
+    "h": "Giana Erminio",
+    "a": "Arzignano V.",
+    "s": 1797773400000
+   },
+   {
+    "r": 19,
+    "h": "Pro Vercelli",
+    "a": "Albinoleffe",
+    "s": 1797773400000
+   },
+   {
+    "r": 19,
+    "h": "Union Brescia",
+    "a": "Lumezzane",
+    "s": 1797773400000
+   },
+   {
+    "r": 19,
+    "h": "Giugliano",
+    "a": "Cavese",
+    "s": 1797784200000
+   },
+   {
+    "r": 19,
+    "h": "Lecco",
+    "a": "Renate",
+    "s": 1797784200000
+   },
+   {
+    "r": 19,
+    "h": "Treviso",
+    "a": "Carpi",
+    "s": 1797784200000
    }
   ]
  },
@@ -2956,263 +3010,13 @@
  "hl": {
   "venezia|bologna|13": "dNPKJDcBhWg",
   "frosinone|parma|13": "p92njFn6Tbc",
-  "inter|genoa|13": "GfpNCfI5TkQ"
+  "inter|genoa|13": "GfpNCfI5TkQ",
+  "roma|monza|13": "7xjV4-mFG2w"
  },
  "sport": {
-  "aggiornato": "2026-11-29T07:00:17+01:00",
+  "aggiornato": "2026-11-29T18:53:07+01:00",
   "stato": "ok",
   "eventi": [
-   {
-    "t": "MotoGP: Valencian Community Grand Prix - Warm Up",
-    "c": "Motori",
-    "s": "MotoGP",
-    "i": 1795941600000,
-    "d": 75,
-    "tv": [
-     "Sky Sport MotoGP",
-     "NOW"
-    ]
-   },
-   {
-    "t": "Primavera 1: Sassuolo-Inter",
-    "c": "Calcio",
-    "s": "Primavera 1",
-    "i": 1795946400000,
-    "d": 150,
-    "tv": [
-     "Sportitalia"
-    ]
-   },
-   {
-    "t": "Moto2 e Moto3: M3 - Valencian GP - Race",
-    "c": "Motori",
-    "s": "Moto2 e Moto3",
-    "i": 1795946400000,
-    "d": 150,
-    "tv": [
-     "TV8"
-    ]
-   },
-   {
-    "t": "Moto2 e Moto3: M2 - Valencian GP - Race",
-    "c": "Motori",
-    "s": "Moto2 e Moto3",
-    "i": 1795950900000,
-    "d": 150,
-    "tv": [
-     "TV8"
-    ]
-   },
-   {
-    "t": "Serie A: Udinese vs Fiorentina",
-    "c": "Calcio",
-    "s": "Serie A",
-    "i": 1795951800000,
-    "d": 150,
-    "tv": [
-     "DAZN",
-     "DAZN Italia",
-     "DAZN1"
-    ]
-   },
-   {
-    "t": "Serie C: Barletta vs Inter II",
-    "c": "Calcio",
-    "s": "Serie C",
-    "i": 1795951800000,
-    "d": 150,
-    "tv": [
-     "Sky Sport 258",
-     "Sky Sport Calcio",
-     "SKY Go Italia",
-     "NOW TV"
-    ]
-   },
-   {
-    "t": "Serie C: Spezia vs Pineto",
-    "c": "Calcio",
-    "s": "Serie C",
-    "i": 1795951800000,
-    "d": 150,
-    "tv": [
-     "Sky Sport 257",
-     "Sky Sport Mix",
-     "SKY Go Italia",
-     "NOW TV"
-    ]
-   },
-   {
-    "t": "Serie C: Union ArzignanoChiampo vs Trento",
-    "c": "Calcio",
-    "s": "Serie C",
-    "i": 1795951800000,
-    "d": 150,
-    "tv": [
-     "Sky Sport 259",
-     "SKY Go Italia",
-     "NOW TV"
-    ]
-   },
-   {
-    "t": "Premier League: Everton-Liverpool",
-    "c": "Calcio",
-    "s": "Premier League",
-    "i": 1795953600000,
-    "d": 150,
-    "tv": [
-     "Sky Sport Arena"
-    ]
-   },
-   {
-    "t": "Primavera 1: Roma-Fiorentina",
-    "c": "Calcio",
-    "s": "Primavera 1",
-    "i": 1795953600000,
-    "d": 150,
-    "tv": [
-     "Sportitalia"
-    ]
-   },
-   {
-    "t": "Formula 2 e Formula 3: F2 - Qatar GP - Feature Race",
-    "c": "Motori",
-    "s": "Formula 2 e Formula 3",
-    "i": 1795954800000,
-    "d": 150,
-    "tv": []
-   },
-   {
-    "t": "MotoGP: Valencian Community Grand Prix - Gara",
-    "c": "Motori",
-    "s": "MotoGP",
-    "i": 1795957200000,
-    "d": 150,
-    "tv": [
-     "TV8",
-     "Sky Sport MotoGP",
-     "NOW"
-    ]
-   },
-   {
-    "t": "Nations Championship: Scozia-Argentina",
-    "c": "Altri sport",
-    "s": "Rugby",
-    "i": 1795957800000,
-    "d": 150,
-    "tv": [
-     "Sky Sport Max"
-    ]
-   },
-   {
-    "t": "Serie A Elite: Vicenza-Roma",
-    "c": "Altri sport",
-    "s": "Rugby",
-    "i": 1795958100000,
-    "d": 150,
-    "tv": [
-     "Rai Sport"
-    ]
-   },
-   {
-    "t": "Serie C: Casarano-Catania",
-    "c": "Calcio",
-    "s": "Serie C",
-    "i": 1795959000000,
-    "d": 150,
-    "tv": [
-     "Sky Sport Calcio"
-    ]
-   },
-   {
-    "t": "Serie C: Cittadella vs Pro Vercelli",
-    "c": "Calcio",
-    "s": "Serie C",
-    "i": 1795959000000,
-    "d": 150,
-    "tv": [
-     "Sky Sport 254",
-     "SKY Go Italia",
-     "NOW TV"
-    ]
-   },
-   {
-    "t": "Serie C: Juventus II vs Dolomiti Bellunesi",
-    "c": "Calcio",
-    "s": "Serie C",
-    "i": 1795959000000,
-    "d": 150,
-    "tv": [
-     "Sky Sport 256",
-     "SKY Go Italia",
-     "NOW TV"
-    ]
-   },
-   {
-    "t": "Serie A: Sassuolo vs Napoli",
-    "c": "Calcio",
-    "s": "Serie A",
-    "i": 1795960800000,
-    "d": 150,
-    "tv": [
-     "DAZN",
-     "DAZN Italia",
-     "DAZN1"
-    ]
-   },
-   {
-    "t": "Serie B: Modena vs Calcio Padova",
-    "c": "Calcio",
-    "s": "Serie B",
-    "i": 1795960800000,
-    "d": 150,
-    "tv": [
-     "LAB Channel",
-     "DAZN",
-     "DAZN Italia"
-    ]
-   },
-   {
-    "t": "Serie B: Südtirol vs Mantova",
-    "c": "Calcio",
-    "s": "Serie B",
-    "i": 1795960800000,
-    "d": 150,
-    "tv": [
-     "LAB Channel",
-     "DAZN",
-     "DAZN Italia"
-    ]
-   },
-   {
-    "t": "SuperLega: Verona-Trentino",
-    "c": "Volley",
-    "s": "SuperLega",
-    "i": 1795960800000,
-    "d": 150,
-    "tv": [
-     "Rai 2"
-    ]
-   },
-   {
-    "t": "Premier League: Sunderland-Tottenham",
-    "c": "Calcio",
-    "s": "Premier League",
-    "i": 1795961100000,
-    "d": 150,
-    "tv": [
-     "Sky Sport Arena"
-    ]
-   },
-   {
-    "t": "Bundesliga: Friburgo-RB Lipsia",
-    "c": "Calcio",
-    "s": "Bundesliga",
-    "i": 1795962600000,
-    "d": 150,
-    "tv": [
-     "Sky Sport Mix"
-    ]
-   },
    {
     "t": "Coppa del Mondo – Killington: Slalom F (1a manche): 1a manche",
     "c": "Altri sport",
@@ -3257,6 +3061,66 @@
     "d": 150,
     "tv": [
      "Sky Sport Arena"
+    ]
+   },
+   {
+    "t": "Serie C: AlbinoLeffe vs Treviso",
+    "c": "Calcio",
+    "s": "Serie C",
+    "i": 1795969800000,
+    "d": 150,
+    "tv": [
+     "Sky Sport 256",
+     "SKY Go Italia",
+     "NOW TV"
+    ]
+   },
+   {
+    "t": "Serie C: Atalanta II vs Forlì",
+    "c": "Calcio",
+    "s": "Serie C",
+    "i": 1795969800000,
+    "d": 150,
+    "tv": [
+     "Sky Sport 255",
+     "SKY Go Italia",
+     "NOW TV"
+    ]
+   },
+   {
+    "t": "Serie C: Bari 1908 vs Savoia",
+    "c": "Calcio",
+    "s": "Serie C",
+    "i": 1795969800000,
+    "d": 150,
+    "tv": [
+     "Sky Sport 252",
+     "SKY Go Italia",
+     "NOW TV"
+    ]
+   },
+   {
+    "t": "Serie C: Crotone vs Picerno",
+    "c": "Calcio",
+    "s": "Serie C",
+    "i": 1795969800000,
+    "d": 150,
+    "tv": [
+     "Sky Sport 254",
+     "SKY Go Italia",
+     "NOW TV"
+    ]
+   },
+   {
+    "t": "Serie C: Renate vs Folgore Caratese",
+    "c": "Calcio",
+    "s": "Serie C",
+    "i": 1795969800000,
+    "d": 150,
+    "tv": [
+     "Sky Sport 257",
+     "SKY Go Italia",
+     "NOW TV"
     ]
    },
    {
@@ -3489,6 +3353,18 @@
     ]
    },
    {
+    "t": "Serie A: Cagliari vs Milan",
+    "c": "Calcio",
+    "s": "Serie A",
+    "i": 1796067900000,
+    "d": 150,
+    "tv": [
+     "DAZN",
+     "DAZN Italia",
+     "DAZN1"
+    ]
+   },
+   {
     "t": "Serie C: Reggiana-Ostiamare",
     "c": "Calcio",
     "s": "Serie C",
@@ -3517,7 +3393,6 @@
     "i": 1796077800000,
     "d": 150,
     "tv": [
-     "DAZN",
      "DAZN Italia",
      "DAZN1"
     ]
@@ -3866,13 +3741,15 @@
     ]
    },
    {
-    "t": "Serie B: Pisa-Sampdoria",
+    "t": "Serie B: Pisa vs Sampdoria",
     "c": "Calcio",
     "s": "Serie B",
     "i": 1796412600000,
     "d": 150,
     "tv": [
-     "DAZN"
+     "LAB Channel",
+     "DAZN",
+     "DAZN Italia"
     ]
    },
    {
@@ -3897,13 +3774,15 @@
     ]
    },
    {
-    "t": "Serie A: Bologna-Roma",
+    "t": "Serie A: Bologna vs Roma",
     "c": "Calcio",
     "s": "Serie A",
     "i": 1796413500000,
     "d": 150,
     "tv": [
-     "DAZN"
+     "DAZN",
+     "DAZN Italia",
+     "DAZN1"
     ]
    },
    {
@@ -3988,13 +3867,15 @@
     ]
    },
    {
-    "t": "Serie B: Cesena-Carrarese",
+    "t": "Serie B: Cesena vs Carrarese",
     "c": "Calcio",
     "s": "Serie B",
     "i": 1796479200000,
     "d": 150,
     "tv": [
-     "DAZN"
+     "LAB Channel",
+     "DAZN",
+     "DAZN Italia"
     ]
    },
    {
@@ -4232,6 +4113,27 @@
     "d": 150,
     "tv": [
      "Rai 2"
+    ]
+   },
+   {
+    "t": "Serie B: Pisa vs Sampdoria",
+    "c": "Calcio",
+    "s": "Serie B",
+    "i": 1796508000000,
+    "d": 150,
+    "tv": [
+     "LAB Channel",
+     "DAZN Italia"
+    ]
+   },
+   {
+    "t": "Serie B: Calcio Padova vs Vicenza",
+    "c": "Calcio",
+    "s": "Serie B",
+    "i": 1796515200000,
+    "d": 150,
+    "tv": [
+     "Fox Soccer Plus"
     ]
    },
    {
