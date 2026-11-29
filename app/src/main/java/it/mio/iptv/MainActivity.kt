@@ -96,6 +96,7 @@ import com.google.android.material.tabs.TabLayout
 import com.google.android.material.textfield.TextInputEditText
 import com.google.android.material.textfield.TextInputLayout
 import org.json.JSONArray
+import org.json.JSONObject
 import java.net.CookieHandler
 import java.net.CookieManager
 import java.net.CookiePolicy
@@ -133,10 +134,22 @@ private class Ratio(ctx: Context) : FrameLayout(ctx) {
 @OptIn(UnstableApi::class)
 class MainActivity : AppCompatActivity() {
 
-    private val defaultPlaylist =
+    // Vecchio indirizzo predefinito (usato solo per ripulire le installazioni precedenti: nessuna playlist di default)
+    private val legacyDefaultPlaylist =
         "https://gist.githubusercontent.com/alemagno1994alex-glitch/c285620b3b4c62b806b8037c0eaa6a6e/raw/iptv.m3u"
     private val MATCH = ViewGroup.LayoutParams.MATCH_PARENT
     private val WRAP = ViewGroup.LayoutParams.WRAP_CONTENT
+
+    private data class PlaylistEntry(val name: String, val url: String)
+
+    private sealed class CompletaSource(val id: String, val name: String, val subtitle: String, val iconRes: Int) {
+        class UserPlaylist(val entry: PlaylistEntry, sub: String) :
+            CompletaSource("pl:${entry.url}", entry.name, sub, R.drawable.ic_sec_library)
+        class Vegeta(sub: String) :
+            CompletaSource("auto:vegeta", "Vegeta TV", sub, R.drawable.ic_sec_library)
+        class Mandra(sub: String) :
+            CompletaSource("auto:mandra", "MandraKodi", sub, R.drawable.ic_tv)
+    }
 
     private val prefs by lazy { getSharedPreferences("iptv", MODE_PRIVATE) }
     private val cache = ConcurrentHashMap<String, List<Channel>>()
@@ -164,7 +177,11 @@ class MainActivity : AppCompatActivity() {
 
     private lateinit var homeView: View
     private lateinit var homeCards: LinearLayout
+    private lateinit var completaHubView: View
+    private lateinit var completaHubList: LinearLayout
     private lateinit var userView: LinearLayout
+    private lateinit var userTopBar: MaterialToolbar
+    private lateinit var userContent: LinearLayout
     private lateinit var adminView: View
     private lateinit var listPanel: LinearLayout
     private lateinit var rightColumn: LinearLayout
@@ -210,6 +227,8 @@ class MainActivity : AppCompatActivity() {
     private var fullscreen = false
     private var userLive = false             // la sezione aperta è di tipo "eventi live": niente player, schermo intero alla scelta
     private var userSection: String? = null   // sezione aperta dall'utente (null = Completa)
+    private var completaSource: CompletaSource? = null   // singola playlist/fonte aperta dentro Completa
+    private var fromCompletaHub = false                  // vero se aperta dalla schermata di scelta playlist di Completa
     private var adminEditing: String? = null  // sezione di cui l'admin sta gestendo le categorie (null = elenco sezioni)
     private val adminSection get() = adminEditing ?: Sections.DEFAULT_ID
     private var inPip = false
@@ -228,7 +247,17 @@ class MainActivity : AppCompatActivity() {
         applyColorOverlays()
         window.setBackgroundDrawable(ColorDrawable(c(android.R.attr.colorBackground)))
         Logos.init(this)
-        if (!prefs.contains("playlists")) savePlaylists(listOf(defaultPlaylist))
+        // Migrazione una tantum: rimuove la vecchia playlist predefinita eventualmente salvata da versioni precedenti
+        if (!prefs.getBoolean("migrated_no_default_pl", false)) {
+            val cur = loadPlaylistEntries()
+            if (cur.removeAll { it.url == legacyDefaultPlaylist }) {
+                savePlaylistEntries(cur)
+                cache.remove(legacyDefaultPlaylist)
+                fetchedAt.remove(legacyDefaultPlaylist)
+                try { cacheFile(legacyDefaultPlaylist).delete() } catch (_: Exception) {}
+            }
+            prefs.edit().putBoolean("migrated_no_default_pl", true).apply()
+        }
 
         root = FrameLayout(this).apply { setBackgroundColor(c(android.R.attr.colorBackground)) }
         setContentView(root)
@@ -247,6 +276,7 @@ class MainActivity : AppCompatActivity() {
                         adminEditing = null
                         refreshAdmin()
                     }
+                    currentView === userView -> leaveUser()
                     currentView !== homeView -> goHome()
                     else -> finish()
                 }
@@ -257,6 +287,7 @@ class MainActivity : AppCompatActivity() {
         LiveFixtures.init(applicationContext)
         setupPlayer()
         buildHome()
+        buildCompletaHub()
         buildUser()
         buildAdmin()
         // Se l'activity viene ricreata (es. cambio tema deciso dal sistema) torni dove eri:
@@ -268,7 +299,13 @@ class MainActivity : AppCompatActivity() {
                 adminEditing = saved.getString("adminEditing")
                 showAdmin(resetEditing = false)
             }
-            saved != null && saved.getBoolean("user") -> showUser(saved.getString("userSection"))
+            saved != null && saved.getBoolean("completaHub") -> showCompletaHub()
+            saved != null && saved.getBoolean("user") -> {
+                val sec = saved.getString("userSection")
+                val srcId = saved.getString("completaSourceId")
+                val src = if (sec == null && srcId != null) activeCompletaSources().firstOrNull { it.id == srcId } else null
+                showUser(sec, source = src, fromHub = saved.getBoolean("fromCompletaHub", false))
+            }
             else -> show(homeView)
         }
     }
@@ -278,8 +315,11 @@ class MainActivity : AppCompatActivity() {
         outState.putBoolean("admin", currentView === adminView)
         outState.putInt("adminTab", adminTab)
         outState.putString("adminEditing", adminEditing)
+        outState.putBoolean("completaHub", currentView === completaHubView)
         outState.putBoolean("user", currentView === userView)
         outState.putString("userSection", userSection)
+        outState.putString("completaSourceId", completaSource?.id)
+        outState.putBoolean("fromCompletaHub", fromCompletaHub)
     }
 
     // Tasto play/pausa che si trasforma da un'icona all'altra (animazione di 250 ms)
@@ -316,11 +356,15 @@ class MainActivity : AppCompatActivity() {
         // Da leggere PRIMA di ricostruire: dopo buildHome/buildUser/buildAdmin le schermate sono oggetti nuovi
         // (confrontarle dopo faceva sempre cadere nel "else" e riportava alla home).
         val wasAdmin = currentView === adminView
+        val wasCompletaHub = currentView === completaHubView
         val wasUser = currentView === userView
         val section = userSection
         val playing = currentChannel
+        val curCompletaSource = completaSource
+        val curFromHub = fromCompletaHub
         (playerBox.parent as? ViewGroup)?.removeView(playerBox)   // il player resta lo stesso
         buildHome()
+        buildCompletaHub()
         buildUser()
         buildAdmin()
         lastLand = null
@@ -331,8 +375,9 @@ class MainActivity : AppCompatActivity() {
                 refreshAdmin()
                 show(adminView)
             }
+            wasCompletaHub -> showCompletaHub()
             // sezione/lista che stavi guardando: stessa sezione, stesso canale in riproduzione (il player non si ferma)
-            wasUser -> showUser(section, playing)
+            wasUser -> showUser(section, playing, curCompletaSource, curFromHub)
             else -> {
                 refreshHome()
                 show(homeView)
@@ -679,7 +724,147 @@ class MainActivity : AppCompatActivity() {
                 ) { showUser(sec.id) }
             )
         }
-        homeCards.addView(homeCard(R.drawable.ic_tv, "Completa", "Tutti i canali delle playlist") { showUser(null) })
+        val completaSources = activeCompletaSources()
+        val completaSub = when (completaSources.size) {
+            0 -> "Nessuna playlist attiva"
+            1 -> completaSources[0].name
+            else -> "${completaSources.size} playlist disponibili"
+        }
+        homeCards.addView(homeCard(R.drawable.ic_tv, "Completa", completaSub) { openCompleta() })
+    }
+
+    // ---------- Completa: scelta playlist (stile "Explore all categories", 1 pulsante grande per riga) ----------
+
+    private fun activeCompletaSources(): List<CompletaSource> {
+        val out = ArrayList<CompletaSource>()
+        loadPlaylistEntries().forEach { entry ->
+            val cachedCount = cache[entry.url]?.size
+            val sub = if (cachedCount != null) "$cachedCount canali" else "Playlist M3U"
+            out.add(CompletaSource.UserPlaylist(entry, sub))
+        }
+        if (vegetaAutoOn()) {
+            out.add(CompletaSource.Vegeta("Playlist italiane automatiche"))
+        }
+        if (mandraAutoOn()) {
+            out.add(CompletaSource.Mandra("Catalogo canali automatico"))
+        }
+        return out
+    }
+
+    private fun openCompleta() {
+        val sources = activeCompletaSources()
+        when {
+            sources.size >= 2 -> showCompletaHub()
+            sources.size == 1 -> showUser(null, source = sources[0], fromHub = false)
+            else -> showUser(null, source = null, fromHub = false)
+        }
+    }
+
+    private fun buildCompletaHub() {
+        val bar = MaterialToolbar(this).apply {
+            title = "Completa"
+            setBackgroundColor(c(MR.attr.colorSurfaceContainerLowest))
+            setNavigationIcon(R.drawable.ic_back)
+            setNavigationIconTint(c(MR.attr.colorOnSurface))
+            setContentInsetStartWithNavigation(0)
+            setTitleTextColor(c(MR.attr.colorOnSurface))
+            setNavigationOnClickListener { goHome() }
+        }
+
+        val list = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+        }
+        completaHubList = list
+
+        val heading = tv("Le tue playlist", 20f, c(MR.attr.colorOnSurface), true).apply {
+            setPadding(dp(4), 0, dp(4), dp(14))
+        }
+
+        // Riquadro arrotondato che racchiude l'intestazione e i pulsanti grandi (1 per riga)
+        val containerCard = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = GradientDrawable().apply {
+                cornerRadius = dp(28).toFloat()
+                setColor(c(MR.attr.colorSurfaceContainer))
+            }
+            clipToOutline = true
+            setPadding(dp(16), dp(20), dp(16), dp(20))
+            addView(heading, LinearLayout.LayoutParams(MATCH, WRAP))
+            addView(list, LinearLayout.LayoutParams(MATCH, WRAP))
+        }
+
+        val pageContent = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(8), dp(16), dp(24))
+            addView(containerCard, LinearLayout.LayoutParams(MATCH, WRAP))
+        }
+
+        val scroll = ScrollView(this).apply {
+            scrollbar()
+            isFillViewport = true
+            addView(pageContent)
+        }
+
+        completaHubView = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(bar, LinearLayout.LayoutParams(MATCH, WRAP))
+            addView(scroll, lp(0, 1f))
+        }
+    }
+
+    private fun showCompletaHub() {
+        val sources = activeCompletaSources()
+        if (sources.size < 2) {
+            if (sources.size == 1) showUser(null, source = sources[0], fromHub = false)
+            else showUser(null, source = null, fromHub = false)
+            return
+        }
+        completaHubList.removeAllViews()
+        val night = nightNow() == Configuration.UI_MODE_NIGHT_YES
+        val palette = if (night) listOf(
+            Color.rgb(62, 41, 59) to Color.rgb(143, 99, 137),
+            Color.rgb(37, 51, 73) to Color.rgb(81, 109, 157),
+            Color.rgb(39, 58, 36) to Color.rgb(85, 124, 78),
+            Color.rgb(49, 41, 71) to Color.rgb(110, 94, 159),
+            Color.rgb(68, 42, 48) to Color.rgb(143, 84, 97),
+            Color.rgb(32, 58, 55) to Color.rgb(65, 122, 115)
+        ) else listOf(
+            Color.rgb(227, 193, 220) to Color.rgb(91, 109, 154),
+            Color.rgb(189, 203, 234) to Color.rgb(75, 99, 150),
+            Color.rgb(205, 229, 185) to Color.rgb(79, 116, 68),
+            Color.rgb(204, 187, 233) to Color.rgb(98, 81, 148),
+            Color.rgb(229, 191, 197) to Color.rgb(139, 78, 90),
+            Color.rgb(188, 229, 223) to Color.rgb(59, 116, 109)
+        )
+        val textCol = if (night) Color.rgb(243, 237, 247) else Color.rgb(28, 27, 31)
+        val subCol = if (night) Color.rgb(202, 196, 208) else Color.rgb(73, 69, 79)
+        val iconCol = Color.WHITE
+        val chevronCol = if (night) Color.rgb(203, 196, 208) else Color.rgb(58, 56, 64)
+
+        sources.forEachIndexed { idx, src ->
+            val (fill, badge) = palette[idx % palette.size]
+            val btn = ExploreBannerTile(
+                this,
+                iconRes = src.iconRes,
+                title = src.name,
+                sub = src.subtitle,
+                fillColor = fill,
+                badgeColor = badge,
+                textColor = textCol,
+                subColor = subCol,
+                iconColor = iconCol,
+                chevronColor = chevronCol
+            ) {
+                showUser(null, source = src, fromHub = true)
+            }
+            completaHubList.addView(
+                btn,
+                LinearLayout.LayoutParams(MATCH, WRAP).apply {
+                    if (idx > 0) topMargin = dp(12)
+                }
+            )
+        }
+        show(completaHubView)
     }
 
     // ---------- Menu (pulsante in alto a destra della home) ----------
@@ -777,7 +962,7 @@ class MainActivity : AppCompatActivity() {
             (resources.configuration.uiMode and Configuration.UI_MODE_TYPE_MASK) == Configuration.UI_MODE_TYPE_TELEVISION
     }
 
-    private fun goHome() {
+    private fun stopUserSession() {
         // uscendo da "Completa"/sezione: i caricamenti e i filtri ancora in corso non devono toccare l'interfaccia
         loadGen++
         liveBuildGen++
@@ -788,11 +973,28 @@ class MainActivity : AppCompatActivity() {
         ui.removeCallbacks(filterRun)
         ui.removeCallbacks(hideRun)
         channelList.stopScroll()
-        currentUrl = ""   // un errore in ritardo non deve far ripartire il canale mentre sei nella home
+        currentUrl = ""   // un errore in ritardo non deve far ripartire il canale mentre si cambia schermata
         stopActivePlayer()   // libera subito decoder e connessione del canale lasciato
         if (fullscreen) setFullscreen(false)
         currentChannel = null
         updateStreamControls()
+    }
+
+    private fun leaveUser() {
+        if (userSection == null && fromCompletaHub && activeCompletaSources().size >= 2) {
+            stopUserSession()
+            completaSource = null
+            fromCompletaHub = false
+            showCompletaHub()
+        } else {
+            goHome()
+        }
+    }
+
+    private fun goHome() {
+        stopUserSession()
+        completaSource = null
+        fromCompletaHub = false
         refreshHome()
         show(homeView)
     }
@@ -1964,14 +2166,31 @@ class MainActivity : AppCompatActivity() {
             addView(playerBox, LinearLayout.LayoutParams(MATCH, WRAP))
             addView(infoRow, LinearLayout.LayoutParams(MATCH, WRAP))
         }
+        // Barra in alto quando si apre una singola playlist da "Completa"
+        userTopBar = MaterialToolbar(this).apply {
+            setBackgroundColor(c(MR.attr.colorSurfaceContainerLowest))
+            setNavigationIcon(R.drawable.ic_back)
+            setNavigationIconTint(c(MR.attr.colorOnSurface))
+            setContentInsetStartWithNavigation(0)
+            setTitleTextColor(c(MR.attr.colorOnSurface))
+            setNavigationOnClickListener { leaveUser() }
+            visibility = View.GONE
+        }
         // listPanel viene aggiunto da applyUserLayout() nel posto giusto
-        userView = LinearLayout(this).apply { addView(rightColumn) }
+        userContent = LinearLayout(this).apply { addView(rightColumn) }
+        userView = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(userTopBar, LinearLayout.LayoutParams(MATCH, WRAP))
+            addView(userContent, lp(0, 1f))
+        }
     }
 
     /** Verticale: player sopra e canali sotto. Orizzontale: canali a sinistra e player a destra. */
     private fun applyUserLayout() {
         val land = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
         val playerOnly = fullscreen || inPip
+        userTopBar.visibility =
+            if (!playerOnly && !userLive && userSection == null) View.VISIBLE else View.GONE
         listPanel.visibility = if (playerOnly) View.GONE else View.VISIBLE
         infoRow.visibility = if (playerOnly || userLive) View.GONE else View.VISIBLE
         // Sezione live: il player compare solo a schermo intero (o in PiP)
@@ -1980,10 +2199,10 @@ class MainActivity : AppCompatActivity() {
         playerBox.maxH = if (land) (resources.displayMetrics.heightPixels * 0.7f).toInt() else Int.MAX_VALUE
         playerBox.layoutParams = LinearLayout.LayoutParams(MATCH, if (playerOnly) MATCH else WRAP)
         if (lastLand != land) {
-            userView.orientation = if (land) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
-            userView.removeView(listPanel)
-            if (land) userView.addView(listPanel, 0, LinearLayout.LayoutParams(0, MATCH, 4f))
-            else userView.addView(listPanel, LinearLayout.LayoutParams(MATCH, 0, 1f))
+            userContent.orientation = if (land) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
+            userContent.removeView(listPanel)
+            if (land) userContent.addView(listPanel, 0, LinearLayout.LayoutParams(0, MATCH, 4f))
+            else userContent.addView(listPanel, LinearLayout.LayoutParams(MATCH, 0, 1f))
             lastLand = land
         }
         rightColumn.layoutParams =
@@ -2017,8 +2236,15 @@ class MainActivity : AppCompatActivity() {
     }
 
     // keepPlaying: dopo un cambio tema si rimette la schermata com'era, senza fermare il canale in riproduzione
-    private fun showUser(section: String?, keepPlaying: Channel? = null) {
+    private fun showUser(
+        section: String?,
+        keepPlaying: Channel? = null,
+        source: CompletaSource? = null,
+        fromHub: Boolean = false
+    ) {
         userSection = section
+        completaSource = if (section == null) source else null
+        fromCompletaHub = if (section == null) fromHub else false
         val live = section?.let { id -> Sections.load(prefs).firstOrNull { it.id == id } }?.isLive == true
         userLive = live
         loadGen++
@@ -2030,6 +2256,7 @@ class MainActivity : AppCompatActivity() {
         liveScroll.visibility = if (live) View.VISIBLE else View.GONE
         liveBar.visibility = if (live) View.VISIBLE else View.GONE
         liveBar.title = section?.let { id -> Sections.load(prefs).firstOrNull { it.id == id }?.name } ?: ""
+        userTopBar.title = source?.name ?: "Completa"
         liveBuildGen++   // ferma le card ancora in costruzione della sezione precedente
         liveBox.removeAllViews()
         liveCards.clear()
@@ -2043,7 +2270,11 @@ class MainActivity : AppCompatActivity() {
         listStatus.text = ""
         applyUserLayout()
         if (keepPlaying != null) showNowPlaying(keepPlaying)
-        if (section != null) loadFeatured(section) else loadAllChannels()
+        when {
+            section != null -> loadFeatured(section)
+            source != null -> loadCompletaSource(source)
+            else -> loadAllChannels()
+        }
         show(userView)
     }
 
@@ -2499,9 +2730,117 @@ events:{onError:function(e){Native.onError(e.data)}}});}
             if (!vegetaList.isNullOrEmpty()) finalLists.add(vegetaList)
             if (!mandraList.isNullOrEmpty()) finalLists.add(mandraList)
             val all = sortedAll(finalLists)
-            val hasAuto = !mandraList.isNullOrEmpty() || !vegetaList.isNullOrEmpty()
-            val onlyDefaultFailed = errors == 1 && urls == listOf(defaultPlaylist) && hasAuto
-            uiSafe { cb(all, if (onlyDefaultFailed) 0 else errors, true) }
+            uiSafe { cb(all, errors, true) }
+        }
+    }
+
+    // Carica i canali di una singola playlist/fonte selezionata dentro "Completa"
+    private fun loadCompletaSource(source: CompletaSource) {
+        val gen = loadGen
+        listStatus.text = "Caricamento ${source.name}…"
+        bg {
+            when (source) {
+                is CompletaSource.UserPlaylist -> {
+                    val u = source.entry.url
+                    val cached = cachedPlaylist(u)
+                    val now = System.currentTimeMillis()
+                    val fresh = cached != null && (fetchedAt[u] ?: 0L) + 30 * 60_000L > now
+                    if (fresh && cached != null) {
+                        val sorted = Categorizer.sortChannels(cached)
+                        uiSafe {
+                            if (gen != loadGen) return@uiSafe
+                            setChannels(sorted)
+                            listStatus.text = if (sorted.isEmpty()) "La playlist è vuota." else "${source.name} · ${sorted.size} canali"
+                        }
+                        return@bg
+                    }
+                    if (cached != null) {
+                        val first = Categorizer.sortChannels(cached)
+                        uiSafe {
+                            if (gen != loadGen) return@uiSafe
+                            setChannels(first)
+                            listStatus.text = "${source.name} · ${first.size} canali · aggiornamento…"
+                        }
+                    }
+                    val downloaded = downloadPlaylist(u)
+                    if (downloaded == null && cached == null) {
+                        val err = lastPlaylistError
+                        uiSafe {
+                            if (gen != loadGen) return@uiSafe
+                            listStatus.text = "Errore nel caricamento di ${source.name}" + (if (err.isNotEmpty()) " ($err)" else "")
+                        }
+                        return@bg
+                    }
+                    val finalList = Categorizer.sortChannels(downloaded ?: cached!!)
+                    val err = lastPlaylistError
+                    uiSafe {
+                        if (gen != loadGen) return@uiSafe
+                        setChannels(finalList)
+                        listStatus.text = when {
+                            downloaded == null ->
+                                "Errore aggiornamento ${source.name}" + (if (err.isNotEmpty()) " ($err)" else "") + " · ${finalList.size} canali"
+                            finalList.isEmpty() -> "La playlist è vuota."
+                            else -> "${source.name} · ${finalList.size} canali"
+                        }
+                    }
+                }
+                is CompletaSource.Vegeta -> {
+                    val cached = VegetaPlaylists.cached(cacheDir)
+                    if (VegetaPlaylists.isFresh() && cached.isNotEmpty()) {
+                        val ready = MandraStreams.mergeChannels(cached)
+                        uiSafe {
+                            if (gen != loadGen) return@uiSafe
+                            setChannels(ready)
+                            listStatus.text = "Vegeta TV · ${ready.size} canali"
+                        }
+                        return@bg
+                    }
+                    if (cached.isNotEmpty()) {
+                        val first = MandraStreams.mergeChannels(cached)
+                        uiSafe {
+                            if (gen != loadGen) return@uiSafe
+                            setChannels(first)
+                            listStatus.text = "Vegeta TV · ${first.size} canali · aggiornamento…"
+                        }
+                    }
+                    val fresh = try { VegetaPlaylists.refresh(cacheDir) } catch (_: Exception) { null }
+                    val list = fresh?.takeIf { it.isNotEmpty() } ?: cached
+                    val ready = MandraStreams.mergeChannels(list)
+                    uiSafe {
+                        if (gen != loadGen) return@uiSafe
+                        setChannels(ready)
+                        listStatus.text = if (ready.isEmpty()) "Nessun canale disponibile da Vegeta TV." else "Vegeta TV · ${ready.size} canali"
+                    }
+                }
+                is CompletaSource.Mandra -> {
+                    val cached = MandraStreams.cached(cacheDir)
+                    if (MandraStreams.isFresh() && cached.isNotEmpty()) {
+                        val ready = MandraStreams.mergeChannels(cached)
+                        uiSafe {
+                            if (gen != loadGen) return@uiSafe
+                            setChannels(ready)
+                            listStatus.text = "MandraKodi · ${ready.size} canali"
+                        }
+                        return@bg
+                    }
+                    if (cached.isNotEmpty()) {
+                        val first = MandraStreams.mergeChannels(cached)
+                        uiSafe {
+                            if (gen != loadGen) return@uiSafe
+                            setChannels(first)
+                            listStatus.text = "MandraKodi · ${first.size} canali · aggiornamento…"
+                        }
+                    }
+                    val fresh = try { MandraStreams.refresh(cacheDir) } catch (_: Exception) { null }
+                    val list = fresh?.takeIf { it.isNotEmpty() } ?: cached
+                    val ready = MandraStreams.mergeChannels(list)
+                    uiSafe {
+                        if (gen != loadGen) return@uiSafe
+                        setChannels(ready)
+                        listStatus.text = if (ready.isEmpty()) "Nessun canale disponibile da MandraKodi." else "MandraKodi · ${ready.size} canali"
+                    }
+                }
+            }
         }
     }
 
@@ -2509,7 +2848,7 @@ events:{onError:function(e){Native.onError(e.data)}}});}
     private fun loadAllChannels() {
         val gen = loadGen
         if (loadPlaylists().isEmpty() && !mandraAutoOn() && !vegetaAutoOn()) {
-            listStatus.text = "Nessuna playlist: aggiungila da Impostazioni › Admin o attiva le fonti automatiche."
+            listStatus.text = "Nessuna playlist: aggiungila da Impostazioni › Admin › Playlist o attiva le fonti automatiche."
             return
         }
         listStatus.text = "Caricamento canali…"
@@ -3657,16 +3996,26 @@ events:{onError:function(e){Native.onError(e.data)}}});}
                 .apply { setPadding(dp(4), 0, dp(4), dp(8)) }
         )
         adminList.addView(addButton("Aggiungi playlist") { addPlaylistDialog() }, LinearLayout.LayoutParams(WRAP, WRAP))
-        val l = loadPlaylists()
+        val l = loadPlaylistEntries()
         if (l.isEmpty()) adminList.addView(
             tv("Nessuna playlist.", 14f, c(MR.attr.colorOnSurfaceVariant)).apply { setPadding(dp(4), dp(12), 0, 0) }
         )
-        l.forEachIndexed { i, u ->
-            adminList.addView(itemCard(u, null, false, null) {
-                confirmDelete(u) {
-                    val x = loadPlaylists()
-                    x.removeAt(i)
-                    savePlaylists(x)
+        l.forEachIndexed { i, entry ->
+            adminList.addView(itemCard(
+                entry.name,
+                entry.url,
+                false,
+                onClick = { editPlaylistDialog(i, entry) },
+                onEdit = { editPlaylistDialog(i, entry) }
+            ) {
+                confirmDelete(entry.name) {
+                    val x = loadPlaylistEntries()
+                    if (i in x.indices) {
+                        val removed = x.removeAt(i)
+                        cache.remove(removed.url)
+                        fetchedAt.remove(removed.url)
+                    }
+                    savePlaylistEntries(x)
                     refreshAdmin()
                 }
             })
@@ -3741,7 +4090,8 @@ events:{onError:function(e){Native.onError(e.data)}}});}
     }
 
     private fun addPlaylistDialog() {
-        val til = field("URL playlist M3U")
+        val nameTil = field("Nome playlist")
+        val urlTil = field("URL playlist M3U")
         val note = tv(
             "Se l'indirizzo è di tipo get.php (Xtream), spunta uno o più formati: viene aggiunta una playlist per ognuno. " +
                 "Senza spunte l'indirizzo resta com'è.",
@@ -3750,27 +4100,80 @@ events:{onError:function(e){Native.onError(e.data)}}});}
         val boxes = playlistFormats.map { f ->
             android.widget.CheckBox(this).apply { text = f.first }
         }
-        showDialog(
+        val dlg = showDialog(
             MaterialAlertDialogBuilder(this)
                 .setTitle("Aggiungi playlist")
-                .setView(scroll(padBox(til, note, *boxes.toTypedArray())))
-                .setPositiveButton("Aggiungi") { _, _ ->
-                    val u = til.editText!!.text.toString().trim()
-                    if (!u.startsWith("http")) {
-                        toast("Inserisci un URL che inizia con http")
-                        return@setPositiveButton
-                    }
-                    val picked = playlistFormats.filterIndexed { i, _ -> boxes[i].isChecked }
-                    val toAdd = if (picked.isNotEmpty() && u.contains("get.php", ignoreCase = true))
-                        picked.map { withFormat(u, it.second, it.third) }
-                    else listOf(u)
-                    val l = loadPlaylists()
-                    toAdd.forEach { if (!l.contains(it)) l.add(it) }
-                    savePlaylists(l)
-                    refreshAdmin()
-                }
+                .setView(scroll(padBox(nameTil, urlTil, note, *boxes.toTypedArray())))
+                .setPositiveButton("Aggiungi", null)
                 .setNegativeButton("Annulla", null)
         )
+        dlg.getButton(DialogInterface.BUTTON_POSITIVE).setOnClickListener {
+            val name = nameTil.editText!!.text.toString().trim()
+            val u = urlTil.editText!!.text.toString().trim()
+            nameTil.error = null
+            urlTil.error = null
+            if (name.isEmpty()) {
+                nameTil.error = "Inserisci un nome per la playlist"
+                return@setOnClickListener
+            }
+            if (!u.startsWith("http")) {
+                urlTil.error = "Inserisci un URL che inizia con http"
+                return@setOnClickListener
+            }
+            val picked = playlistFormats.filterIndexed { i, _ -> boxes[i].isChecked }
+            val toAdd = if (picked.isNotEmpty() && u.contains("get.php", ignoreCase = true)) {
+                if (picked.size == 1) {
+                    listOf(PlaylistEntry(name, withFormat(u, picked[0].second, picked[0].third)))
+                } else {
+                    picked.map { PlaylistEntry("$name (${it.first})", withFormat(u, it.second, it.third)) }
+                }
+            } else listOf(PlaylistEntry(name, u))
+            val l = loadPlaylistEntries()
+            toAdd.forEach { entry ->
+                val idx = l.indexOfFirst { it.url == entry.url }
+                if (idx >= 0) l[idx] = entry else l.add(entry)
+            }
+            savePlaylistEntries(l)
+            refreshAdmin()
+            dlg.dismiss()
+        }
+    }
+
+    private fun editPlaylistDialog(index: Int, current: PlaylistEntry) {
+        val nameTil = field("Nome playlist").apply { editText!!.setText(current.name) }
+        val urlTil = field("URL playlist M3U").apply { editText!!.setText(current.url) }
+        val dlg = showDialog(
+            MaterialAlertDialogBuilder(this)
+                .setTitle("Modifica playlist")
+                .setView(scroll(padBox(nameTil, urlTil)))
+                .setPositiveButton("Salva", null)
+                .setNegativeButton("Annulla", null)
+        )
+        dlg.getButton(DialogInterface.BUTTON_POSITIVE).setOnClickListener {
+            val name = nameTil.editText!!.text.toString().trim()
+            val u = urlTil.editText!!.text.toString().trim()
+            nameTil.error = null
+            urlTil.error = null
+            if (name.isEmpty()) {
+                nameTil.error = "Inserisci un nome per la playlist"
+                return@setOnClickListener
+            }
+            if (!u.startsWith("http")) {
+                urlTil.error = "Inserisci un URL che inizia con http"
+                return@setOnClickListener
+            }
+            val l = loadPlaylistEntries()
+            if (index in l.indices) {
+                if (l[index].url != u) {
+                    cache.remove(l[index].url)
+                    fetchedAt.remove(l[index].url)
+                }
+                l[index] = PlaylistEntry(name, u)
+                savePlaylistEntries(l)
+                refreshAdmin()
+            }
+            dlg.dismiss()
+        }
     }
 
     // --- Tab Admin: categorie e canali di una sezione ---
@@ -4458,21 +4861,53 @@ events:{onError:function(e){Native.onError(e.data)}}});}
 
     // ---------- Dati salvati ----------
 
-    private fun loadPlaylists(): MutableList<String> {
-        val a = JSONArray(prefs.getString("playlists", null) ?: "[]")
-        return MutableList(a.length()) { a.getString(it) }
+    private fun fallbackPlaylistName(url: String, num: Int): String = try {
+        val host = Uri.parse(url).host?.removePrefix("www.")?.trim().orEmpty()
+        if (host.isNotEmpty()) host else "Playlist $num"
+    } catch (_: Exception) {
+        "Playlist $num"
     }
 
-    private fun savePlaylists(l: List<String>) {
-        prefs.edit().putString("playlists", JSONArray(l).toString()).apply()
+    private fun loadPlaylistEntries(): MutableList<PlaylistEntry> {
+        val raw = prefs.getString("playlists", null) ?: return mutableListOf()
+        val a = try { JSONArray(raw) } catch (_: Exception) { return mutableListOf() }
+        val out = ArrayList<PlaylistEntry>(a.length())
+        for (i in 0 until a.length()) {
+            val item = a.opt(i) ?: continue
+            when (item) {
+                is JSONObject -> {
+                    val u = item.optString("url").trim()
+                    if (u.isEmpty()) continue
+                    val n = item.optString("name").trim().ifBlank { fallbackPlaylistName(u, out.size + 1) }
+                    out.add(PlaylistEntry(n, u))
+                }
+                is String -> {
+                    val u = item.trim()
+                    if (u.isEmpty()) continue
+                    out.add(PlaylistEntry(fallbackPlaylistName(u, out.size + 1), u))
+                }
+            }
+        }
+        return out
     }
+
+    private fun savePlaylistEntries(l: List<PlaylistEntry>) {
+        val a = JSONArray()
+        l.forEach { e ->
+            a.put(JSONObject().put("name", e.name).put("url", e.url))
+        }
+        prefs.edit().putString("playlists", a.toString()).apply()
+    }
+
+    private fun loadPlaylists(): MutableList<String> =
+        loadPlaylistEntries().mapTo(mutableListOf()) { it.url }
 
     // ---------- Playlist M3U (cache in memoria + su disco) ----------
 
     private fun cacheFile(url: String) =
         java.io.File(cacheDir, "pl_" + Integer.toHexString(url.hashCode()) + ".m3u")
 
-    private fun playlistRank(url: String) = if (url == defaultPlaylist) 4 else 1
+    private fun playlistRank(url: String) = 1
 
     // Dalla memoria o dal disco (nessuna rete). Da chiamare fuori dal thread UI.
     private fun cachedPlaylist(url: String): List<Channel>? {

@@ -384,3 +384,87 @@ class MenuButton(
         addView(row, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT, Gravity.CENTER_VERTICAL))
     }
 }
+
+/**
+ * Pulsante grande a tutta larghezza (1 per riga) per le sezioni/playlist di "Completa",
+ * modellato su "Explore all categories" (pillola morbida pastello/tonale, cerchio icona a sinistra,
+ * titolo + sottotitolo al centro, freccia a destra).
+ */
+class ExploreBannerTile(
+    context: Context,
+    iconRes: Int,
+    title: String,
+    sub: String,
+    fillColor: Int,
+    badgeColor: Int,
+    textColor: Int,
+    subColor: Int,
+    iconColor: Int,
+    chevronColor: Int,
+    onTap: () -> Unit
+) : PressTile(
+    context,
+    fillColor,
+    uniform(context, 28),
+    veilColor = if (isNight(context)) Color.WHITE else Color.BLACK,
+    veilStrength = if (isNight(context)) 0.14f else 0.08f,
+    onTap = onTap
+) {
+    init {
+        contentDescription = title
+        minimumHeight = (78 * d).toInt()
+
+        val badge = FrameLayout(context).apply {
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(badgeColor)
+            }
+            addView(ImageView(context).apply {
+                setImageResource(iconRes)
+                imageTintList = ColorStateList.valueOf(iconColor)
+            }, LayoutParams((22 * d).toInt(), (22 * d).toInt(), Gravity.CENTER))
+        }
+
+        val texts = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(TextView(context).apply {
+                text = title
+                textSize = 16.5f
+                setTextColor(textColor)
+                typeface = mediumFont()
+                maxLines = 1
+                ellipsize = TextUtils.TruncateAt.END
+            })
+            if (sub.isNotBlank()) addView(TextView(context).apply {
+                text = sub
+                textSize = 12.5f
+                setTextColor(subColor)
+                maxLines = 1
+                ellipsize = TextUtils.TruncateAt.END
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { topMargin = (2 * d).toInt() }
+            })
+        }
+
+        val chevron = ImageView(context).apply {
+            setImageResource(R.drawable.ic_chevron_left)
+            rotation = 180f
+            imageTintList = ColorStateList.valueOf(chevronColor)
+        }
+
+        val row = LinearLayout(context).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding((16 * d).toInt(), (14 * d).toInt(), (16 * d).toInt(), (14 * d).toInt())
+            addView(badge, LinearLayout.LayoutParams((48 * d).toInt(), (48 * d).toInt()).apply {
+                marginEnd = (16 * d).toInt()
+            })
+            addView(texts, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                marginEnd = (12 * d).toInt()
+            })
+            addView(chevron, LinearLayout.LayoutParams((22 * d).toInt(), (22 * d).toInt()))
+        }
+        addView(row, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT, Gravity.CENTER_VERTICAL))
+    }
+}
