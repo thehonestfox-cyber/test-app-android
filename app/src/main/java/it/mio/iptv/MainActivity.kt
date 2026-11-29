@@ -598,7 +598,7 @@ class MainActivity : AppCompatActivity() {
             val chans = cats.filter { !LiveFixtures.isAuto(it.name) }.flatMap { it.channels }
             if (chans.isNotEmpty()) SportsDb.prefetch(chans)
             val hasAuto = cats.any { LiveFixtures.isAuto(it.name) }
-            // 1) subito, senza rete: playlist italiane Vegeta TV, canali NeroZone Lite, catalogo automatico Mandra, playlist e partite gia' salvate
+            // 1) subito, senza rete: playlist italiane Vegeta TV, catalogo automatico Mandra, playlist e partite gia' salvate
             if (hasAuto && warming.compareAndSet(false, true)) {
                 try {
                     val local = ArrayList<List<Channel>>()
@@ -606,10 +606,6 @@ class MainActivity : AppCompatActivity() {
                     if (vegetaAutoOn()) {
                         val vc = VegetaPlaylists.cached(cacheDir)
                         if (vc.isNotEmpty()) local.add(vc)
-                    }
-                    if (neroAutoOn()) {
-                        val nc = NeroZonePlaylists.cached(cacheDir)
-                        if (nc.isNotEmpty()) local.add(nc)
                     }
                     if (mandraAutoOn()) local.add(MandraStreams.cached(cacheDir))
                     warmCompute(LiveFixtures.current(), if (local.isEmpty()) emptyList() else sortedAll(local))
@@ -1287,8 +1283,7 @@ class MainActivity : AppCompatActivity() {
             fallbackQueue.isNotEmpty() ||
                 ch.fallbacks.isNotEmpty() ||
                 mandraAutoOn() ||
-                vegetaAutoOn() ||
-                neroAutoOn()
+                vegetaAutoOn()
             )
         sourceBtn.visibility = if (hasMoreSources) View.VISIBLE else View.GONE
     }
@@ -1391,8 +1386,7 @@ class MainActivity : AppCompatActivity() {
         val chName = currentChannel?.name.orEmpty()
         val autoOn = mandraAutoOn()
         val vegetaOn = vegetaAutoOn()
-        val neroOn = neroAutoOn()
-        if (!mandraRescueDone && chName.isNotEmpty() && (autoOn || vegetaOn || neroOn)) {
+        if (!mandraRescueDone && chName.isNotEmpty() && (autoOn || vegetaOn)) {
             mandraRescueDone = true
             bg {
                 val extra = ArrayList<String>()
@@ -1401,12 +1395,6 @@ class MainActivity : AppCompatActivity() {
                         try { VegetaPlaylists.refresh(cacheDir) } catch (_: Exception) {}
                     }
                     extra.addAll(VegetaPlaylists.fallbacksForName(cacheDir, chName))
-                }
-                if (neroOn) {
-                    if (!NeroZonePlaylists.isFresh()) {
-                        try { NeroZonePlaylists.refresh(cacheDir) } catch (_: Exception) {}
-                    }
-                    extra.addAll(NeroZonePlaylists.fallbacksForName(cacheDir, chName))
                 }
                 if (autoOn) {
                     if (!MandraStreams.isFresh()) {
@@ -2013,8 +2001,8 @@ class MainActivity : AppCompatActivity() {
         if (ch.url.isEmpty()) {
             // la guida del calendario MandraKodi dice su quali canali va in onda
             val hint = when {
-                !mandraAutoOn() && !vegetaAutoOn() && !neroAutoOn() && ch.tv.isNotEmpty() ->
-                    "Questo evento va in onda su ${ch.tv}: attiva una delle fonti automatiche (MandraKodi, Vegeta TV, NeroZone Lite) o aggiungi una playlist."
+                !mandraAutoOn() && !vegetaAutoOn() && ch.tv.isNotEmpty() ->
+                    "Questo evento va in onda su ${ch.tv}: attiva i Canali automatici o le Playlist italiane Vegeta TV, oppure aggiungi una playlist."
                 ch.tv.isNotEmpty() ->
                     "Nessun flusso trovato per ${ch.tv} al momento."
                 else -> "Nessun canale trovato per questo evento"
@@ -2444,7 +2432,7 @@ events:{onError:function(e){Native.onError(e.data)}}});}
     private fun sortedAll(lists: List<List<Channel>>): List<Channel> {
         if (lists.size == sortKey.size && lists.indices.all { lists[it] === sortKey[it] }) return sortVal
         val flat = lists.flatten()
-        val r = if (mandraAutoOn() || vegetaAutoOn() || neroAutoOn()) MandraStreams.mergeChannels(flat) else Categorizer.sortChannels(flat)
+        val r = if (mandraAutoOn() || vegetaAutoOn()) MandraStreams.mergeChannels(flat) else Categorizer.sortChannels(flat)
         sortKey = lists
         sortVal = r
         return r
@@ -2454,29 +2442,25 @@ events:{onError:function(e){Native.onError(e.data)}}});}
         val urls = loadPlaylists()
         val autoOn = mandraAutoOn()
         val vegetaOn = vegetaAutoOn()
-        val neroOn = neroAutoOn()
-        if (urls.isEmpty() && !autoOn && !vegetaOn && !neroOn) {
+        if (urls.isEmpty() && !autoOn && !vegetaOn) {
             cb(emptyList(), 0, true)
             return
         }
         bg {
             val vegetaCached = if (vegetaOn) VegetaPlaylists.cached(cacheDir) else null
-            val neroCached = if (neroOn) NeroZonePlaylists.cached(cacheDir) else null
             val mandraCached = if (autoOn) MandraStreams.cached(cacheDir) else null
             val cached = urls.map { cachedPlaylist(it) }
             val now = System.currentTimeMillis()
             // se scaricata/salvata su disco da meno di 30 minuti non serve riscaricare liste enormi a ogni apertura
             val fresh = urls.mapIndexed { i, u -> cached[i] != null && (fetchedAt[u] ?: 0L) + 30 * 60_000L > now }
             val vegetaFresh = !vegetaOn || VegetaPlaylists.isFresh()
-            val neroFresh = !neroOn || NeroZonePlaylists.isFresh()
             val mandraFresh = !autoOn || MandraStreams.isFresh()
-            val anyCached = !vegetaCached.isNullOrEmpty() || !neroCached.isNullOrEmpty() || !mandraCached.isNullOrEmpty() || cached.any { it != null }
-            val allFresh = fresh.all { it } && vegetaFresh && neroFresh && mandraFresh
+            val anyCached = !vegetaCached.isNullOrEmpty() || !mandraCached.isNullOrEmpty() || cached.any { it != null }
+            val allFresh = fresh.all { it } && vegetaFresh && mandraFresh
             if (allFresh && anyCached) {
                 val fastLists = ArrayList<List<Channel>>()
                 cached.filterNotNullTo(fastLists)
                 if (!vegetaCached.isNullOrEmpty()) fastLists.add(vegetaCached)
-                if (!neroCached.isNullOrEmpty()) fastLists.add(neroCached)
                 if (!mandraCached.isNullOrEmpty()) fastLists.add(mandraCached)
                 val ready = sortedAll(fastLists)
                 uiSafe { cb(ready, 0, true) }
@@ -2486,18 +2470,14 @@ events:{onError:function(e){Native.onError(e.data)}}});}
                 val firstLists = ArrayList<List<Channel>>()
                 cached.filterNotNullTo(firstLists)
                 if (!vegetaCached.isNullOrEmpty()) firstLists.add(vegetaCached)
-                if (!neroCached.isNullOrEmpty()) firstLists.add(neroCached)
                 if (!mandraCached.isNullOrEmpty()) firstLists.add(mandraCached)
                 val first = sortedAll(firstLists)
                 uiSafe { cb(first, 0, false) }
             }
-            val tasks = (if (!mandraFresh) 1 else 0) + (if (!vegetaFresh) 1 else 0) + (if (!neroFresh) 1 else 0) + fresh.count { !it }
-            val pool = Executors.newFixedThreadPool(minOf(tasks.coerceAtLeast(1), 5), bgFactory)
+            val tasks = (if (!mandraFresh) 1 else 0) + (if (!vegetaFresh) 1 else 0) + fresh.count { !it }
+            val pool = Executors.newFixedThreadPool(minOf(tasks.coerceAtLeast(1), 4), bgFactory)
             val vegetaFuture = if (!vegetaFresh) {
                 pool.submit(Callable<List<Channel>?> { VegetaPlaylists.refresh(cacheDir) })
-            } else null
-            val neroFuture = if (!neroFresh) {
-                pool.submit(Callable<List<Channel>?> { NeroZonePlaylists.refresh(cacheDir) })
             } else null
             val mandraFuture = if (!mandraFresh) {
                 pool.submit(Callable<List<Channel>?> { MandraStreams.refresh(cacheDir) })
@@ -2506,7 +2486,6 @@ events:{onError:function(e){Native.onError(e.data)}}});}
                 pool.submit(Callable<List<Channel>?> { if (fresh[i]) cached[i] else (downloadPlaylist(u) ?: cached[i]) })
             }
             val vegetaList = if (vegetaFresh) vegetaCached else try { vegetaFuture?.get() } catch (_: Exception) { vegetaCached }
-            val neroList = if (neroFresh) neroCached else try { neroFuture?.get() } catch (_: Exception) { neroCached }
             val mandraList = if (mandraFresh) mandraCached else try { mandraFuture?.get() } catch (_: Exception) { mandraCached }
             var errors = 0
             val lists = futures.map { f ->
@@ -2518,19 +2497,18 @@ events:{onError:function(e){Native.onError(e.data)}}});}
             val finalLists = ArrayList<List<Channel>>()
             lists.filterNotNullTo(finalLists)
             if (!vegetaList.isNullOrEmpty()) finalLists.add(vegetaList)
-            if (!neroList.isNullOrEmpty()) finalLists.add(neroList)
             if (!mandraList.isNullOrEmpty()) finalLists.add(mandraList)
             val all = sortedAll(finalLists)
-            val hasAuto = !mandraList.isNullOrEmpty() || !vegetaList.isNullOrEmpty() || !neroList.isNullOrEmpty()
+            val hasAuto = !mandraList.isNullOrEmpty() || !vegetaList.isNullOrEmpty()
             val onlyDefaultFailed = errors == 1 && urls == listOf(defaultPlaylist) && hasAuto
             uiSafe { cb(all, if (onlyDefaultFailed) 0 else errors, true) }
         }
     }
 
-    // "Completa": tutte le playlist + Vegeta TV + NeroZone Lite + Mandra, con le categorie create da sole
+    // "Completa": tutte le playlist + playlist italiane Vegeta TV + catalogo automatico Mandra, con le categorie create da sole
     private fun loadAllChannels() {
         val gen = loadGen
-        if (loadPlaylists().isEmpty() && !mandraAutoOn() && !vegetaAutoOn() && !neroAutoOn()) {
+        if (loadPlaylists().isEmpty() && !mandraAutoOn() && !vegetaAutoOn()) {
             listStatus.text = "Nessuna playlist: aggiungila da Impostazioni › Admin o attiva le fonti automatiche."
             return
         }
@@ -2918,8 +2896,7 @@ events:{onError:function(e){Native.onError(e.data)}}});}
             val chName = currentChannel?.name.orEmpty()
             val autoOn = mandraAutoOn()
             val vegetaOn = vegetaAutoOn()
-            val neroOn = neroAutoOn()
-            if (!mandraRescueDone && chName.isNotEmpty() && (autoOn || vegetaOn || neroOn)) {
+            if (!mandraRescueDone && chName.isNotEmpty() && (autoOn || vegetaOn)) {
                 mandraRescueDone = true
                 spinner.visibility = View.VISIBLE
                 playBtn.visibility = View.INVISIBLE
@@ -2930,12 +2907,6 @@ events:{onError:function(e){Native.onError(e.data)}}});}
                             try { VegetaPlaylists.refresh(cacheDir) } catch (_: Exception) {}
                         }
                         extra.addAll(VegetaPlaylists.fallbacksForName(cacheDir, chName))
-                    }
-                    if (neroOn) {
-                        if (!NeroZonePlaylists.isFresh()) {
-                            try { NeroZonePlaylists.refresh(cacheDir) } catch (_: Exception) {}
-                        }
-                        extra.addAll(NeroZonePlaylists.fallbacksForName(cacheDir, chName))
                     }
                     if (autoOn) {
                         if (!MandraStreams.isFresh()) {
@@ -3501,17 +3472,6 @@ events:{onError:function(e){Native.onError(e.data)}}});}
             prefetchLive()
         }
         rows += toggleRow(
-            R.drawable.ic_tv, "Canali NeroZone Lite",
-            "Sincronizza automaticamente i canali e le playlist di NeroZone Lite",
-            neroAutoOn()
-        ) { on ->
-            prefs.edit().putBoolean("nero_auto", on).apply()
-            sortKey = emptyList()
-            warmEvents.clear()
-            lastWarmNet = 0L
-            prefetchLive()
-        }
-        rows += toggleRow(
             R.drawable.ic_sec_fire, "Canali automatici MandraKodi",
             "Collega da solo i canali agli eventi live",
             mandraAutoOn()
@@ -3667,8 +3627,6 @@ events:{onError:function(e){Native.onError(e.data)}}});}
 
     private var vegetaAdminRefreshing = false
     private var vegetaAdminAutoTried = false
-    private var neroAdminRefreshing = false
-    private var neroAdminAutoTried = false
 
     private fun triggerVegetaAdminRefresh(force: Boolean) {
         if (vegetaAdminRefreshing) return
@@ -3681,26 +3639,6 @@ events:{onError:function(e){Native.onError(e.data)}}});}
             } finally {
                 uiSafe {
                     vegetaAdminRefreshing = false
-                    sortKey = emptyList()
-                    warmEvents.clear()
-                    lastWarmNet = 0L
-                    if (adminTab == 1 && adminEditing == null && currentView === adminView) refreshAdmin()
-                }
-            }
-        }
-    }
-
-    private fun triggerNeroAdminRefresh(force: Boolean) {
-        if (neroAdminRefreshing) return
-        neroAdminRefreshing = true
-        neroAdminAutoTried = true
-        if (adminTab == 1 && adminEditing == null && currentView === adminView) refreshAdmin()
-        bg {
-            try {
-                NeroZonePlaylists.refresh(cacheDir, force = force)
-            } finally {
-                uiSafe {
-                    neroAdminRefreshing = false
                     sortKey = emptyList()
                     warmEvents.clear()
                     lastWarmNet = 0L
@@ -3745,92 +3683,41 @@ events:{onError:function(e){Native.onError(e.data)}}});}
                     13f, c(MR.attr.colorOnSurfaceVariant)
                 ).apply { setPadding(dp(4), 0, dp(4), dp(8)) }
             )
-        } else {
-            val vegetaServers = VegetaPlaylists.cachedServers(cacheDir)
-            val statusText = if (vegetaAdminRefreshing) "Aggiornamento playlist italiane Vegeta TV…" else VegetaPlaylists.diag
-            adminList.addView(
-                tv(statusText, 13f, c(MR.attr.colorOnSurfaceVariant)).apply { setPadding(dp(4), 0, dp(4), dp(8)) }
-            )
-            adminList.addView(
-                outlinedBtn(if (vegetaAdminRefreshing) "Aggiornamento…" else "Aggiorna playlist Vegeta TV") {
-                    triggerVegetaAdminRefresh(force = true)
-                }.apply { isEnabled = !vegetaAdminRefreshing },
-                LinearLayout.LayoutParams(WRAP, WRAP)
-            )
-            if (vegetaServers.isEmpty()) {
-                if (!vegetaAdminRefreshing && !vegetaAdminAutoTried && !VegetaPlaylists.isFresh()) {
-                    ui.post { triggerVegetaAdminRefresh(force = false) }
-                }
-                adminList.addView(
-                    tv(
-                        "Nessuna playlist ancora in cache: tocca Aggiorna per scaricarle.",
-                        13f, c(MR.attr.colorOnSurfaceVariant)
-                    ).apply { setPadding(dp(4), dp(10), dp(4), 0) }
-                )
-            } else {
-                vegetaServers.forEach { srv ->
-                    val flagLabel = srv.flags.ifBlank { "\uD83C\uDDEE\uD83C\uDDF9" }
-                    val countLabel = if (srv.channelCount > 0) " · ${srv.channelCount} canali" else ""
-                    val title = "${srv.name} · $flagLabel$countLabel"
-                    adminList.addView(
-                        itemCard(title, srv.url, false, {
-                            val cm = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
-                            cm.setPrimaryClip(ClipData.newPlainText("Playlist M3U", srv.url))
-                            toast("Indirizzo playlist copiato")
-                        }, onDelete = null)
-                    )
-                }
-            }
+            return
         }
-
-        // Canali sincronizzati automaticamente da NeroZone Lite
-        adminList.addView(tv("Canali NeroZone Lite", 18f, c(MR.attr.colorOnSurface), true).apply {
-            setPadding(dp(4), dp(24), 0, dp(4))
-        })
-        if (!neroAutoOn()) {
+        val vegetaServers = VegetaPlaylists.cachedServers(cacheDir)
+        val statusText = if (vegetaAdminRefreshing) "Aggiornamento playlist italiane Vegeta TV…" else VegetaPlaylists.diag
+        adminList.addView(
+            tv(statusText, 13f, c(MR.attr.colorOnSurfaceVariant)).apply { setPadding(dp(4), 0, dp(4), dp(8)) }
+        )
+        adminList.addView(
+            outlinedBtn(if (vegetaAdminRefreshing) "Aggiornamento…" else "Aggiorna playlist Vegeta TV") {
+                triggerVegetaAdminRefresh(force = true)
+            }.apply { isEnabled = !vegetaAdminRefreshing },
+            LinearLayout.LayoutParams(WRAP, WRAP)
+        )
+        if (vegetaServers.isEmpty()) {
+            if (!vegetaAdminRefreshing && !vegetaAdminAutoTried && !VegetaPlaylists.isFresh()) {
+                ui.post { triggerVegetaAdminRefresh(force = false) }
+            }
             adminList.addView(
                 tv(
-                    "Disattivati: puoi riattivarli in Impostazioni › Generali.",
+                    "Nessuna playlist ancora in cache: tocca Aggiorna per scaricarle.",
                     13f, c(MR.attr.colorOnSurfaceVariant)
-                ).apply { setPadding(dp(4), 0, dp(4), dp(8)) }
+                ).apply { setPadding(dp(4), dp(10), dp(4), 0) }
             )
         } else {
-            val neroSources = NeroZonePlaylists.cachedSources(cacheDir)
-            val neroStatus = if (neroAdminRefreshing) "Aggiornamento canali NeroZone Lite…" else NeroZonePlaylists.diag
-            adminList.addView(
-                tv(neroStatus, 13f, c(MR.attr.colorOnSurfaceVariant)).apply { setPadding(dp(4), 0, dp(4), dp(8)) }
-            )
-            adminList.addView(
-                outlinedBtn(if (neroAdminRefreshing) "Aggiornamento…" else "Aggiorna canali NeroZone Lite") {
-                    triggerNeroAdminRefresh(force = true)
-                }.apply { isEnabled = !neroAdminRefreshing },
-                LinearLayout.LayoutParams(WRAP, WRAP)
-            )
-            if (neroSources.isEmpty()) {
-                if (!neroAdminRefreshing && !neroAdminAutoTried && !NeroZonePlaylists.isFresh()) {
-                    ui.post { triggerNeroAdminRefresh(force = false) }
-                }
+            vegetaServers.forEach { srv ->
+                val flagLabel = srv.flags.ifBlank { "\uD83C\uDDEE\uD83C\uDDF9" }
+                val countLabel = if (srv.channelCount > 0) " · ${srv.channelCount} canali" else ""
+                val title = "${srv.name} · $flagLabel$countLabel"
                 adminList.addView(
-                    tv(
-                        "Nessun canale ancora in cache: tocca Aggiorna per sincronizzare NeroZone Lite.",
-                        13f, c(MR.attr.colorOnSurfaceVariant)
-                    ).apply { setPadding(dp(4), dp(10), dp(4), 0) }
+                    itemCard(title, srv.url, false, {
+                        val cm = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
+                        cm.setPrimaryClip(ClipData.newPlainText("Playlist M3U", srv.url))
+                        toast("Indirizzo playlist copiato")
+                    }, onDelete = null)
                 )
-            } else {
-                neroSources.forEach { src ->
-                    val countLabel = if (src.channelCount > 0) " · ${src.channelCount} canali" else ""
-                    val title = "${src.title} (${src.kind})$countLabel"
-                    val sub = src.url.ifBlank { "Sezione #${src.id}" }
-                    adminList.addView(
-                        itemCard(title, sub, false, {
-                            if (src.url.startsWith("http")) {
-                                val cm = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
-                                cm.setPrimaryClip(ClipData.newPlainText("Fonte NeroZone Lite", src.url))
-                                toast("Indirizzo copiato")
-                            }
-                        }, onDelete = null)
-                    )
-                }
             }
         }
     }
@@ -4700,8 +4587,6 @@ events:{onError:function(e){Native.onError(e.data)}}});}
     private fun mandraAutoOn() = prefs.getBoolean("mandra_auto", true)
 
     private fun vegetaAutoOn() = prefs.getBoolean("vegeta_auto", true)
-
-    private fun neroAutoOn() = prefs.getBoolean("nero_auto", true)
 
     private fun vlcEngineOn() = prefs.getBoolean("vlc_engine", true)
 
