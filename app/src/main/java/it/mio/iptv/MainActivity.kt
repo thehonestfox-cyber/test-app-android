@@ -1263,6 +1263,8 @@ class MainActivity : AppCompatActivity() {
     @Volatile private var hlsMaxSeenMediaSeq: Long = -1L
     @Volatile private var hlsMaxDeliveredMediaSeq: Long = -1L
     @Volatile private var hlsLastValidM3u8: String = ""
+    @Volatile private var hlsLastValidM3u8At: Long = 0L
+    @Volatile private var hlsLastRenewAt: Long = 0L
     @Volatile private var hlsPendingDiscontinuitySeq: Long = -1L
     private val hlsRenewLock = Any()
     private val hlsSegBySeq = ConcurrentHashMap<Long, String>()
@@ -1502,9 +1504,20 @@ class MainActivity : AppCompatActivity() {
         code == 401 || code == 403 || code == 404 || code == 410 ||
             code == 429 || code == 500 || code == 502 || code == 503 || code == 504
 
-    // Rinnova il token sulla root HLS usando un client gemello senza interceptor (evita ricorsione)
+    // Rinnova il token sulla root HLS usando un client gemello senza interceptor (evita ricorsione),
+    // con cooldown anti-storm (min 2.5s tra un rinnovo e l'altro per non saturare la linea in un loop
+    // tipo tok:374!) e verifica generazione attiva (interrompe subito se l'utente ha cambiato canale).
     private fun renewHlsSessionSync(templateReq: Request, root: String, triggerReason: String): String? {
+        if (hlsRootUrl != root) return null
         synchronized(hlsRenewLock) {
+            if (hlsRootUrl != root) return null
+            val now = SystemClock.elapsedRealtime()
+            // Se un altro thread (es. playlist + segmento in parallelo) ha appena rinnovato la sessione,
+            // riusa direttamente l'ultima playlist fresca senza fare un nuovo 302 sul server!
+            if (now - hlsLastRenewAt < 2_500L && hlsLastValidM3u8.isNotEmpty() && now - hlsLastValidM3u8At < 4_000L) {
+                return hlsLastValidM3u8
+            }
+            hlsLastRenewAt = now
             val reqRoot = templateReq.newBuilder()
                 .url(root)
                 .removeHeader("Range")
@@ -1515,6 +1528,7 @@ class MainActivity : AppCompatActivity() {
                 return null
             }
             fresh.use { r ->
+                if (hlsRootUrl != root) return null
                 if (!r.isSuccessful) {
                     statsLastEvent = "Rinnovo fallito HTTP ${r.code}"
                     return null
@@ -1529,12 +1543,18 @@ class MainActivity : AppCompatActivity() {
                 val lines = text.lineSequence().map { it.trim() }.filter { it.isNotEmpty() && !it.startsWith("#") }.toList()
                 if (lines.isNotEmpty() && lines.first().substringBefore('?').lowercase(Locale.ROOT).endsWith(".m3u8")) {
                     val variantUrl = freshUrl.resolve(lines.first())?.toString()
-                    if (variantUrl != null) {
-                        rawPlayerOkHttp.newCall(reqRoot.newBuilder().url(variantUrl).build()).execute().use { vr ->
-                            if (vr.isSuccessful) {
-                                val vText = readM3u8Text(vr)
+                    if (variantUrl != null && hlsRootUrl == root) {
+                        val vr = try {
+                            rawPlayerOkHttp.newCall(reqRoot.newBuilder().url(variantUrl).build()).execute()
+                        } catch (_: IOException) {
+                            null
+                        }
+                        vr?.use { vResp ->
+                            if (hlsRootUrl != root) return null
+                            if (vResp.isSuccessful) {
+                                val vText = readM3u8Text(vResp)
                                 if (vText.contains("#EXTM3U")) {
-                                    val vFinal = vr.request.url
+                                    val vFinal = vResp.request.url
                                     val newEdge = edgeAuthority(vFinal)
                                     val prevEdge = hlsActiveEdgeAuthority
                                     val switched = prevEdge.isNotEmpty() && prevEdge != newEdge
@@ -1544,6 +1564,7 @@ class MainActivity : AppCompatActivity() {
                                     val out = absolutizeAndIndexM3u8(
                                         vText, vFinal, switchedEdgeNode = switched, afterTokenRenew = true
                                     )
+                                    hlsLastValidM3u8At = SystemClock.elapsedRealtime()
                                     statsTokenRenews++
                                     statsLastEvent = triggerReason + (if (switched) " [nodo]" else "")
                                     return out
@@ -1561,6 +1582,7 @@ class MainActivity : AppCompatActivity() {
                 val out = absolutizeAndIndexM3u8(
                     text, freshUrl, switchedEdgeNode = switched, afterTokenRenew = true
                 )
+                hlsLastValidM3u8At = SystemClock.elapsedRealtime()
                 statsTokenRenews++
                 statsLastEvent = triggerReason + (if (switched) " [nodo]" else "")
                 return out
@@ -1740,10 +1762,16 @@ class MainActivity : AppCompatActivity() {
                     healedResp.close()
                 }
             }
-            // Ultima chance sul segmento originale se il rinnovo ha aggiornato solo i cookie di sessione
-            val fbResp = chain.proceed(req)
-            if (fbResp.isSuccessful) markSegmentDelivered(reqUrl)
-            return@Interceptor fbResp
+            // Se anche dopo il rinnovo il segmento non è stato mappato, restituisci subito errore sintetico
+            // solo se il server non usa cookie di sessione o se l'utente ha cambiato canale (evita attese doppie)
+            if (hlsRootUrl != root) throw IOException("Canale cambiato")
+            return@Interceptor Response.Builder()
+                .request(req)
+                .protocol(Protocol.HTTP_1_1)
+                .code(badCode)
+                .message("Segment unavailable")
+                .body("".toResponseBody(null))
+                .build()
         }
 
         if (segResp.isSuccessful) {
@@ -1752,26 +1780,41 @@ class MainActivity : AppCompatActivity() {
         segResp
     }
 
-    // Client base condiviso (stesso pool TCP e stessi cookie) usato dall'interceptor per rinnovi interni
+    // Client base condiviso (stesso pool TCP e stessi cookie) usato dall'interceptor per rinnovi interni:
+    // callTimeout stretto (14s) così nessuna chiamata di rinnovo/segmento su un nodo bloccato può mai
+    // paralizzare i cambi canale successivi!
     private val rawPlayerOkHttp: OkHttpClient by lazy {
         OkHttpClient.Builder()
             .followRedirects(true)
             .followSslRedirects(true)
             .retryOnConnectionFailure(true)
-            .connectionPool(ConnectionPool(8, 2, TimeUnit.MINUTES))
+            .connectionPool(ConnectionPool(8, 1, TimeUnit.MINUTES))
             .protocols(listOf(Protocol.HTTP_2, Protocol.HTTP_1_1))
-            .connectTimeout(10, TimeUnit.SECONDS)
-            .readTimeout(18, TimeUnit.SECONDS)
-            .writeTimeout(10, TimeUnit.SECONDS)
+            .connectTimeout(7, TimeUnit.SECONDS)
+            .readTimeout(12, TimeUnit.SECONDS)
+            .writeTimeout(8, TimeUnit.SECONDS)
+            .callTimeout(14, TimeUnit.SECONDS)
             .cookieJar(playerCookieJar)
             .build()
     }
 
-    // Client OkHttp diretto con auto-rinnovo trasparente token HLS + cucitura continua TS
+    // Client OkHttp diretto con auto-rinnovo trasparente token HLS (100% HLS, zero fallback TS)
     private val playerOkHttp: OkHttpClient by lazy {
         rawPlayerOkHttp.newBuilder()
             .addInterceptor(xtreamStreamInterceptor)
             .build()
+    }
+
+    // Interrompe istantaneamente ogni chiamata HTTP/rinnovo in volo del vecchio canale e rilascia
+    // le socket idle nel ConnectionPool (fondamentale sui pannelli Xtream con max_connections = 1,
+    // altrimenti cambiare canale dopo una lunga partita lascia tutti i canali in caricamento infinito!).
+    private fun abortPlayerHttpCalls() {
+        try {
+            playerOkHttp.dispatcher.cancelAll()
+            rawPlayerOkHttp.dispatcher.cancelAll()
+            rawPlayerOkHttp.connectionPool.evictAll()
+        } catch (_: Exception) {
+        }
     }
 
     // Factory HTTP unica (OkHttp diretto): intestazioni e User-Agent si cambiano per ogni canale
@@ -1817,6 +1860,8 @@ class MainActivity : AppCompatActivity() {
         hlsMaxSeenMediaSeq = -1L
         hlsMaxDeliveredMediaSeq = -1L
         hlsLastValidM3u8 = ""
+        hlsLastValidM3u8At = 0L
+        hlsLastRenewAt = 0L
         hlsPendingDiscontinuitySeq = -1L
         hlsSegBySeq.clear()
         hlsSegByName.clear()
@@ -1838,6 +1883,7 @@ class MainActivity : AppCompatActivity() {
         startSeq++
         playerCookies.clear()
         resetStreamStats()
+        abortPlayerHttpCalls()
         ui.removeCallbacks(statsUpdateRun)
         if (::statsView.isInitialized) statsView.visibility = View.GONE
         player.stop()
@@ -2281,30 +2327,12 @@ class MainActivity : AppCompatActivity() {
         reconnectRun = null
     }
 
-    private val xtreamLiveUrlRe = Regex(
-        """^(https?://[^/]+)/(live/)?([^/?#]+)/([^/?#]+)/(\d+)(?:\.(ts|m3u8))?(\?[^#]*)?$""",
-        RegexOption.IGNORE_CASE
-    )
-    private val xtreamNonLiveSegs = setOf("movie", "series", "timeshift", "live", "hls", "vod")
-
     private fun isXtreamHls(url: String): Boolean =
         url.substringBefore('|').substringBefore('?').endsWith(".m3u8", ignoreCase = true)
 
     // Converte qualsiasi URL live Xtream (.ts o senza estensione) direttamente in HLS (.m3u8)
     // preservando query e intestazioni "|...", eliminando alla radice i blocchi/EOF di MPEG-TS.
-    private fun toXtreamHlsOnly(url: String): String {
-        val bar = url.indexOf('|')
-        val raw = if (bar > 0) url.substring(0, bar) else url
-        val pipe = if (bar > 0) url.substring(bar) else ""
-        val m = xtreamLiveUrlRe.matchEntire(raw) ?: return url
-        val user = m.groupValues[3]
-        if (user.lowercase(Locale.ROOT) in xtreamNonLiveSegs) return url
-        val base = m.groupValues[1]
-        val pass = m.groupValues[4]
-        val id = m.groupValues[5]
-        val query = m.groupValues[7]
-        return "$base/live/$user/$pass/$id.m3u8$query$pipe"
-    }
+    private fun toXtreamHlsOnly(url: String): String = XtreamHls.normalize(url)
 
     private fun hostOf(url: String): String = try {
         val raw = url.substringBefore('|')
@@ -2542,9 +2570,15 @@ class MainActivity : AppCompatActivity() {
 
     private fun startNow(fullUrl: String, asHls: Boolean) {
         startSeq++
-        // Ferma il player mantenendo l'ultimo fotogramma a schermo (zero flash nero nei cambi fonte)
+        // Ferma il player mantenendo l'ultimo fotogramma a schermo e libera subito eventuali chiamate/socket appese
         player.stop()
+        abortPlayerHttpCalls()
         val normalizedFull = toXtreamHlsOnly(fullUrl)
+        if (XtreamHls.isExplicitTs(normalizedFull)) {
+            // Nessuna riproduzione diretta MPEG-TS (.ts): passa subito alla fonte HLS successiva
+            tryNextCandidate(playGen, null)
+            return
+        }
         val bar = normalizedFull.indexOf('|')
         val url = if (bar > 0) normalizedFull.substring(0, bar) else normalizedFull
         val headers = LinkedHashMap<String, String>()
@@ -2587,15 +2621,13 @@ class MainActivity : AppCompatActivity() {
         val lowClean = cleanPath.lowercase(Locale.ROOT)
         val isDash = lowClean.endsWith(".mpd") || ".mpd/" in lowClean
         val useHls = !isDash && (asHls || lowClean.endsWith(".m3u8"))
-        val isExplicitTs = !isDash && !useHls && lowClean.endsWith(".ts")
 
         // Connessione diretta ExoPlayer + OkHttp (stile TiviMate: HTTP/2 + Keep-Alive nativo,
-        // redirect 302 e cookie di sessione gestiti nativamente, zero proxy locale in mezzo)
+        // redirect 302 e cookie di sessione gestiti nativamente, zero MPEG-TS diretto)
         launchPlaybackUrl(
             effectiveUrl = playUrl,
             isDash = isDash,
             useHls = useHls,
-            forceTsMime = isExplicitTs,
             ua = ua,
             headers = headers,
             drmScheme = drmScheme,
@@ -2641,7 +2673,6 @@ class MainActivity : AppCompatActivity() {
         effectiveUrl: String,
         isDash: Boolean,
         useHls: Boolean,
-        forceTsMime: Boolean,
         ua: String,
         headers: LinkedHashMap<String, String>,
         drmScheme: String = "",
@@ -2671,7 +2702,6 @@ class MainActivity : AppCompatActivity() {
         when {
             isDash -> itemBuilder.setMimeType(MimeTypes.APPLICATION_MPD)
             useHls -> itemBuilder.setMimeType(MimeTypes.APPLICATION_M3U8)
-            forceTsMime -> itemBuilder.setMimeType(MimeTypes.VIDEO_MP2T)
         }
         // Punto di aggancio live vicino al tempo reale (~10s / ~14s / ~22s dal bordo live del server)
         // sempre a velocità costante 1.0x (niente speed-up né maxOffset stretti che svuotano il buffer!)
@@ -3994,7 +4024,8 @@ events:{onError:function(e){Native.onError(e.data)}}});}
         val primary = LinkedHashSet<String>()
         fun accept(u: String) {
             if (u.isNotEmpty() && "pcdn07.cssott02.com" !in u && !u.startsWith("mandra://amstaff/")) {
-                primary.add(toXtreamHlsOnly(u))
+                val hlsU = toXtreamHlsOnly(u)
+                if (!XtreamHls.isExplicitTs(hlsU)) primary.add(hlsU)
             }
         }
         accept(ch.url)
@@ -4031,6 +4062,7 @@ events:{onError:function(e){Native.onError(e.data)}}});}
         fallbackQueue.clear()
         fallbackQueue.addAll(collectChannelCandidates(ch))
         playerCookies.clear()
+        abortPlayerHttpCalls()
         player.stop()
         player.clearMediaItems()
         showNowPlaying(ch)
@@ -4133,7 +4165,8 @@ events:{onError:function(e){Native.onError(e.data)}}});}
             val resolved = MandraStreams.resolve(next)
             uiSafe {
                 if (gen != playGen) return@uiSafe
-                val fresh = resolved.filter { it !in triedUrls }
+                val fresh = resolved.map { toXtreamHlsOnly(it) }
+                    .filter { !XtreamHls.isExplicitTs(it) && it !in triedUrls }
                 if (fresh.isEmpty()) {
                     tryNextCandidate(gen, lastErr)
                 } else {
@@ -5324,12 +5357,10 @@ events:{onError:function(e){Native.onError(e.data)}}});}
         linkRows(vegetaCard)
     }
 
-    // Formati disponibili per le playlist Xtream (get.php?...&type=...&output=...)
+    // Formati disponibili per le playlist Xtream (solo HLS puro, zero MPEG-TS)
     private val playlistFormats = listOf(
-        Triple("M3U · MPEGTS", "m3u", "mpegts"),
-        Triple("M3U Plus · MPEGTS", "m3u_plus", "mpegts"),
-        Triple("M3U · HLS", "m3u", "hls"),
-        Triple("M3U Plus · HLS", "m3u_plus", "hls")
+        Triple("M3U Plus · HLS", "m3u_plus", "m3u8"),
+        Triple("M3U · HLS", "m3u", "m3u8")
     )
 
     // Riscrive type= e output= di un indirizzo get.php, lasciando intatto il resto
@@ -6237,15 +6268,17 @@ events:{onError:function(e){Native.onError(e.data)}}});}
         }
     }
 
-    // Per i link Xtream (get.php) prova da solo i formati: prima quello scritto, poi le alternative.
+    // Per i link Xtream (get.php) privilegia sempre l'output HLS (.m3u8).
     // Per qualsiasi altro link (M3U diretto, .m3u8, ecc.) usa solo l'indirizzo così com'è.
     private fun playlistCandidates(url: String): List<String> {
         if (!url.contains("get.php", ignoreCase = true)) return listOf(url)
-        val out = linkedSetOf(url)
+        val out = linkedSetOf<String>()
         for ((t, o) in listOf(
-            "m3u_plus" to "mpegts", "m3u_plus" to "ts", "m3u_plus" to "hls",
-            "m3u" to "mpegts", "m3u" to "ts", "m3u" to "hls"
+            "m3u_plus" to "m3u8", "m3u_plus" to "hls",
+            "m3u" to "m3u8", "m3u" to "hls",
+            "m3u_plus" to "mpegts", "m3u" to "mpegts"
         )) out.add(withFormat(url, t, o))
+        out.add(url)
         return out.toList()
     }
 

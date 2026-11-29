@@ -37,18 +37,9 @@ import com.google.android.material.progressindicator.CircularProgressIndicator
 class MultiState {
     companion object {
         const val MAX = 4
-        private val xtreamRe = Regex(
-            """^(https?://[^/]+)/(live/)?([^/?#]+)/([^/?#]+)/(\d+)(?:\.(ts|m3u8))?(\?[^#]*)?$""",
-            RegexOption.IGNORE_CASE
-        )
-        private val nonLive = setOf("movie", "series", "timeshift", "live", "hls", "vod")
 
-        fun toHlsIfXtream(url: String): String {
-            val raw = url.substringBefore('|')
-            val m = xtreamRe.matchEntire(raw) ?: return raw
-            if (m.groupValues[3].lowercase() in nonLive) return raw
-            return "${m.groupValues[1]}/live/${m.groupValues[3]}/${m.groupValues[4]}/${m.groupValues[5]}.m3u8${m.groupValues[7]}"
-        }
+        fun toHlsIfXtream(url: String): String =
+            XtreamHls.normalize(url).substringBefore('|')
     }
 
     var count = 1
