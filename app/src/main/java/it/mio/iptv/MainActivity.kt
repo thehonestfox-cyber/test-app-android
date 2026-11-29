@@ -1134,6 +1134,7 @@ class MainActivity : AppCompatActivity() {
     @Volatile private var hlsActiveBasePrefix: String = ""
     @Volatile private var hlsActiveEdgeAuthority: String = ""
     @Volatile private var hlsMaxSeenMediaSeq: Long = -1L
+    @Volatile private var hlsMaxDeliveredMediaSeq: Long = -1L
     @Volatile private var hlsLastValidM3u8: String = ""
     @Volatile private var hlsPendingDiscontinuitySeq: Long = -1L
     private val hlsRenewLock = Any()
@@ -1210,7 +1211,12 @@ class MainActivity : AppCompatActivity() {
      * - Se il rinnovo cambia nodo edge (host:port diverso), inserisce lo standard `#EXT-X-DISCONTINUITY`
      *   sul primo nuovo segmento così il decoder riallinea i timestamp PTS senza scatti né salti.
      */
-    private fun absolutizeAndIndexM3u8(body: String, baseUrl: HttpUrl, switchedEdgeNode: Boolean = false): String {
+    private fun absolutizeAndIndexM3u8(
+        body: String,
+        baseUrl: HttpUrl,
+        switchedEdgeNode: Boolean = false,
+        afterTokenRenew: Boolean = false
+    ): String {
         val mediaSeqMatch = m3u8MediaSeqRe.find(body)
         val baseMediaSeq = mediaSeqMatch?.groupValues?.get(1)?.toLongOrNull() ?: 0L
         val isMediaPlaylist = body.contains("#EXTINF", ignoreCase = true)
@@ -1293,27 +1299,32 @@ class MainActivity : AppCompatActivity() {
 
         if (entries.isEmpty()) return body
 
-        // Se un rinnovo ci ha spostato su un nodo leggermente indietro:
-        // 1) se TUTTA la playlist è dietro all'ultima sequenza già vista (entro 8 segmenti, non un riavvio encoder),
-        //    mantieni in attesa l'ultima playlist valida così ExoPlayer non fa né replay né BEHIND_LIVE_WINDOW
+        // Se un rinnovo ci ha spostato su un nodo leggermente indietro (anche dietro lo stesso reverse proxy!):
+        // 1) se TUTTA la playlist è dietro all'ultima sequenza già vista o già scaricata (entro 10 segmenti),
+        //    mantieni in attesa l'ultima playlist valida finché il nodo non raggiunge il punto corrente
         val prevMaxSeq = hlsMaxSeenMediaSeq
+        val maxDelivSeq = hlsMaxDeliveredMediaSeq
         val lastEntrySeq = entries.last().seq
-        val smallBackwardStep = prevMaxSeq >= 0L && lastEntrySeq < prevMaxSeq && (prevMaxSeq - lastEntrySeq) <= 8L
+        val smallBackwardStep = prevMaxSeq >= 0L && lastEntrySeq < prevMaxSeq && (prevMaxSeq - lastEntrySeq) <= 10L
+        val allBehindDelivered = maxDelivSeq >= 0L && lastEntrySeq <= maxDelivSeq && (maxDelivSeq - lastEntrySeq) <= 10L
         val allAlreadyDelivered = entries.all { it.fileName.isNotEmpty() && it.fileName in hlsDeliveredSegNames }
-        if ((smallBackwardStep || allAlreadyDelivered) && hlsLastValidM3u8.isNotEmpty()) {
+        if ((smallBackwardStep || allBehindDelivered || allAlreadyDelivered) && hlsLastValidM3u8.isNotEmpty()) {
             return hlsLastValidM3u8
         }
 
-        // 2) se solo i primi segmenti dopo un cambio nodo sono duplicati già scaricati col vecchio nodo,
-        //    tagliali dalla testa (lasciando almeno 1 segmento nuovo) e aggiorna #EXT-X-MEDIA-SEQUENCE
+        // 2) Su QUALSIASI rinnovo token (anche a parità di dominio su reverse proxy come primark.mywire.org)
+        //    o cambio nodo, taglia dalla testa i segmenti già scaricati da ExoPlayer così non ripete mai 5s!
         var startIdx = 0
-        if (switchedEdgeNode) {
+        if (afterTokenRenew || switchedEdgeNode) {
             while (startIdx < entries.size - 1) {
-                val fn = entries[startIdx].fileName
-                if (fn.isNotEmpty() && fn in hlsDeliveredSegNames) startIdx++ else break
+                val e = entries[startIdx]
+                val alreadySeen = (e.fileName.isNotEmpty() && e.fileName in hlsDeliveredSegNames) ||
+                    (maxDelivSeq >= 0L && e.seq <= maxDelivSeq && (maxDelivSeq - e.seq) <= 10L)
+                if (alreadySeen) startIdx++ else break
             }
-            val discTargetSeq = entries[startIdx].seq
-            hlsPendingDiscontinuitySeq = discTargetSeq
+            if (switchedEdgeNode || startIdx > 0) {
+                hlsPendingDiscontinuitySeq = entries[startIdx].seq
+            }
         }
 
         val kept = if (startIdx > 0) entries.subList(startIdx, entries.size) else entries
@@ -1404,7 +1415,9 @@ class MainActivity : AppCompatActivity() {
                                     hlsActiveEdgeAuthority = newEdge
                                     hlsActiveRedirectUrl = vFinal.toString()
                                     hlsActiveBasePrefix = dirPrefix(vFinal)
-                                    val out = absolutizeAndIndexM3u8(vText, vFinal, switchedEdgeNode = switched)
+                                    val out = absolutizeAndIndexM3u8(
+                                        vText, vFinal, switchedEdgeNode = switched, afterTokenRenew = true
+                                    )
                                     statsTokenRenews++
                                     statsLastEvent = triggerReason + (if (switched) " [nodo]" else "")
                                     return out
@@ -1419,11 +1432,23 @@ class MainActivity : AppCompatActivity() {
                 hlsActiveEdgeAuthority = newEdge
                 hlsActiveRedirectUrl = freshUrl.toString()
                 hlsActiveBasePrefix = dirPrefix(freshUrl)
-                val out = absolutizeAndIndexM3u8(text, freshUrl, switchedEdgeNode = switched)
+                val out = absolutizeAndIndexM3u8(
+                    text, freshUrl, switchedEdgeNode = switched, afterTokenRenew = true
+                )
                 statsTokenRenews++
                 statsLastEvent = triggerReason + (if (switched) " [nodo]" else "")
                 return out
             }
+        }
+    }
+
+    private fun markSegmentDelivered(segUrl: String, originalReqUrl: String = "") {
+        val fn = segFileName(segUrl)
+        if (fn.isNotEmpty()) hlsDeliveredSegNames.add(fn)
+        val seq = hlsSeqByUrl[segUrl]
+            ?: (if (originalReqUrl.isNotEmpty()) hlsSeqByUrl[originalReqUrl] else null)
+        if (seq != null && seq > hlsMaxDeliveredMediaSeq) {
+            hlsMaxDeliveredMediaSeq = seq
         }
     }
 
@@ -1567,10 +1592,7 @@ class MainActivity : AppCompatActivity() {
                 val retrySegUrl = resolveRenewedSegmentUrl(reqUrl)
                 if (retrySegUrl != null) {
                     val rResp = chain.proceed(req.newBuilder().url(retrySegUrl).build())
-                    if (rResp.isSuccessful) {
-                        val fn = segFileName(retrySegUrl)
-                        if (fn.isNotEmpty()) hlsDeliveredSegNames.add(fn)
-                    }
+                    if (rResp.isSuccessful) markSegmentDelivered(retrySegUrl, reqUrl)
                     return@Interceptor rResp
                 }
             }
@@ -1586,8 +1608,7 @@ class MainActivity : AppCompatActivity() {
                 if (retrySegUrl != null) {
                     val healedResp = chain.proceed(req.newBuilder().url(retrySegUrl).build())
                     if (healedResp.isSuccessful) {
-                        val fn = segFileName(retrySegUrl)
-                        if (fn.isNotEmpty()) hlsDeliveredSegNames.add(fn)
+                        markSegmentDelivered(retrySegUrl, reqUrl)
                         return@Interceptor healedResp
                     }
                     healedResp.close()
@@ -1595,16 +1616,12 @@ class MainActivity : AppCompatActivity() {
             }
             // Ultima chance sul segmento originale se il rinnovo ha aggiornato solo i cookie di sessione
             val fbResp = chain.proceed(req)
-            if (fbResp.isSuccessful) {
-                val fn = segFileName(reqUrl)
-                if (fn.isNotEmpty()) hlsDeliveredSegNames.add(fn)
-            }
+            if (fbResp.isSuccessful) markSegmentDelivered(reqUrl)
             return@Interceptor fbResp
         }
 
         if (segResp.isSuccessful) {
-            val fn = segFileName(segResp.request.url.toString())
-            if (fn.isNotEmpty()) hlsDeliveredSegNames.add(fn)
+            markSegmentDelivered(segResp.request.url.toString(), reqUrl)
         }
         segResp
     }
@@ -1672,6 +1689,7 @@ class MainActivity : AppCompatActivity() {
         hlsActiveBasePrefix = ""
         hlsActiveEdgeAuthority = ""
         hlsMaxSeenMediaSeq = -1L
+        hlsMaxDeliveredMediaSeq = -1L
         hlsLastValidM3u8 = ""
         hlsPendingDiscontinuitySeq = -1L
         hlsSegBySeq.clear()
@@ -1716,11 +1734,11 @@ class MainActivity : AppCompatActivity() {
             .setEnableDecoderFallback(true)
             .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON)
         // Buffer continuo per dirette HLS calibrato sul profilo scelto in Impostazioni › Generali:
-        // tetto 24 MB sicuro per Android TV / Fire Stick con poca RAM (evita OutOfMemory dopo vari minuti)
+        // latenza ridotta (partenza rapida 2-4.5s) e tetto 24 MB sicuro per Android TV / Fire Stick
         val (minBuf, maxBuf, startBuf, rebuf) = when (liveBufferKey()) {
-            "low" -> intArrayOf(15_000, 28_000, 3_500, 5_500)
-            "high" -> intArrayOf(25_000, 40_000, 6_500, 8_500)
-            else -> intArrayOf(20_000, 34_000, 5_000, 7_000)
+            "low" -> intArrayOf(10_000, 20_000, 2_000, 4_000)
+            "high" -> intArrayOf(20_000, 34_000, 4_500, 6_500)
+            else -> intArrayOf(14_000, 26_000, 2_500, 4_500)
         }
         val lc = DefaultLoadControl.Builder()
             .setBufferDurationsMs(
@@ -1733,11 +1751,15 @@ class MainActivity : AppCompatActivity() {
             .setPrioritizeTimeOverSizeThresholds(false)
             .setBackBuffer(0, false)
             .build()
-        // Velocità costante 1.0x: evita che il catch-up (1.03x) divori il buffer andando a sbattere
-        // contro il bordo live con rotella ciclica ogni 15-20s
+        // Micro-stabilizzazione dolce 0.98x–1.02x (±2% impercettibile all'orecchio e all'occhio):
+        // mantiene il ritardo ancorato al target scelto (~8s / ~12s) senza accumulare 1 minuto di ritardo
+        // e senza scivolare fuori dalla finestra del server dopo decine di rinnovi HTTP 509!
         val liveSpeed = DefaultLivePlaybackSpeedControl.Builder()
-            .setFallbackMinPlaybackSpeed(1.0f)
-            .setFallbackMaxPlaybackSpeed(1.0f)
+            .setFallbackMinPlaybackSpeed(0.98f)
+            .setFallbackMaxPlaybackSpeed(1.02f)
+            .setProportionalControlFactor(0.04f)
+            .setMaxLiveOffsetErrorMsForUnitSpeed(1_500L)
+            .setTargetLiveOffsetIncrementOnRebufferMs(2_000L)
             .build()
         val msf = DefaultMediaSourceFactory(dsf, extractors)
             .setLoadErrorHandlingPolicy(loadErrorPolicy)
@@ -1794,7 +1816,7 @@ class MainActivity : AppCompatActivity() {
     private val statsUpdateRun = object : Runnable {
         override fun run() {
             if (!::statsView.isInitialized) return
-            if (!streamStatsOn() || currentUrl.isEmpty() || !::playerView.isInitialized || playerView.visibility != View.VISIBLE) {
+            if (!streamStatsOn() || currentUrl.isEmpty() || !::playerView.isInitialized || playerView.visibility != View.VISIBLE || inPip) {
                 statsView.visibility = View.GONE
                 return
             }
@@ -2490,23 +2512,23 @@ class MainActivity : AppCompatActivity() {
             useHls -> itemBuilder.setMimeType(MimeTypes.APPLICATION_M3U8)
             forceTsMime -> itemBuilder.setMimeType(MimeTypes.VIDEO_MP2T)
         }
-        // Punto di partenza live in base al profilo Buffer dirette, sempre a velocità costante 1.0x
-        // (niente 1.03x che svuota il buffer contro il bordo live); su "high" lascia il margine nativo 3x segmenti
+        // Punto di aggancio live vicino al tempo reale (~8s / ~12s / ~20s dal bordo live del server)
+        // con micro-stabilizzazione dolce 0.98x–1.02x per non accumulare ritardo e prevenire rebuffer
         if (useHls || isDash) {
-            val targetMs = when (liveBufferKey()) {
-                "low" -> 16_000L
-                "high" -> C.TIME_UNSET
-                else -> 22_000L
+            val (targetMs, minOffsetMs, maxOffsetMs) = when (liveBufferKey()) {
+                "low" -> longArrayOf(8_000L, 5_000L, 14_000L)
+                "high" -> longArrayOf(20_000L, 12_000L, 28_000L)
+                else -> longArrayOf(12_000L, 7_500L, 18_000L)
             }
-            if (targetMs != C.TIME_UNSET) {
-                itemBuilder.setLiveConfiguration(
-                    MediaItem.LiveConfiguration.Builder()
-                        .setTargetOffsetMs(targetMs)
-                        .setMinPlaybackSpeed(1.0f)
-                        .setMaxPlaybackSpeed(1.0f)
-                        .build()
-                )
-            }
+            itemBuilder.setLiveConfiguration(
+                MediaItem.LiveConfiguration.Builder()
+                    .setTargetOffsetMs(targetMs)
+                    .setMinOffsetMs(minOffsetMs)
+                    .setMaxOffsetMs(maxOffsetMs)
+                    .setMinPlaybackSpeed(0.98f)
+                    .setMaxPlaybackSpeed(1.02f)
+                    .build()
+            )
         }
         var localClearKeyJwk: ByteArray? = null
         if (drmLicense.isNotEmpty()) {
@@ -2678,6 +2700,7 @@ class MainActivity : AppCompatActivity() {
         if (inPip) {
             ui.removeCallbacks(hideRun)
             controls.visibility = View.GONE
+            refreshStatsOverlay()
         } else {
             // Se l'utente chiude la finestrella PiP con la X mentre era in un'altra app, l'activity
             // passa direttamente in background (CREATED/STOPPED): ferma subito lo stream così non resta audio fantasma
@@ -2688,6 +2711,7 @@ class MainActivity : AppCompatActivity() {
                 stopActivePlayer()
                 return
             }
+            refreshStatsOverlay()
             showControls()
         }
         applyUserLayout()
@@ -4413,9 +4437,9 @@ events:{onError:function(e){Native.onError(e.data)}}});}
     private val themeLabels = arrayOf("Chiaro", "Scuro", "Predefinito di sistema")
     private val bufferKeys = listOf("low", "balanced", "high")
     private val bufferLabels = arrayOf(
-        "Basso (minima latenza · ~16s)",
-        "Bilanciato (consigliato · ~22s)",
-        "Anti-lag (massima stabilità · ~30s)"
+        "Basso (minima latenza · ~8s)",
+        "Bilanciato (consigliato · ~12s)",
+        "Anti-lag (massima stabilità · ~20s)"
     )
     private fun liveBufferKey(): String = prefs.getString("live_buffer", "balanced") ?: "balanced"
 
