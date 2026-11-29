@@ -14,6 +14,11 @@ android {
         versionCode = (System.getenv("BUILD_NUMBER") ?: "1").toInt()
         versionName = "1.0.${System.getenv("BUILD_NUMBER") ?: "0"}"
         resourceConfigurations += listOf("it", "en")
+        ndk {
+            // Unico APK universale (64-bit + 32-bit insieme): compatibile al 100% con tutti i telefoni
+            // e con tutte le Android TV / Fire TV / Google TV che girano in modalità 32-bit!
+            abiFilters += listOf("arm64-v8a", "armeabi-v7a")
+        }
     }
     signingConfigs {
         getByName("debug") {
@@ -23,18 +28,10 @@ android {
             keyPassword = "android"
         }
     }
-    splits {
-        abi {
-            isEnable = true
-            reset()
-            include("arm64-v8a", "armeabi-v7a")
-            isUniversalApk = false
-        }
-    }
     packaging {
         jniLibs {
-            // false = mmap diretto dall'APK senza estrarre le .so su disco (risparmia ~23 MB sullo spazio installato)
-            useLegacyPackaging = false
+            // true = comprime le .so nell'APK mantenendo il file leggero (~6 MB) e compatibile con ogni installer TV
+            useLegacyPackaging = true
         }
         resources {
             excludes += setOf(
