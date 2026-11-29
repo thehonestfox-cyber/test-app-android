@@ -5,11 +5,13 @@ import android.animation.AnimatorListenerAdapter
 import android.animation.ValueAnimator
 import android.content.Context
 import android.content.res.ColorStateList
+import android.content.res.Configuration
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
+import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.text.TextUtils
@@ -21,51 +23,51 @@ import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
-import androidx.dynamicanimation.animation.DynamicAnimation
-import androidx.dynamicanimation.animation.SpringAnimation
-import androidx.dynamicanimation.animation.SpringForce
-import com.google.android.material.R as MR
 import kotlin.math.hypot
 import kotlin.math.max
 
+private fun isNight(c: Context) =
+    (c.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+
+private fun mediumFont(): Typeface =
+    if (Build.VERSION.SDK_INT >= 28) Typeface.create(Typeface.DEFAULT, 500, false)
+    else Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+
 /**
- * Base Expressive in stile Echo 4.1.2:
- * alla pressione gli angoli si stringono leggermente (shape morphing M3 Expressive), un velo tonale
- * si espande dal punto toccato e al rilascio torna con un leggero rimbalzo elastico (SpringAnimation)
- * + feedback aptico. Mantiene il bordo giallo del focus per telecomando/tastiera.
+ * Base dei pulsanti con l'animazione alla pressione (la stessa quando si tocca e quando si entra):
+ * il pulsante si rimpicciolisce, un velo chiaro lo attraversa da sinistra a destra partendo dal punto
+ * toccato, poi torna com'era, senza rimbalzo. Se si entra da qualche parte, il passaggio alla schermata
+ * successiva parte a metà dell'animazione.
+ *
+ * [radii]: raggi degli angoli in px (alto-sx, alto-dx, basso-dx, basso-sx).
  */
 open class PressTile(
     context: Context,
     tileColor: Int,
-    private val restRadii: FloatArray,
-    veilColor: Int = EchoMotion.color(context, androidx.appcompat.R.attr.colorPrimary, Color.WHITE),
-    private val veilStrength: Float = 0.14f,
-    private val hairlineStroke: Boolean = true,
+    radii: FloatArray,
+    veilColor: Int = Color.WHITE,
+    private val veilStrength: Float = 0.5f,
     private val onTap: () -> Unit
 ) : FrameLayout(context) {
 
     protected val d = resources.displayMetrics.density
 
-    private val corners = FloatArray(8)
+    private val corners = floatArrayOf(
+        radii[0], radii[0], radii[1], radii[1], radii[2], radii[2], radii[3], radii[3]
+    )
     private val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = tileColor }
-    private val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.STROKE
-        strokeWidth = (1f * d).coerceAtLeast(1f)
-        color = EchoMotion.hairline(context)
-    }
     private val veilPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = veilColor }
     private val focusPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
-        strokeWidth = 8 * d
+        strokeWidth = 8 * d          // metà finisce fuori dal clip: 4dp visibili
         color = focusColor(context)
     }
     private val rect = RectF()
-    private val strokeRect = RectF()
     private val shape = Path()
-    private val strokeShape = Path()
 
-    private var press = 0f
-    private var veilProgress = 0f
+    // stato dell'animazione
+    private var press = 0f            // 0 = a riposo, 1 = premuto (rimpicciolito)
+    private var veilProgress = 0f     // quanto il velo ha attraversato il pulsante
     private var veilAlpha = 0f
     private var touchX = 0f
     private var touchY = 0f
@@ -75,8 +77,6 @@ open class PressTile(
     private var pressAnim: ValueAnimator? = null
     private var veilAnim: ValueAnimator? = null
     private var fadeAnim: ValueAnimator? = null
-    private var springX: SpringAnimation? = null
-    private var springY: SpringAnimation? = null
 
     init {
         setWillNotDraw(false)
@@ -84,45 +84,29 @@ open class PressTile(
         isFocusable = true
         isFocusableInTouchMode = false
         if (Build.VERSION.SDK_INT >= 26) defaultFocusHighlightEnabled = false
-        rebuildShape(0f)
     }
 
-    protected open fun onExpressivePress() {}
-
-    private fun rebuildShape(morphFactor: Float) {
-        val factor = 1f - 0.28f * morphFactor
-        for (i in 0..3) {
-            val r = restRadii[i] * factor
-            corners[i * 2] = r
-            corners[i * 2 + 1] = r
-        }
-        shape.reset()
-        shape.addRoundRect(rect, corners, Path.Direction.CW)
-        if (hairlineStroke && rect.width() > 0f && rect.height() > 0f) {
-            val inset = strokePaint.strokeWidth / 2f
-            strokeRect.set(rect.left + inset, rect.top + inset, rect.right - inset, rect.bottom - inset)
-            strokeShape.reset()
-            strokeShape.addRoundRect(strokeRect, corners, Path.Direction.CW)
-        }
-    }
+    // ---------- Disegno ----------
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
         rect.set(0f, 0f, w.toFloat(), h.toFloat())
+        // il perno resta fisso al centro: non va riassegnato a ogni frame dell'animazione
         pivotX = w / 2f
         pivotY = h / 2f
-        rebuildShape(press)
+        shape.reset()
+        shape.addRoundRect(rect, corners, Path.Direction.CW)
     }
 
     override fun onDraw(canvas: Canvas) {
         canvas.drawPath(shape, bgPaint)
-        if (hairlineStroke) canvas.drawPath(strokeShape, strokePaint)
     }
 
     override fun dispatchDraw(canvas: Canvas) {
         super.dispatchDraw(canvas)
         val w = width.toFloat()
         val h = height.toFloat()
+        // velo chiaro: un cerchio che si allarga dal punto toccato, tagliato sul bordo arrotondato
         if (veilAlpha > 0f && veilProgress > 0f) {
             val save = canvas.save()
             canvas.clipPath(shape)
@@ -134,6 +118,7 @@ open class PressTile(
             canvas.drawCircle(touchX, touchY, far * veilProgress, veilPaint)
             canvas.restoreToCount(save)
         }
+        // bordo giallo del focus (telecomando / tastiera)
         if (isFocused) {
             val save = canvas.save()
             canvas.clipPath(shape)
@@ -149,58 +134,46 @@ open class PressTile(
 
     override fun onDetachedFromWindow() {
         pressAnim?.cancel(); veilAnim?.cancel(); fadeAnim?.cancel()
-        springX?.cancel(); springY?.cancel()
         press = 0f; veilAlpha = 0f; veilProgress = 0f
-        scaleX = 1f; scaleY = 1f
-        rebuildShape(0f)
+        applyPress()
         setLayerType(LAYER_TYPE_NONE, null)
         super.onDetachedFromWindow()
     }
 
+    // ---------- Animazione ----------
+
+    // Durante l'animazione il pulsante diventa un livello GPU (si ridimensiona senza ridisegnare i figli);
+    // a riposo il livello viene tolto, così non occupa memoria grafica per ogni pulsante della lista.
     private fun layerOn() {
         if (layerType != LAYER_TYPE_HARDWARE) setLayerType(LAYER_TYPE_HARDWARE, null)
     }
 
     private fun layerOffIfIdle() {
         if (press == 0f && veilAlpha == 0f &&
-            pressAnim?.isRunning != true && veilAnim?.isRunning != true && fadeAnim?.isRunning != true &&
-            springX?.isRunning != true && springY?.isRunning != true
+            pressAnim?.isRunning != true && veilAnim?.isRunning != true && fadeAnim?.isRunning != true
         ) setLayerType(LAYER_TYPE_NONE, null)
     }
 
     private val endListener = object : AnimatorListenerAdapter() {
         override fun onAnimationEnd(animation: Animator) {
-            post { layerOffIfIdle() }
+            post { layerOffIfIdle() }   // dopo la fine vera dell'animazione
         }
     }
 
-    private fun animateMorph(to: Float, duration: Long, delay: Long) {
+    private fun applyPress() {
+        // si stringe di più in altezza che in larghezza, come nel video
+        scaleX = 1f - 0.08f * press
+        scaleY = 1f - 0.12f * press
+    }
+
+    private fun animatePress(to: Float, duration: Long, delay: Long) {
         pressAnim?.cancel()
         pressAnim = ValueAnimator.ofFloat(press, to).apply {
             this.duration = duration
             startDelay = delay
             interpolator = DecelerateInterpolator(1.6f)
-            addUpdateListener {
-                press = it.animatedValue as Float
-                rebuildShape(press)
-                invalidate()
-            }
+            addUpdateListener { press = it.animatedValue as Float; applyPress() }
             addListener(endListener)
-            start()
-        }
-    }
-
-    private fun springScaleTo(sx: Float, sy: Float) {
-        springX?.cancel()
-        springY?.cancel()
-        springX = SpringAnimation(this, DynamicAnimation.SCALE_X, sx).apply {
-            spring = SpringForce(sx).apply { stiffness = 620f; dampingRatio = 0.72f }
-            addEndListener { _, _, _, _ -> layerOffIfIdle() }
-            start()
-        }
-        springY = SpringAnimation(this, DynamicAnimation.SCALE_Y, sy).apply {
-            spring = SpringForce(sy).apply { stiffness = 620f; dampingRatio = 0.72f }
-            addEndListener { _, _, _, _ -> layerOffIfIdle() }
             start()
         }
     }
@@ -216,30 +189,30 @@ open class PressTile(
         veilAlpha = 1f
         veilProgress = 0f
         veilAnim = ValueAnimator.ofFloat(0f, 1f).apply {
-            duration = 280
+            duration = 320
             interpolator = DecelerateInterpolator(1.4f)
             addUpdateListener { veilProgress = it.animatedValue as Float; invalidate() }
             addListener(endListener)
             start()
         }
-        animateMorph(1f, 95, 0)
-        springScaleTo(0.965f, 0.945f)
-        onExpressivePress()
+        animatePress(1f, 110, 0)
     }
 
     private fun release() {
         val held = System.currentTimeMillis() - downAt
-        animateMorph(0f, 220, max(0L, 90 - held))
-        springScaleTo(1f, 1f)
+        // resta un attimo premuto e il velo finisce la corsa, poi torna a riposo senza rimbalzo
+        animatePress(0f, 260, max(0L, 110 - held))
         fadeAnim?.cancel()
         fadeAnim = ValueAnimator.ofFloat(veilAlpha, 0f).apply {
-            duration = 200
-            startDelay = max(0L, 180 - held)
+            duration = 240
+            startDelay = max(0L, 260 - held)
             addUpdateListener { veilAlpha = it.animatedValue as Float; invalidate() }
             addListener(endListener)
             start()
         }
     }
+
+    // ---------- Input ----------
 
     override fun onTouchEvent(e: MotionEvent): Boolean {
         if (!isEnabled) return false
@@ -264,17 +237,18 @@ open class PressTile(
         return true
     }
 
+    /** Tocco, tasto OK del telecomando o accessibilità: stessa animazione, poi si entra. */
     override fun performClick(): Boolean {
         if (clicking) return true
         clicking = true
-        EchoMotion.hapticTap(this)
-        if (press == 0f && veilAlpha == 0f) pressIn(width * 0.25f, height / 2f)
+        // da tastiera/telecomando non c'è stato un "premuto": parte da sinistra, come nel video
+        if (press == 0f && veilAlpha == 0f) pressIn(0f, height / 2f)
         release()
         playSoundEffect(SoundEffectConstants.CLICK)
         postDelayed({
             clicking = false
             onTap()
-        }, 160)
+        }, 280)
         return true
     }
 }
@@ -285,182 +259,127 @@ private fun uniform(c: Context, dp: Int): FloatArray {
 }
 
 /**
- * Card sezione della home in stile Echo 4.1.2 Expressive:
- * superficie tonale M3 Expressive (colorSurfaceContainerHigh) con contorno sottile hairline,
- * badge icona "twelve-sided cookie" a 12 lobi (art_twelve_sided_cookie) con accenti tonali dinamici,
- * tipografia Expressive e freccia in pillola.
+ * Rettangolo colorato della home (cerchio nero con icona, titolo, freccia), uno per riga a tutta larghezza.
+ * M3: angoli "extra large" 28dp per il rettangolo, "large" 16dp per il quadrato dell'icona.
  */
 class HomeTile(
     context: Context,
     iconRes: Int,
     title: String,
     sub: String,
-    accentIndex: Int = 0,
+    tileColor: Int,
     onTap: () -> Unit
-) : PressTile(
-    context,
-    tileColor = EchoMotion.color(context, MR.attr.colorSurfaceContainerHigh, Color.DKGRAY),
-    restRadii = uniform(context, 26),
-    veilColor = EchoMotion.color(context, androidx.appcompat.R.attr.colorPrimary, Color.CYAN),
-    veilStrength = 0.14f,
-    hairlineStroke = true,
-    onTap = onTap
-) {
-
-    private val cookieBadge: EchoCookieBadge
+) : PressTile(context, tileColor, uniform(context, 28), onTap = onTap) {
 
     init {
         contentDescription = title
-        minimumHeight = (82 * d).toInt()
+        minimumHeight = (80 * d).toInt()
 
-        val (cookieBgAttr, cookieFgAttr) = when (accentIndex % 3) {
-            0 -> MR.attr.colorPrimaryContainer to MR.attr.colorOnPrimaryContainer
-            1 -> MR.attr.colorTertiaryContainer to MR.attr.colorOnTertiaryContainer
-            else -> MR.attr.colorSecondaryContainer to MR.attr.colorOnSecondaryContainer
+        // tema chiaro: quadrato icona bianco con icona nera; tema scuro: quadrato nero con icona grigio chiaro
+        val night = isNight(context)
+        val boxColor = if (night) Color.BLACK else Color.WHITE
+        val iconColor = if (night) Color.rgb(190, 190, 190) else Color.BLACK
+        val chevronColor = if (night) Color.rgb(190, 190, 190) else Color.WHITE
+
+        val box = FrameLayout(context).apply {
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = 16 * d
+                setColor(boxColor)
+            }
+            addView(ImageView(context).apply {
+                setImageResource(iconRes)
+                imageTintList = ColorStateList.valueOf(iconColor)
+            }, LayoutParams((24 * d).toInt(), (24 * d).toInt(), Gravity.CENTER))
         }
-        val cookieBg = EchoMotion.color(context, cookieBgAttr, Color.BLUE)
-        val cookieFg = EchoMotion.color(context, cookieFgAttr, Color.WHITE)
-        val onSurf = EchoMotion.color(context, MR.attr.colorOnSurface, Color.WHITE)
-        val onSurfVar = EchoMotion.color(context, MR.attr.colorOnSurfaceVariant, Color.LTGRAY)
-        val chevronPillBg = EchoMotion.color(context, MR.attr.colorSurfaceContainerHighest, Color.GRAY)
-
-        cookieBadge = EchoCookieBadge(context, iconRes, cookieBg, cookieFg, iconDp = 24)
 
         val texts = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             addView(TextView(context).apply {
                 text = title
-                textSize = 16.5f
-                setTextColor(onSurf)
-                typeface = EchoMotion.semiBoldFont()
+                textSize = 16f
+                setTextColor(Color.WHITE)
+                typeface = mediumFont()
                 maxLines = 1
                 ellipsize = TextUtils.TruncateAt.END
             })
             if (sub.isNotBlank()) addView(TextView(context).apply {
                 text = sub
                 textSize = 13f
-                setTextColor(onSurfVar)
+                setTextColor(Color.argb(220, 255, 255, 255))
                 maxLines = 2
                 ellipsize = TextUtils.TruncateAt.END
-                setPadding(0, (2 * d).toInt(), 0, 0)
             })
         }
 
-        val chevronPill = FrameLayout(context).apply {
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                setColor(chevronPillBg)
-            }
-            addView(ImageView(context).apply {
-                setImageResource(R.drawable.ic_chevron_left)
-                rotation = 180f
-                imageTintList = ColorStateList.valueOf(onSurfVar)
-            }, LayoutParams((18 * d).toInt(), (18 * d).toInt(), Gravity.CENTER))
+        // la freccia è quella "indietro" ruotata
+        val chevron = ImageView(context).apply {
+            setImageResource(R.drawable.ic_chevron_left)
+            rotation = 180f
+            imageTintList = ColorStateList.valueOf(chevronColor)
         }
 
         val row = LinearLayout(context).apply {
             gravity = Gravity.CENTER_VERTICAL
-            setPadding((14 * d).toInt(), (13 * d).toInt(), (14 * d).toInt(), (13 * d).toInt())
-            addView(cookieBadge, LinearLayout.LayoutParams((52 * d).toInt(), (52 * d).toInt()).apply {
-                rightMargin = (14 * d).toInt()
+            setPadding((12 * d).toInt(), (12 * d).toInt(), (12 * d).toInt(), (12 * d).toInt())
+            addView(box, LinearLayout.LayoutParams((48 * d).toInt(), (48 * d).toInt()).apply {
+                rightMargin = (12 * d).toInt()
             })
             addView(texts, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-            addView(chevronPill, LinearLayout.LayoutParams((32 * d).toInt(), (32 * d).toInt()).apply {
-                leftMargin = (8 * d).toInt()
-            })
+            addView(chevron, LinearLayout.LayoutParams((24 * d).toInt(), (24 * d).toInt()))
         }
         addView(row, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT, Gravity.CENTER_VERTICAL))
-    }
-
-    override fun onExpressivePress() {
-        cookieBadge.spinAccent()
     }
 }
 
 /**
- * Pulsante segmentato del foglio Impostazioni in stile Echo 4.1.2 (dialog_settings.xml):
- * angoli esterni 22dp, cucitura interna 6dp, badge icona tonale e animazione morphing Expressive.
+ * Pulsante del menu (icona + nome), a gruppi uno sotto l'altro: gli angoli esterni del gruppo sono
+ * grandi (20dp), quelli tra un pulsante e l'altro piccoli (4dp), come nel video.
+ * I colori arrivano da fuori, così il menu segue il tema chiaro/scuro.
  */
 class MenuButton(
     context: Context,
     iconRes: Int,
     label: String,
-    subtitle: String? = null,
     fillColor: Int,
     textColor: Int,
     first: Boolean,
     last: Boolean,
     onTap: () -> Unit
 ) : PressTile(
-    context,
-    tileColor = fillColor,
-    restRadii = context.resources.displayMetrics.density.let { dd ->
-        val big = 22 * dd
-        val small = 6 * dd
+    context, fillColor,
+    context.resources.displayMetrics.density.let { dd ->
+        val big = 20 * dd
+        val small = 4 * dd
         val top = if (first) big else small
         val bottom = if (last) big else small
         floatArrayOf(top, top, bottom, bottom)
     },
-    veilColor = EchoMotion.color(context, androidx.appcompat.R.attr.colorPrimary, textColor),
-    veilStrength = 0.14f,
-    hairlineStroke = true,
+    // velo bianco sui pulsanti scuri, velo scuro e leggero su quelli chiari
+    veilColor = if (isNight(context)) Color.WHITE else Color.BLACK,
+    veilStrength = if (isNight(context)) 0.14f else 0.10f,
     onTap = onTap
 ) {
     init {
         contentDescription = label
-        minimumHeight = (62 * d).toInt()
-
-        val iconBg = EchoMotion.color(context, MR.attr.colorSecondaryContainer, Color.DKGRAY)
-        val iconFg = EchoMotion.color(context, MR.attr.colorOnSecondaryContainer, textColor)
-        val subCol = EchoMotion.color(context, MR.attr.colorOnSurfaceVariant, textColor)
-
-        val iconCircle = FrameLayout(context).apply {
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                setColor(iconBg)
-            }
-            addView(ImageView(context).apply {
-                setImageResource(iconRes)
-                imageTintList = ColorStateList.valueOf(iconFg)
-            }, LayoutParams((20 * d).toInt(), (20 * d).toInt(), Gravity.CENTER))
-        }
-
-        val textCol = LinearLayout(context).apply {
-            orientation = LinearLayout.VERTICAL
-            addView(TextView(context).apply {
-                text = label
-                textSize = 15f
-                setTextColor(textColor)
-                typeface = EchoMotion.semiBoldFont()
-                maxLines = 1
-                ellipsize = TextUtils.TruncateAt.END
-            })
-            if (!subtitle.isNullOrBlank()) {
-                addView(TextView(context).apply {
-                    text = subtitle
-                    textSize = 12.5f
-                    setTextColor(subCol)
-                    maxLines = 1
-                    ellipsize = TextUtils.TruncateAt.END
-                })
-            }
-        }
-
-        val chevron = ImageView(context).apply {
-            setImageResource(R.drawable.ic_chevron_left)
-            rotation = 180f
-            imageTintList = ColorStateList.valueOf(subCol)
-            alpha = 0.7f
-        }
-
+        minimumHeight = (60 * d).toInt()
         val row = LinearLayout(context).apply {
             gravity = Gravity.CENTER_VERTICAL
-            setPadding((16 * d).toInt(), (10 * d).toInt(), (16 * d).toInt(), (10 * d).toInt())
-            addView(iconCircle, LinearLayout.LayoutParams((38 * d).toInt(), (38 * d).toInt()).apply {
-                rightMargin = (14 * d).toInt()
+            setPadding((24 * d).toInt(), (8 * d).toInt(), (16 * d).toInt(), (8 * d).toInt())
+            addView(ImageView(context).apply {
+                setImageResource(iconRes)
+                imageTintList = ColorStateList.valueOf(textColor)
+            }, LinearLayout.LayoutParams((24 * d).toInt(), (24 * d).toInt()).apply {
+                rightMargin = (16 * d).toInt()
             })
-            addView(textCol, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-            addView(chevron, LinearLayout.LayoutParams((20 * d).toInt(), (20 * d).toInt()))
+            addView(TextView(context).apply {
+                text = label
+                textSize = 14f
+                setTextColor(textColor)
+                typeface = mediumFont()
+                maxLines = 1
+                ellipsize = TextUtils.TruncateAt.END
+            }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         }
         addView(row, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT, Gravity.CENTER_VERTICAL))
     }

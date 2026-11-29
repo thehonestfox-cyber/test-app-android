@@ -3,12 +3,12 @@ package it.mio.iptv
 import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.Color
+import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.text.TextUtils
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
-import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -24,7 +24,7 @@ import com.google.android.material.R as MR
 /** Sfondo chiaro dietro ai loghi, così si vedono anche col tema scuro. */
 fun logoBackground(ctx: Context, radiusDp: Int) = GradientDrawable().apply {
     cornerRadius = radiusDp * ctx.resources.displayMetrics.density
-    setColor(0xFFF3F6FA.toInt())
+    setColor(0xFFF1F1F1.toInt())
 }
 
 private val skyRe = Regex("""\bSKY\b""", RegexOption.IGNORE_CASE)
@@ -35,10 +35,15 @@ private fun logoCandidates(ch: Channel): List<String> =
     if (ch.category == "SKY" || skyRe.containsMatchIn(ch.name)) ch.logos.filter { it.startsWith(LIST_LOGOS) }
     else ch.logos
 
-private val logoGood = ConcurrentHashMap<String, String>()
-private val logoBad = ConcurrentHashMap<String, Long>()
+private val logoGood = ConcurrentHashMap<String, String>()   // canale -> logo che si e' caricato
+private val logoBad = ConcurrentHashMap<String, Long>()       // logo -> quando e' fallito
 private const val BAD_MS = 10 * 60_000L
 
+/**
+ * Carica il logo del canale provando gli URL uno dopo l'altro; se nessuno va, mostra l'icona TV.
+ * Ricorda il logo che ha funzionato (si riparte da quello) e salta per 10 minuti quelli falliti,
+ * cosi' non si rifanno richieste inutili a ogni riga o card che si ricostruisce.
+ */
 fun loadChannelLogo(iv: ImageView, ch: Channel) {
     iv.tag = ch.url
     val good = logoGood[ch.url]
@@ -51,7 +56,7 @@ fun loadChannelLogo(iv: ImageView, ch: Channel) {
 private fun showLogo(iv: ImageView, ch: Channel, list: List<String>, idx: Int) {
     if (idx >= list.size) {
         iv.dispose()
-        iv.imageTintList = ColorStateList.valueOf(0xFF6A747E.toInt())
+        iv.imageTintList = ColorStateList.valueOf(0xFF777777.toInt())
         iv.setImageResource(R.drawable.ic_tv)
         return
     }
@@ -59,7 +64,7 @@ private fun showLogo(iv: ImageView, ch: Channel, list: List<String>, idx: Int) {
     val url = list[idx]
     iv.load(url) {
         crossfade(false)
-        size(160, 112)
+        size(160, 112)   // loghi piccoli: decodifica leggera, scorrimento fluido
         allowRgb565(true)
         listener(
             onSuccess = { _, _ -> logoGood[ch.url] = url },
@@ -72,11 +77,7 @@ private fun showLogo(iv: ImageView, ch: Channel, list: List<String>, idx: Int) {
     }
 }
 
-/**
- * Lista canali in stile Echo 4.1.2 Expressive:
- * intestazioni di categoria con pillola contatore, card tonali arrotondate (18dp)
- * e equalizzatore animato (anim_now_playing) sul canale in riproduzione.
- */
+/** Lista con intestazioni di categoria e righe di canali (logo + nome). */
 class ChannelAdapter(
     private val ctx: Context,
     private val onClick: (Channel) -> Unit
@@ -87,16 +88,10 @@ class ChannelAdapter(
         data class Item(val ch: Channel) : Row()
     }
 
-    private class HeaderHolder(val row: LinearLayout, val title: TextView, val count: TextView) :
-        RecyclerView.ViewHolder(row)
-
+    private class HeaderHolder(val tv: TextView) : RecyclerView.ViewHolder(tv)
     private class ItemHolder(
-        val card: MaterialCardView,
-        val logo: ImageView,
-        val name: TextView,
-        val sub: TextView,
-        val eqWrap: FrameLayout,
-        val eq: EchoNowPlayingBadge
+        val card: MaterialCardView, val logo: ImageView,
+        val name: TextView, val sub: TextView
     ) : RecyclerView.ViewHolder(card)
 
     private val MATCH = ViewGroup.LayoutParams.MATCH_PARENT
@@ -109,12 +104,9 @@ class ChannelAdapter(
     private fun dp(v: Int) = (v * ctx.resources.displayMetrics.density).toInt()
     private fun col(attr: Int) = MaterialColors.getColor(ctx, attr, Color.MAGENTA)
 
-    private val cPrimary by lazy { col(androidx.appcompat.R.attr.colorPrimary) }
-    private val cPrimaryCont by lazy { col(MR.attr.colorPrimaryContainer) }
-    private val cOnPrimaryCont by lazy { col(MR.attr.colorOnPrimaryContainer) }
+    // Colori letti una sola volta (risolvere gli attributi del tema a ogni riga rallenta molto le TV)
     private val cSel by lazy { col(R.attr.pezSelection) }
-    private val cSurfCont by lazy { col(MR.attr.colorSurfaceContainer) }
-    private val cSurfHigh by lazy { col(MR.attr.colorSurfaceContainerHigh) }
+    private val cSurfVar by lazy { col(MR.attr.colorSurfaceVariant) }
     private val cOnSurf by lazy { col(MR.attr.colorOnSurface) }
     private val cOnSurfVar by lazy { col(MR.attr.colorOnSurfaceVariant) }
     private val cOnSec by lazy { col(MR.attr.colorOnSecondaryContainer) }
@@ -132,6 +124,7 @@ class ChannelAdapter(
         return rows.indexOfFirst { it is Row.Item && it.ch.url == url }
     }
 
+    // Aggiorna solo le righe che cambiano in O(1) grazie all'indice precalcolato
     fun select(url: String?) {
         val old = selectedUrl
         if (old == url) return
@@ -145,6 +138,7 @@ class ChannelAdapter(
 
     fun positionOf(url: String): Int = findPos(url)
 
+    // Se sopra la riga con il focus c'è un'intestazione tagliata o fuori vista, la lista scorre fino a mostrarla
     private fun revealHeaderAbove(v: View) {
         val rv = v.parent as? RecyclerView ?: return
         val pos = rv.getChildAdapterPosition(v)
@@ -162,51 +156,30 @@ class ChannelAdapter(
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
         if (viewType == 0) {
-            val title = TextView(ctx).apply {
+            val t = TextView(ctx).apply {
                 textSize = 14f
-                typeface = EchoMotion.semiBoldFont()
-                setTextColor(cPrimary)
-                maxLines = 1
-                ellipsize = TextUtils.TruncateAt.END
-            }
-            val count = TextView(ctx).apply {
-                textSize = 11.5f
-                typeface = EchoMotion.mediumFont()
-                setTextColor(cOnSurfVar)
-                includeFontPadding = false
-                setPadding(dp(9), dp(3), dp(9), dp(3))
-                background = GradientDrawable().apply {
-                    cornerRadius = dp(12).toFloat()
-                    setColor(cSurfHigh)
-                }
-            }
-            val row = LinearLayout(ctx).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                setPadding(dp(4), dp(18), dp(4), dp(6))
-                addView(title, LinearLayout.LayoutParams(0, WRAP, 1f))
-                addView(count, LinearLayout.LayoutParams(WRAP, WRAP).apply { leftMargin = dp(8) })
+                setTypeface(typeface, Typeface.BOLD)
+                setTextColor(col(androidx.appcompat.R.attr.colorPrimary))
+                setPadding(dp(4), dp(16), dp(4), dp(4))
                 layoutParams = RecyclerView.LayoutParams(MATCH, WRAP)
             }
-            return HeaderHolder(row, title, count)
+            return HeaderHolder(t)
         }
-
         val logo = ImageView(ctx).apply {
             scaleType = ImageView.ScaleType.FIT_CENTER
             setPadding(dp(6), dp(4), dp(6), dp(4))
-            background = logoBackground(ctx, 12)
-            clipToOutline = true
+            background = logoBackground(ctx, 8)
         }
         val name = TextView(ctx).apply {
-            textSize = 15.5f
-            typeface = EchoMotion.semiBoldFont()
-            setTextColor(cOnSurf)
+            textSize = 16f
+            setTypeface(typeface, Typeface.BOLD)
+            setTextColor(col(MR.attr.colorOnSurface))
             maxLines = 1
             ellipsize = TextUtils.TruncateAt.END
         }
         val sub = TextView(ctx).apply {
-            textSize = 12.5f
-            setTextColor(cOnSurfVar)
+            textSize = 13f
+            setTextColor(col(MR.attr.colorOnSurfaceVariant))
             maxLines = 1
             ellipsize = TextUtils.TruncateAt.END
         }
@@ -215,24 +188,14 @@ class ChannelAdapter(
             addView(name)
             addView(sub)
         }
-        val eq = EchoNowPlayingBadge(ctx, cOnPrimaryCont, sizeDp = 18)
-        val eqWrap = FrameLayout(ctx).apply {
-            visibility = View.GONE
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                setColor(cPrimaryCont)
-            }
-            addView(eq, FrameLayout.LayoutParams(dp(18), dp(18), Gravity.CENTER))
-        }
         val row = LinearLayout(ctx).apply {
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(12), dp(10), dp(12), dp(10))
             addView(logo, LinearLayout.LayoutParams(dp(64), dp(44)).apply { rightMargin = dp(14) })
             addView(texts, LinearLayout.LayoutParams(0, WRAP, 1f))
-            addView(eqWrap, LinearLayout.LayoutParams(dp(34), dp(34)).apply { leftMargin = dp(10) })
         }
         val card = MaterialCardView(ctx).apply {
-            radius = dp(18).toFloat()
+            radius = dp(16).toFloat()
             cardElevation = 0f
             isClickable = true
             isFocusable = true
@@ -240,38 +203,32 @@ class ChannelAdapter(
             addView(row)
             layoutParams = RecyclerView.LayoutParams(MATCH, WRAP).apply { topMargin = dp(6) }
         }
+        // Le intestazioni di categoria non prendono il focus: salendo col telecomando la lista non le
+        // scopriva più e la prima categoria restava nascosta sopra. Qui la si riporta in vista.
         val ring = card.onFocusChangeListener
         card.onFocusChangeListener = View.OnFocusChangeListener { v, has ->
             ring?.onFocusChange(v, has)
             if (has) revealHeaderAbove(v)
         }
-        return ItemHolder(card, logo, name, sub, eqWrap, eq)
+        return ItemHolder(card, logo, name, sub)
     }
 
     override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
         when (val r = rows[position]) {
-            is Row.Header -> {
-                val h = holder as HeaderHolder
-                h.title.text = r.title
-                h.count.text = r.count.toString()
-            }
+            is Row.Header -> (holder as HeaderHolder).tv.text = "${r.title} · ${r.count}"
             is Row.Item -> {
                 val h = holder as ItemHolder
                 val ch = r.ch
                 h.name.text = ch.name
                 h.sub.text = ch.quality.ifEmpty { "Diretta" }
                 val sel = ch.url == selectedUrl
-                h.card.setCardBackgroundColor(if (sel) cSel else cSurfCont)
-                h.card.radius = dp(if (sel) 22 else 16).toFloat()
+                h.card.setCardBackgroundColor(
+                    if (sel) cSel else cSurfVar
+                )
+                // sfondo selezionato = secondary container: testo "on secondary container"
                 h.name.setTextColor(if (sel) cOnSec else cOnSurf)
                 h.sub.setTextColor(if (sel) cOnSec else cOnSurfVar)
-                h.eqWrap.visibility = if (sel) View.VISIBLE else View.GONE
-                h.eq.setPlaying(sel)
-                h.card.setOnClickListener {
-                    EchoMotion.hapticTick(it)
-                    EchoMotion.springPop(it, 0.97f)
-                    onClick(ch)
-                }
+                h.card.setOnClickListener { onClick(ch) }
                 loadChannelLogo(h.logo, ch)
             }
         }
@@ -279,9 +236,8 @@ class ChannelAdapter(
 }
 
 /**
- * Pill-style category cards in stile Echo 4.1.2 Expressive:
- * non selezionato = card morbida (14dp); selezionato = pillola Expressive piena (24dp)
- * con accento tonale PrimaryContainer, rimbalzo elastico e feedback aptico.
+ * Pillole categoria riciclate in un RecyclerView orizzontale:
+ * istantaneo anche con centinaia di categorie (a differenza di un HorizontalScrollView con centinaia di pulsanti).
  */
 class CategoryChipAdapter(
     private val ctx: Context,
@@ -299,10 +255,10 @@ class CategoryChipAdapter(
     private fun dp(v: Int) = (v * ctx.resources.displayMetrics.density).toInt()
     private fun col(attr: Int) = MaterialColors.getColor(ctx, attr, Color.MAGENTA)
 
-    private val cSelBg by lazy { col(MR.attr.colorPrimaryContainer) }
-    private val cSelFg by lazy { col(MR.attr.colorOnPrimaryContainer) }
-    private val cDefBg by lazy { col(MR.attr.colorSurfaceContainerHigh) }
-    private val cDefFg by lazy { col(MR.attr.colorOnSurfaceVariant) }
+    private val cSelBg by lazy { col(MR.attr.colorSecondaryContainer) }
+    private val cSelFg by lazy { col(MR.attr.colorOnSecondaryContainer) }
+    private val cDefBg by lazy { col(MR.attr.colorSurfaceContainerHighest) }
+    private val cDefFg by lazy { col(MR.attr.colorOnSurface) }
 
     fun submit(newItems: List<ChipItem>, selected: String?) {
         if (newItems == items && selected == selectedCategory) return
@@ -317,14 +273,14 @@ class CategoryChipAdapter(
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder {
         val tv = TextView(ctx).apply {
             textSize = 13.5f
-            typeface = EchoMotion.semiBoldFont()
+            setTypeface(typeface, Typeface.BOLD)
             includeFontPadding = false
             maxLines = 1
             gravity = Gravity.CENTER
-            setPadding(dp(16), dp(9), dp(16), dp(9))
+            setPadding(dp(14), dp(8), dp(14), dp(8))
         }
         val card = MaterialCardView(ctx).apply {
-            radius = dp(14).toFloat()
+            radius = dp(20).toFloat()
             cardElevation = 0f
             strokeWidth = 0
             isClickable = true
@@ -345,15 +301,12 @@ class CategoryChipAdapter(
         val item = items[position]
         val checked = item.category == selectedCategory
         holder.tv.text = item.label
-        holder.card.radius = dp(if (checked) 24 else 14).toFloat()
         holder.card.setCardBackgroundColor(if (checked) cSelBg else cDefBg)
         holder.tv.setTextColor(if (checked) cSelFg else cDefFg)
         holder.card.setOnClickListener {
             val pos = holder.bindingAdapterPosition
             if (pos == RecyclerView.NO_POSITION) return@setOnClickListener
             val tapped = items[pos]
-            EchoMotion.hapticTick(it)
-            EchoMotion.springPop(it, 0.92f)
             if (tapped.category == selectedCategory) return@setOnClickListener
             val prev = selectedPos
             selectedCategory = tapped.category
@@ -364,3 +317,4 @@ class CategoryChipAdapter(
         }
     }
 }
+
