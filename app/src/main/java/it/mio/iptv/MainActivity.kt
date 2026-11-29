@@ -1960,15 +1960,15 @@ class MainActivity : AppCompatActivity() {
         val extractors = DefaultExtractorsFactory()
         // Tolleranza playlist HLS aumentata a 5.5x (invece del 3.5x predefinito): evita falsi drop:1
         // (PlaylistStuckException) sui pannelli Xtream con finestre corte da 3 segmenti!
-        val playlistParserFactory = DefaultHlsPlaylistParserFactory()
         hlsFactory = HlsMediaSource.Factory(dsf)
             .setAllowChunklessPreparation(true)
             .setLoadErrorHandlingPolicy(loadErrorPolicy)
-            .setPlaylistTrackerFactory { dataSourceFactory, loadErrorHandlingPolicy, _ ->
+            .setPlaylistTrackerFactory { dataSourceFactory, loadErrorHandlingPolicy, playlistParserFactory, cmcdConfiguration ->
                 DefaultHlsPlaylistTracker(
                     dataSourceFactory,
                     loadErrorHandlingPolicy,
                     playlistParserFactory,
+                    cmcdConfiguration,
                     /* playlistStuckTargetDurationCoefficient = */ 5.5
                 )
             }
@@ -4178,7 +4178,7 @@ events:{onError:function(e){Native.onError(e.data)}}});}
     private fun balanceAcrossLinesForDevice(urls: List<String>, channelName: String): List<String> {
         if (urls.size <= 1) return urls
         val userPlaylistHosts = loadPlaylists()
-            .mapNotNull { p -> hostOf(p.url).takeIf { it.isNotEmpty() } }
+            .mapNotNull { u -> hostOf(u).takeIf { it.isNotEmpty() } }
             .toSet()
 
         // Fascia 0: CDN ufficiali DTT/Sky Free (illimitati, avvio istantaneo)
