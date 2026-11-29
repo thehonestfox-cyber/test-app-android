@@ -60,6 +60,10 @@
         <item name="colorSurfaceContainerHigh">@color/pez_card_menu</item>
         <item name="colorSurfaceContainerHighest">@color/pez_card_menu</item>
 
+        <!-- Barra di stato e barra di navigazione allineate al tema fin dal primo avvio -->
+        <item name="android:statusBarColor">@color/pez_toolbar</item>
+        <item name="android:navigationBarColor">@color/pez_background</item>
+
         <item name="pezSelection">?attr/colorSecondaryContainer</item>
     </style>
 
