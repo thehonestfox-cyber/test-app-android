@@ -1286,31 +1286,33 @@ class MainActivity : AppCompatActivity() {
     }
 
     // Stream MPEG-TS auto-riconnettente: quando il pannello Xtream chiude il tubo dopo ~20s (EOF),
-    // riapre in background la connessione allineandosi al confine di pacchetto 188B (0x47) senza
-    // mai mandare -1 (STATE_ENDED) né svuotare i 6-10s di buffer già caricati in ExoPlayer.
+    // riapre in background la connessione allineandosi esattamente a pacchetti interi da 188B (sync 0x47)
+    // senza mai mandare mezzo pacchetto spezzato né -1 (STATE_ENDED) a ExoPlayer.
     private inner class SeamlessTsInputStream(
         initialResp: Response,
         private val templateReq: Request,
         private val rootUrl: String,
         private val sessionToken: Int
     ) : InputStream() {
-        private var currentResp: Response? = initialResp
-        private var currentStream: InputStream? = initialResp.body?.byteStream()
+        private var currentResp: Response? = null
+        private var currentStream: InputStream? = null
         private var legOpenedAt: Long = SystemClock.elapsedRealtime()
-        private var legBytes: Long = 0L
-        private var partialPacketRem: Int = 0
+        private var legPackets: Long = 0L
         private var rapidKickCount: Int = 0
         private var closed = false
         private val oneByte = ByteArray(1)
-        private val padBuf = ByteArray(188)
+        private val pktBuf = ByteArray(188)
+        private var pktPos = 188
 
         init {
-            // Pacchetto TS nullo standard (PID 0x1FFF = padding ignorato da qualsiasi demuxer MPEG-TS)
-            padBuf[0] = 0x47
-            padBuf[1] = 0x1F
-            padBuf[2] = 0xFF.toByte()
-            padBuf[3] = 0x10
-            for (i in 4 until 188) padBuf[i] = 0xFF.toByte()
+            val raw = initialResp.body?.byteStream()
+            val synced = if (raw != null) syncToTsPacket(raw) else null
+            if (synced != null) {
+                currentResp = initialResp
+                currentStream = synced
+            } else {
+                try { initialResp.close() } catch (_: Exception) {}
+            }
         }
 
         override fun read(): Int {
@@ -1318,29 +1320,53 @@ class MainActivity : AppCompatActivity() {
             return if (n <= 0) -1 else (oneByte[0].toInt() and 0xFF)
         }
 
+        // Legge esattamente un pacchetto intero da 188B; se la socket muore a metà pacchetto,
+        // scarta i byte monchi così il pacchetto precedente e il successivo restano 100% integri.
+        private fun fillNextFullPacket(): Boolean {
+            val ins = currentStream ?: return false
+            var got = 0
+            while (got < 188) {
+                val r = try {
+                    ins.read(pktBuf, got, 188 - got)
+                } catch (_: IOException) {
+                    -1
+                }
+                if (r <= 0) return false
+                got += r
+            }
+            return true
+        }
+
         override fun read(b: ByteArray, off: Int, len: Int): Int {
             if (len == 0) return 0
             while (!closed && sessionToken == streamSessionToken && tsSeamlessRootUrl == rootUrl) {
-                // Se la connessione precedente si è troncata a metà di un pacchetto da 188B,
-                // completa il pacchetto corrente prima di incollare il nuovo stream sincronizzato a 0x47
-                if (partialPacketRem > 0) {
-                    val nPad = minOf(len, partialPacketRem)
-                    val padOff = 188 - partialPacketRem
-                    System.arraycopy(padBuf, padOff, b, off, nPad)
-                    partialPacketRem -= nPad
-                    return nPad
+                if (pktPos < 188) {
+                    val n = minOf(len, 188 - pktPos)
+                    System.arraycopy(pktBuf, pktPos, b, off, n)
+                    pktPos += n
+                    return n
                 }
 
+                // Percorso veloce: legge quanti più pacchetti interi da 188B possibile in una sola chiamata
                 val ins = currentStream
-                if (ins != null) {
-                    val n = try {
-                        ins.read(b, off, len)
-                    } catch (_: IOException) {
-                        -1
+                if (ins != null && len >= 188) {
+                    val maxPkts = len / 188
+                    var total = 0
+                    for (p in 0 until maxPkts) {
+                        if (!fillNextFullPacket()) break
+                        System.arraycopy(pktBuf, 0, b, off + total, 188)
+                        total += 188
+                        legPackets++
+                        // Se dopo il primo pacchetto non ci sono altri byte già pronti nel socket buffer, restituisce subito
+                        if (try { ins.available() } catch (_: IOException) { 0 } < 188) break
                     }
-                    if (n > 0) {
-                        legBytes += n
-                        return n
+                    if (total > 0) return total
+                } else if (ins != null) {
+                    if (fillNextFullPacket()) {
+                        legPackets++
+                        pktPos = minOf(len, 188)
+                        System.arraycopy(pktBuf, 0, b, off, pktPos)
+                        return pktPos
                     }
                 }
 
@@ -1349,21 +1375,17 @@ class MainActivity : AppCompatActivity() {
                 if (closed || sessionToken != streamSessionToken || tsSeamlessRootUrl != rootUrl) return -1
 
                 val legDurationMs = SystemClock.elapsedRealtime() - legOpenedAt
-                // Anti ping-pong: se due dispositivi usano lo stesso account 1-connessione in TS,
-                // il server taglia in <4s; non insistiamo sullo stesso server così handleLiveStreamDrop cambia Fonte
-                if (legDurationMs < 4_000L && legBytes < 512 * 1024L) {
+                val legBytes = legPackets * 188L
+                // Anti ping-pong: se il server taglia a raffica (<4s o <256 KB), non restare in loop infinito
+                // sullo stesso server ma lascia scattare subito il passaggio a HLS o a un'altra Fonte
+                if (legDurationMs < 4_000L || legBytes < 256 * 1024L) {
                     rapidKickCount++
                     if (rapidKickCount >= 2) {
-                        statsLastEvent = "Kick rapido TS (<4s): cambio fonte"
+                        statsLastEvent = "Kick rapido TS: cambio fonte/HLS"
                         return -1
                     }
                 } else {
                     rapidKickCount = 0
-                }
-
-                val remInPacket = (legBytes % 188L).toInt()
-                if (remInPacket != 0) {
-                    partialPacketRem = 188 - remInPacket
                 }
 
                 if (!openNextSyncedLeg()) {
@@ -1374,10 +1396,10 @@ class MainActivity : AppCompatActivity() {
         }
 
         private fun openNextSyncedLeg(): Boolean {
-            for (attempt in 1..2) {
+            for (attempt in 1..3) {
                 if (closed || sessionToken != streamSessionToken || tsSeamlessRootUrl != rootUrl) return false
-                if (attempt == 2) {
-                    try { Thread.sleep(250L) } catch (_: InterruptedException) { return false }
+                if (attempt > 1) {
+                    try { Thread.sleep(250L * (attempt - 1)) } catch (_: InterruptedException) { return false }
                 }
                 val resp = try {
                     rawPlayerOkHttp.newCall(templateReq.newBuilder().url(rootUrl).removeHeader("Range").build()).execute()
@@ -1404,7 +1426,8 @@ class MainActivity : AppCompatActivity() {
                 currentResp = resp
                 currentStream = synced
                 legOpenedAt = SystemClock.elapsedRealtime()
-                legBytes = 0L
+                legPackets = 0L
+                pktPos = 188
                 statsTsHeals++
                 statsLastEvent = "TS riagganciato #${statsTsHeals}"
                 return true
@@ -1412,28 +1435,31 @@ class MainActivity : AppCompatActivity() {
             return false
         }
 
-        // Trova il primo sync byte 0x47 confermato anche a +188 e +376 byte per evitare falsi 0x47 nel payload
+        // Trova il primo vero sync byte 0x47 confermato a +188 e +376 byte; rifiuta risposte HTML/testo non-TS
         private fun syncToTsPacket(raw: InputStream): InputStream? {
-            val probe = ByteArray(188 * 4)
+            val probe = ByteArray(188 * 6)
             var filled = 0
             while (filled < probe.size) {
                 val r = try { raw.read(probe, filled, probe.size - filled) } catch (_: IOException) { -1 }
                 if (r <= 0) break
                 filled += r
             }
-            if (filled < 188 * 2) return null
+            if (filled < 188 * 3) return null
             var syncIdx = -1
-            val maxStart = filled - 188 * 2
+            val maxStart = filled - 188 * 2 - 1
             for (i in 0..maxStart) {
-                if (probe[i] == 0x47.toByte() && probe[i + 188] == 0x47.toByte()) {
-                    if (i + 376 >= filled || probe[i + 376] == 0x47.toByte()) {
-                        syncIdx = i
-                        break
-                    }
+                if (probe[i] == 0x47.toByte() &&
+                    probe[i + 188] == 0x47.toByte() &&
+                    probe[i + 376] == 0x47.toByte()
+                ) {
+                    syncIdx = i
+                    break
                 }
             }
-            if (syncIdx < 0) syncIdx = 0
-            val leftover = probe.copyOfRange(syncIdx, filled)
+            if (syncIdx < 0) return null
+            // Trattiene in leftover solo multipli esatti di 188B e rimette gli eventuali byte spuri in testa a raw
+            val remLen = filled - syncIdx
+            val leftover = probe.copyOfRange(syncIdx, syncIdx + remLen)
             return java.io.SequenceInputStream(ByteArrayInputStream(leftover), raw)
         }
 
@@ -2631,7 +2657,21 @@ class MainActivity : AppCompatActivity() {
             return
         }
         val shown = Playback.pickError(firstPlayError, e)
-        if (wasPlayingCurrentUrl && !Playback.isDecoderError(e)) {
+        if (wasPlayingCurrentUrl) {
+            // Se il decoder hardware va in tilt su un giunto di riconnessione TS, ricrea pulito il player senza morire
+            if (Playback.isDecoderError(e)) {
+                statsLastEvent = "Reset decoder (${e.errorCodeName})"
+                val resumeUrl = currentUrl
+                val resumeHls = triedHls
+                stopActivePlayer(clearMedia = true)
+                if (::playerView.isInitialized) playerView.player = null
+                player.release()
+                attachMainPlayer()
+                currentUrl = resumeUrl
+                triedHls = resumeHls
+                startNow(resumeUrl, resumeHls)
+                return
+            }
             handleLiveStreamDrop(shown, endedByServer = false)
             return
         }
