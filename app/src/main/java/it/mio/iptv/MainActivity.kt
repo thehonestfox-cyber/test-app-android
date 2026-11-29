@@ -1312,19 +1312,18 @@ class MainActivity : AppCompatActivity() {
             return hlsLastValidM3u8
         }
 
-        // 2) Su QUALSIASI rinnovo token (anche a parità di dominio su reverse proxy come primark.mywire.org)
-        //    o cambio nodo, taglia dalla testa i segmenti già scaricati da ExoPlayer così non ripete mai 5s!
+        // 2) Taglia dalla testa i segmenti già scaricati SOLO se c'è un vero cambio di nodo edge
+        //    (NON inserire mai #EXT-X-DISCONTINUITY su normali rinnovi dello stesso flusso perché
+        //    resetta TsExtractor/MediaCodec a metà GOP e blocca il video lasciando andare l'audio!)
         var startIdx = 0
-        if (afterTokenRenew || switchedEdgeNode) {
+        if (switchedEdgeNode) {
             while (startIdx < entries.size - 1) {
                 val e = entries[startIdx]
                 val alreadySeen = (e.fileName.isNotEmpty() && e.fileName in hlsDeliveredSegNames) ||
                     (maxDelivSeq >= 0L && e.seq <= maxDelivSeq && (maxDelivSeq - e.seq) <= 10L)
                 if (alreadySeen) startIdx++ else break
             }
-            if (switchedEdgeNode || startIdx > 0) {
-                hlsPendingDiscontinuitySeq = entries[startIdx].seq
-            }
+            hlsPendingDiscontinuitySeq = entries[startIdx].seq
         }
 
         val kept = if (startIdx > 0) entries.subList(startIdx, entries.size) else entries
@@ -1734,11 +1733,11 @@ class MainActivity : AppCompatActivity() {
             .setEnableDecoderFallback(true)
             .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON)
         // Buffer continuo per dirette HLS calibrato sul profilo scelto in Impostazioni › Generali:
-        // latenza ridotta (partenza rapida 2-4.5s) e tetto 24 MB sicuro per Android TV / Fire Stick
+        // tetto 24 MB sicuro per Android TV / Fire Stick con poca RAM
         val (minBuf, maxBuf, startBuf, rebuf) = when (liveBufferKey()) {
-            "low" -> intArrayOf(10_000, 20_000, 2_000, 4_000)
-            "high" -> intArrayOf(20_000, 34_000, 4_500, 6_500)
-            else -> intArrayOf(14_000, 26_000, 2_500, 4_500)
+            "low" -> intArrayOf(12_000, 24_000, 2_500, 4_500)
+            "high" -> intArrayOf(22_000, 36_000, 5_000, 7_000)
+            else -> intArrayOf(16_000, 28_000, 3_500, 5_500)
         }
         val lc = DefaultLoadControl.Builder()
             .setBufferDurationsMs(
@@ -1751,15 +1750,10 @@ class MainActivity : AppCompatActivity() {
             .setPrioritizeTimeOverSizeThresholds(false)
             .setBackBuffer(0, false)
             .build()
-        // Micro-stabilizzazione dolce 0.98x–1.02x (±2% impercettibile all'orecchio e all'occhio):
-        // mantiene il ritardo ancorato al target scelto (~8s / ~12s) senza accumulare 1 minuto di ritardo
-        // e senza scivolare fuori dalla finestra del server dopo decine di rinnovi HTTP 509!
+        // Velocità costante 1.0x: evita oscillazioni di buffering/AudioTrack e lo spam Play/Pause in PiP!
         val liveSpeed = DefaultLivePlaybackSpeedControl.Builder()
-            .setFallbackMinPlaybackSpeed(0.98f)
-            .setFallbackMaxPlaybackSpeed(1.02f)
-            .setProportionalControlFactor(0.04f)
-            .setMaxLiveOffsetErrorMsForUnitSpeed(1_500L)
-            .setTargetLiveOffsetIncrementOnRebufferMs(2_000L)
+            .setFallbackMinPlaybackSpeed(1.0f)
+            .setFallbackMaxPlaybackSpeed(1.0f)
             .build()
         val msf = DefaultMediaSourceFactory(dsf, extractors)
             .setLoadErrorHandlingPolicy(loadErrorPolicy)
@@ -1772,11 +1766,18 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun onEnginePlayingChanged(isPlaying: Boolean, pausedByUser: Boolean) {
-        setPlayIcon(isPlaying)
+        // Non spammare l'animazione Play/Pause durante micro-buffering (quando playWhenReady è ancora true):
+        // mostra Pausa solo se l'utente ha davvero messo in pausa o lo stream è fermo!
+        val showAsPlaying = isPlaying || (currentUrl.isNotEmpty() && isActivePlayWanted() && isActiveBuffering())
+        setPlayIcon(showAsPlaying)
         updatePip()
         if (isPlaying) {
             ui.removeCallbacks(bufferingWatchdog)
             ui.removeCallbacks(stutterMarkRun)
+            ui.removeCallbacks(videoFreezeWatchdog)
+            lastVideoFramesCounter = player.videoDecoderCounters?.renderedOutputBufferCount ?: -1
+            lastVideoFreezeCheckAt = SystemClock.elapsedRealtime()
+            ui.postDelayed(videoFreezeWatchdog, 2_000L)
             wasPlayingCurrentUrl = true
             hadAnyPlaybackInSession = true
             behindLiveRetries = 0
@@ -1856,8 +1857,9 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun onEngineBufferingChanged(buffering: Boolean) {
-        spinner.visibility = if (buffering) View.VISIBLE else View.GONE
+        spinner.visibility = if (buffering && !inPip) View.VISIBLE else View.GONE
         playBtn.visibility = if (buffering) View.INVISIBLE else View.VISIBLE
+        if (!buffering) setPlayIcon(isActivePlaying() || isActivePlayWanted())
         if (buffering && currentUrl.isNotEmpty() && isActivePlayWanted()) {
             ui.removeCallbacks(clearErrorRun)
             ui.removeCallbacks(bufferingWatchdog)
@@ -2106,6 +2108,37 @@ class MainActivity : AppCompatActivity() {
 
     private val clearErrorRun = Runnable { setError("") }
 
+    // Rilevamento automatico video congelato con audio attivo (es. salto GOP sul server):
+    // se per 6 secondi consecutivi con isPlaying == true e traccia video presente il contatore
+    // renderedOutputBufferCount di MediaCodec non avanza di neanche 1 fotogramma, riaggancia pulito lo stream!
+    private var lastVideoFramesCounter = -1
+    private var lastVideoFreezeCheckAt = 0L
+
+    private val videoFreezeWatchdog = object : Runnable {
+        override fun run() {
+            if (currentUrl.isEmpty() || !isActivePlayWanted()) return
+            if (isActivePlaying() && statsVideoSize.isNotEmpty()) {
+                val rendered = player.videoDecoderCounters?.renderedOutputBufferCount ?: -1
+                val now = SystemClock.elapsedRealtime()
+                if (rendered >= 0) {
+                    if (rendered == lastVideoFramesCounter && lastVideoFreezeCheckAt > 0L && now - lastVideoFreezeCheckAt >= 6_000L) {
+                        statsLastEvent = "Video bloccato: riaggancio"
+                        lastVideoFramesCounter = -1
+                        lastVideoFreezeCheckAt = now
+                        startNow(currentUrl, triedHls)
+                        return
+                    } else if (rendered != lastVideoFramesCounter) {
+                        lastVideoFramesCounter = rendered
+                        lastVideoFreezeCheckAt = now
+                    }
+                }
+            } else {
+                lastVideoFreezeCheckAt = SystemClock.elapsedRealtime()
+            }
+            ui.postDelayed(this, 2_000L)
+        }
+    }
+
     private val bufferingWatchdog = Runnable {
         if (currentUrl.isNotEmpty() && isActivePlayWanted() && isActiveBuffering()) {
             handleLiveStreamDrop(null, endedByServer = false)
@@ -2114,6 +2147,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun cancelStreamRecovery() {
         ui.removeCallbacks(bufferingWatchdog)
+        ui.removeCallbacks(videoFreezeWatchdog)
         ui.removeCallbacks(stutterMarkRun)
         ui.removeCallbacks(clearErrorRun)
         reconnectRun?.let { ui.removeCallbacks(it) }
@@ -2512,21 +2546,19 @@ class MainActivity : AppCompatActivity() {
             useHls -> itemBuilder.setMimeType(MimeTypes.APPLICATION_M3U8)
             forceTsMime -> itemBuilder.setMimeType(MimeTypes.VIDEO_MP2T)
         }
-        // Punto di aggancio live vicino al tempo reale (~8s / ~12s / ~20s dal bordo live del server)
-        // con micro-stabilizzazione dolce 0.98x–1.02x per non accumulare ritardo e prevenire rebuffer
+        // Punto di aggancio live vicino al tempo reale (~10s / ~14s / ~22s dal bordo live del server)
+        // sempre a velocità costante 1.0x (niente speed-up né maxOffset stretti che svuotano il buffer!)
         if (useHls || isDash) {
-            val (targetMs, minOffsetMs, maxOffsetMs) = when (liveBufferKey()) {
-                "low" -> longArrayOf(8_000L, 5_000L, 14_000L)
-                "high" -> longArrayOf(20_000L, 12_000L, 28_000L)
-                else -> longArrayOf(12_000L, 7_500L, 18_000L)
+            val targetMs = when (liveBufferKey()) {
+                "low" -> 10_000L
+                "high" -> 22_000L
+                else -> 14_000L
             }
             itemBuilder.setLiveConfiguration(
                 MediaItem.LiveConfiguration.Builder()
                     .setTargetOffsetMs(targetMs)
-                    .setMinOffsetMs(minOffsetMs)
-                    .setMaxOffsetMs(maxOffsetMs)
-                    .setMinPlaybackSpeed(0.98f)
-                    .setMaxPlaybackSpeed(1.02f)
+                    .setMinPlaybackSpeed(1.0f)
+                    .setMaxPlaybackSpeed(1.0f)
                     .build()
             )
         }
@@ -2664,15 +2696,21 @@ class MainActivity : AppCompatActivity() {
 
     private fun pipParams(): PictureInPictureParams {
         val b = PictureInPictureParams.Builder().setAspectRatio(Rational(16, 9))
-        // Android 12+: entra da solo in PiP quando si esce dall'app mentre il canale è in riproduzione
+        // Android 12+: usa playWhenReady (non isPlaying!) così un micro-buffering non aggiorna
+        // continuamente setPictureInPictureParams in loop facendo lampeggiare il tasto Play/Pause in PiP!
         if (Build.VERSION.SDK_INT >= 31) {
-            b.setAutoEnterEnabled(pipSupported() && currentView === userView && isActivePlaying())
+            b.setAutoEnterEnabled(pipSupported() && currentView === userView && currentUrl.isNotEmpty() && isActivePlayWanted())
         }
         return b.build()
     }
 
+    private var lastPipAutoEnter: Boolean? = null
+
     private fun updatePip() {
         if (!pipSupported()) return
+        val wantAuto = currentView === userView && currentUrl.isNotEmpty() && isActivePlayWanted()
+        if (inPip || lastPipAutoEnter == wantAuto) return
+        lastPipAutoEnter = wantAuto
         try {
             setPictureInPictureParams(pipParams())
         } catch (_: Exception) {
@@ -2699,7 +2737,9 @@ class MainActivity : AppCompatActivity() {
         inPip = isInPictureInPictureMode
         if (inPip) {
             ui.removeCallbacks(hideRun)
+            controls.animate().cancel()
             controls.visibility = View.GONE
+            spinner.visibility = View.GONE
             refreshStatsOverlay()
         } else {
             // Se l'utente chiude la finestrella PiP con la X mentre era in un'altra app, l'activity
@@ -4437,9 +4477,9 @@ events:{onError:function(e){Native.onError(e.data)}}});}
     private val themeLabels = arrayOf("Chiaro", "Scuro", "Predefinito di sistema")
     private val bufferKeys = listOf("low", "balanced", "high")
     private val bufferLabels = arrayOf(
-        "Basso (minima latenza · ~8s)",
-        "Bilanciato (consigliato · ~12s)",
-        "Anti-lag (massima stabilità · ~20s)"
+        "Basso (minima latenza · ~10s)",
+        "Bilanciato (consigliato · ~14s)",
+        "Anti-lag (massima stabilità · ~22s)"
     )
     private fun liveBufferKey(): String = prefs.getString("live_buffer", "balanced") ?: "balanced"
 
