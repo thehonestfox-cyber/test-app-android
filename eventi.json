@@ -2959,40 +2959,9 @@
   "inter|genoa|13": "GfpNCfI5TkQ"
  },
  "sport": {
-  "aggiornato": "2026-11-29T00:41:21+01:00",
+  "aggiornato": "2026-11-29T07:00:17+01:00",
   "stato": "ok",
   "eventi": [
-   {
-    "t": "Liga Profesional: Velez Sarsfield-Independiente",
-    "c": "Calcio",
-    "s": "Liga Profesional",
-    "i": 1795906800000,
-    "d": 150,
-    "tv": [
-     "Sportitalia"
-    ]
-   },
-   {
-    "t": "Liga Profesional: Instituto-River Plate",
-    "c": "Calcio",
-    "s": "Liga Profesional",
-    "i": 1795914000000,
-    "d": 150,
-    "tv": [
-     "Sportitalia"
-    ]
-   },
-   {
-    "t": "Serie B: Empoli vs Verona",
-    "c": "Calcio",
-    "s": "Serie B",
-    "i": 1795915800000,
-    "d": 150,
-    "tv": [
-     "LAB Channel",
-     "DAZN Italia"
-    ]
-   },
    {
     "t": "MotoGP: Valencian Community Grand Prix - Warm Up",
     "c": "Motori",
@@ -3041,32 +3010,47 @@
     "i": 1795951800000,
     "d": 150,
     "tv": [
-     "CBS Sports Network",
-     "Paramount+",
-     "fuboTV",
-     "Peacock",
      "DAZN",
-     "DAZN Canada"
+     "DAZN Italia",
+     "DAZN1"
     ]
    },
    {
-    "t": "Serie C: Barletta-Inter U23",
+    "t": "Serie C: Barletta vs Inter II",
     "c": "Calcio",
     "s": "Serie C",
     "i": 1795951800000,
     "d": 150,
     "tv": [
-     "Sky Sport Calcio"
+     "Sky Sport 258",
+     "Sky Sport Calcio",
+     "SKY Go Italia",
+     "NOW TV"
     ]
    },
    {
-    "t": "Serie C: Spezia-Pineto",
+    "t": "Serie C: Spezia vs Pineto",
     "c": "Calcio",
     "s": "Serie C",
     "i": 1795951800000,
     "d": 150,
     "tv": [
-     "Sky Sport Mix"
+     "Sky Sport 257",
+     "Sky Sport Mix",
+     "SKY Go Italia",
+     "NOW TV"
+    ]
+   },
+   {
+    "t": "Serie C: Union ArzignanoChiampo vs Trento",
+    "c": "Calcio",
+    "s": "Serie C",
+    "i": 1795951800000,
+    "d": 150,
+    "tv": [
+     "Sky Sport 259",
+     "SKY Go Italia",
+     "NOW TV"
     ]
    },
    {
@@ -3140,38 +3124,63 @@
     ]
    },
    {
+    "t": "Serie C: Cittadella vs Pro Vercelli",
+    "c": "Calcio",
+    "s": "Serie C",
+    "i": 1795959000000,
+    "d": 150,
+    "tv": [
+     "Sky Sport 254",
+     "SKY Go Italia",
+     "NOW TV"
+    ]
+   },
+   {
+    "t": "Serie C: Juventus II vs Dolomiti Bellunesi",
+    "c": "Calcio",
+    "s": "Serie C",
+    "i": 1795959000000,
+    "d": 150,
+    "tv": [
+     "Sky Sport 256",
+     "SKY Go Italia",
+     "NOW TV"
+    ]
+   },
+   {
     "t": "Serie A: Sassuolo vs Napoli",
     "c": "Calcio",
     "s": "Serie A",
     "i": 1795960800000,
     "d": 150,
     "tv": [
-     "CBS Sports Network",
-     "Paramount+",
-     "fuboTV",
-     "Peacock",
      "DAZN",
-     "DAZN Canada"
+     "DAZN Italia",
+     "DAZN1"
     ]
    },
    {
-    "t": "Serie B: Modena-Padova",
+    "t": "Serie B: Modena vs Calcio Padova",
     "c": "Calcio",
     "s": "Serie B",
     "i": 1795960800000,
     "d": 150,
     "tv": [
-     "DAZN"
+     "LAB Channel",
+     "DAZN",
+     "DAZN Italia"
     ]
    },
    {
-    "t": "Serie B: Sudtirol-Mantova",
+    "t": "Serie B: Südtirol vs Mantova",
     "c": "Calcio",
     "s": "Serie B",
     "i": 1795960800000,
     "d": 150,
     "tv": [
-     "DAZN"
+     "LAB Channel",
+     "DAZN",
+     "DAZN Italia"
     ]
    },
    {
@@ -3229,13 +3238,15 @@
     ]
    },
    {
-    "t": "Serie B: Sampdoria-Cremonese",
+    "t": "Serie B: Sampdoria vs Cremonese",
     "c": "Calcio",
     "s": "Serie B",
     "i": 1795968900000,
     "d": 150,
     "tv": [
-     "DAZN"
+     "LAB Channel",
+     "DAZN",
+     "DAZN Italia"
     ]
    },
    {
@@ -3280,15 +3291,18 @@
     ]
    },
    {
-    "t": "Serie A: Roma-Monza",
+    "t": "Serie A: Roma vs Monza",
     "c": "Calcio",
     "s": "Serie A",
     "i": 1795971600000,
     "d": 150,
     "tv": [
-     "Sky",
+     "Sky Sport 251",
+     "Sky Sport Calcio",
      "DAZN",
-     "Sky Sport Calcio"
+     "DAZN Italia",
+     "SKY Go Italia",
+     "NOW TV"
     ]
    },
    {
@@ -3324,23 +3338,27 @@
     ]
    },
    {
-    "t": "Serie B: Arezzo-Pisa",
+    "t": "Serie B: Arezzo vs Pisa",
     "c": "Calcio",
     "s": "Serie B",
     "i": 1795977000000,
     "d": 150,
     "tv": [
-     "DAZN"
+     "LAB Channel",
+     "DAZN",
+     "DAZN Italia"
     ]
    },
    {
-    "t": "Serie A: Como-Juventus",
+    "t": "Serie A: Como vs Juventus",
     "c": "Calcio",
     "s": "Serie A",
     "i": 1795981500000,
     "d": 150,
     "tv": [
-     "DAZN"
+     "DAZN",
+     "DAZN Italia",
+     "DAZN1"
     ]
    },
    {
@@ -3427,6 +3445,18 @@
     ]
    },
    {
+    "t": "Serie A: Lecce vs Atalanta",
+    "c": "Calcio",
+    "s": "Serie A",
+    "i": 1796059800000,
+    "d": 150,
+    "tv": [
+     "DAZN",
+     "DAZN Italia",
+     "DAZN1"
+    ]
+   },
+   {
     "t": "Qualificazioni FIBA Mondiali: Francia-Svezia",
     "c": "Basket",
     "s": "Qualificazioni FIBA Mondiali",
@@ -3437,13 +3467,15 @@
     ]
    },
    {
-    "t": "Serie B: Catanzaro-Avellino",
+    "t": "Serie B: Catanzaro vs Avellino",
     "c": "Calcio",
     "s": "Serie B",
     "i": 1796067000000,
     "d": 150,
     "tv": [
-     "DAZN"
+     "LAB Channel",
+     "DAZN",
+     "DAZN Italia"
     ]
    },
    {
@@ -3474,8 +3506,8 @@
     "i": 1796070600000,
     "d": 150,
     "tv": [
-     "TeleXitos",
-     "DAZN"
+     "DAZN Italia",
+     "DAZN1"
     ]
    },
    {
@@ -3485,8 +3517,9 @@
     "i": 1796077800000,
     "d": 150,
     "tv": [
-     "TeleXitos",
-     "DAZN"
+     "DAZN",
+     "DAZN Italia",
+     "DAZN1"
     ]
    },
    {
