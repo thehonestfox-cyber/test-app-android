@@ -459,11 +459,11 @@ class MultiPlayerOverlay(
                 setMimeType(MimeTypes.APPLICATION_M3U8)
                 setLiveConfiguration(
                     MediaItem.LiveConfiguration.Builder()
-                        .setTargetOffsetMs(10_000L)
-                        .setMinOffsetMs(6_000L)
-                        .setMaxOffsetMs(18_000L)
+                        .setTargetOffsetMs(15_000L)
+                        .setMinOffsetMs(11_000L)
+                        .setMaxOffsetMs(24_000L)
                         .setMinPlaybackSpeed(0.98f)
-                        .setMaxPlaybackSpeed(1.04f)
+                        .setMaxPlaybackSpeed(1.03f)
                         .build()
                 )
             }
