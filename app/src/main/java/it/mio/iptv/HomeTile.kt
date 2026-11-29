@@ -349,7 +349,7 @@ class MenuButton(
 ) : PressTile(
     context, fillColor,
     context.resources.displayMetrics.density.let { dd ->
-        val big = 20 * dd
+        val big = 24 * dd
         val small = 4 * dd
         val top = if (first) big else small
         val bottom = if (last) big else small
@@ -362,19 +362,19 @@ class MenuButton(
 ) {
     init {
         contentDescription = label
-        minimumHeight = (60 * d).toInt()
+        minimumHeight = (62 * d).toInt()
         val row = LinearLayout(context).apply {
             gravity = Gravity.CENTER_VERTICAL
-            setPadding((24 * d).toInt(), (8 * d).toInt(), (16 * d).toInt(), (8 * d).toInt())
+            setPadding((22 * d).toInt(), (8 * d).toInt(), (16 * d).toInt(), (8 * d).toInt())
             addView(ImageView(context).apply {
                 setImageResource(iconRes)
                 imageTintList = ColorStateList.valueOf(textColor)
-            }, LinearLayout.LayoutParams((24 * d).toInt(), (24 * d).toInt()).apply {
+            }, LinearLayout.LayoutParams((22 * d).toInt(), (22 * d).toInt()).apply {
                 rightMargin = (16 * d).toInt()
             })
             addView(TextView(context).apply {
                 text = label
-                textSize = 14f
+                textSize = 15f
                 setTextColor(textColor)
                 typeface = mediumFont()
                 maxLines = 1
@@ -382,6 +382,83 @@ class MenuButton(
             }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         }
         addView(row, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT, Gravity.CENTER_VERTICAL))
+    }
+}
+
+/**
+ * Riga divisa in due pulsanti stile Echo Expressive:
+ * - a sinistra il pulsante principale (angoli sinistri arrotondati 28dp, destri 6dp);
+ * - a destra il pulsante azione rapida (angoli sinistri 6dp, destri 28dp).
+ */
+class SplitMenuMainButton(
+    context: Context,
+    iconRes: Int,
+    label: String,
+    fillColor: Int,
+    textColor: Int,
+    onTap: () -> Unit
+) : PressTile(
+    context, fillColor,
+    context.resources.displayMetrics.density.let { dd ->
+        val big = 28 * dd
+        val small = 6 * dd
+        floatArrayOf(big, small, small, big)
+    },
+    veilColor = if (isNight(context)) Color.WHITE else Color.BLACK,
+    veilStrength = if (isNight(context)) 0.14f else 0.10f,
+    onTap = onTap
+) {
+    init {
+        contentDescription = label
+        minimumHeight = (62 * d).toInt()
+        val row = LinearLayout(context).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding((22 * d).toInt(), (8 * d).toInt(), (16 * d).toInt(), (8 * d).toInt())
+            addView(ImageView(context).apply {
+                setImageResource(iconRes)
+                imageTintList = ColorStateList.valueOf(textColor)
+            }, LinearLayout.LayoutParams((22 * d).toInt(), (22 * d).toInt()).apply {
+                rightMargin = (16 * d).toInt()
+            })
+            addView(TextView(context).apply {
+                text = label
+                textSize = 15f
+                setTextColor(textColor)
+                typeface = mediumFont()
+                maxLines = 1
+                ellipsize = TextUtils.TruncateAt.END
+            }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        }
+        addView(row, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT, Gravity.CENTER_VERTICAL))
+    }
+}
+
+class SplitMenuActionButton(
+    context: Context,
+    iconRes: Int,
+    description: String,
+    fillColor: Int,
+    iconColor: Int,
+    onTap: () -> Unit
+) : PressTile(
+    context, fillColor,
+    context.resources.displayMetrics.density.let { dd ->
+        val big = 28 * dd
+        val small = 6 * dd
+        floatArrayOf(small, big, big, small)
+    },
+    veilColor = if (isNight(context)) Color.WHITE else Color.BLACK,
+    veilStrength = if (isNight(context)) 0.14f else 0.10f,
+    onTap = onTap
+) {
+    init {
+        contentDescription = description
+        minimumHeight = (62 * d).toInt()
+        minimumWidth = (64 * d).toInt()
+        addView(ImageView(context).apply {
+            setImageResource(iconRes)
+            imageTintList = ColorStateList.valueOf(iconColor)
+        }, LayoutParams((24 * d).toInt(), (24 * d).toInt(), Gravity.CENTER))
     }
 }
 

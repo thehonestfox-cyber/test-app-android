@@ -202,10 +202,13 @@ class MainActivity : AppCompatActivity() {
     private lateinit var listPanel: LinearLayout
     private lateinit var rightColumn: LinearLayout
     private lateinit var infoRow: LinearLayout
-    private lateinit var adminTabs: TabLayout
-    private lateinit var adminToolbar: MaterialToolbar
-    private lateinit var adminHeader: LinearLayout
-    private lateinit var adminScroll: ScrollView
+    private lateinit var adminTopTitle: TextView
+    private lateinit var adminTopDivider: View
+    private lateinit var adminHeroBox: LinearLayout
+    private lateinit var adminHeroIcon: ImageView
+    private lateinit var adminHeroTitle: TextView
+    private lateinit var adminNavFade: View
+    private lateinit var adminScroll: androidx.core.widget.NestedScrollView
     private var scrollToCat = -1
     private lateinit var nowTitle: TextView
     private lateinit var nowSub: TextView
@@ -311,9 +314,9 @@ class MainActivity : AppCompatActivity() {
             override fun handleOnBackPressed() {
                 when {
                     fullscreen -> setFullscreen(false)
-                    currentView === adminView && adminTab == 1 && adminEditing != null -> {
+                    currentView === adminView && adminTab == 2 && adminEditing != null -> {
                         adminEditing = null
-                        refreshAdmin()
+                        refreshAdmin(keepScroll = false)
                     }
                     currentView === userView -> leaveUser()
                     currentView !== homeView -> goHome()
@@ -334,7 +337,7 @@ class MainActivity : AppCompatActivity() {
         val saved = savedInstanceState
         when {
             saved != null && saved.getBoolean("admin") -> {
-                adminTab = saved.getInt("adminTab", 0)
+                adminTab = saved.getInt("adminTab", 1).coerceIn(0, 4)
                 adminEditing = saved.getString("adminEditing")
                 showAdmin(resetEditing = false, dir = NavDir.NONE)
             }
@@ -377,6 +380,10 @@ class MainActivity : AppCompatActivity() {
 
     private fun nightNow() = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
 
+    private fun fadedNavBarOn() = prefs.getBoolean("faded_nav_bar", true)
+    private fun customAccentOn() = prefs.getBoolean("custom_accent", false)
+    private fun customAccentKey(): String = prefs.getString("accent_key", "blue") ?: "blue"
+
     // Allinea colori di finestra, status bar (orologio/icone) e navigation bar sia all'avvio sia in fullscreen:
     // - Nel tema chiaro l'orologio e le icone diventano scuri (isAppearanceLightStatusBars = true) così si leggono sempre!
     // - Durante lo streaming fullscreen forza sfondo nero puro anche nell'area del cutout/fotocamera (zero riga bianca).
@@ -384,12 +391,12 @@ class MainActivity : AppCompatActivity() {
     private fun syncSystemBarsChrome() {
         val night = nightNow() == Configuration.UI_MODE_NIGHT_YES
         val bg = if (fullscreen) Color.BLACK else c(android.R.attr.colorBackground)
-        val statusBg = if (fullscreen) Color.BLACK else c(MR.attr.colorSurfaceContainerLowest)
+        val statusBg = if (fullscreen) Color.BLACK else if (currentView === adminView) bg else c(MR.attr.colorSurfaceContainerLowest)
         window.setBackgroundDrawable(ColorDrawable(bg))
         if (::root.isInitialized) root.setBackgroundColor(bg)
         if (::userView.isInitialized) userView.setBackgroundColor(bg)
         window.statusBarColor = statusBg
-        window.navigationBarColor = bg
+        window.navigationBarColor = if (!fullscreen && fadedNavBarOn()) Color.TRANSPARENT else bg
         if (Build.VERSION.SDK_INT >= 29) {
             window.isStatusBarContrastEnforced = false
             window.isNavigationBarContrastEnforced = false
@@ -420,6 +427,7 @@ class MainActivity : AppCompatActivity() {
         // (confrontarle dopo faceva sempre cadere nel "else" e riportava alla home).
         screenTransition.cancelAll()
         val wasAdmin = currentView === adminView
+        val prevAdminScrollY = if (wasAdmin && ::adminScroll.isInitialized) adminScroll.scrollY else 0
         val wasCompletaHub = currentView === completaHubView
         val wasUser = currentView === userView
         val section = userSection
@@ -431,14 +439,16 @@ class MainActivity : AppCompatActivity() {
         buildCompletaHub()
         buildUser()
         buildAdmin()
-        syncSystemBarsChrome()
         lastLand = null
         when {
             wasAdmin -> {
                 applyAdminLayout()
-                adminTabs.getTabAt(adminTab)?.select()
-                refreshAdmin()
+                refreshAdmin(keepScroll = true)
                 show(adminView, NavDir.NONE)
+                adminScroll.post {
+                    adminScroll.scrollTo(0, prevAdminScrollY)
+                    syncAdminCollapse(prevAdminScrollY)
+                }
             }
             wasCompletaHub -> showCompletaHub(dir = NavDir.NONE)
             // sezione/lista che stavi guardando: stessa sezione, stesso canale in riproduzione (il player non si ferma)
@@ -448,6 +458,7 @@ class MainActivity : AppCompatActivity() {
                 show(homeView, NavDir.NONE)
             }
         }
+        syncSystemBarsChrome()
     }
 
     // Tema dell'app: "system" (come il telefono), "light" o "dark"
@@ -461,6 +472,17 @@ class MainActivity : AppCompatActivity() {
     private fun pitchBlackOn() = prefs.getBoolean("pitch_black", false)
 
     private fun applyColorOverlays() {
+        if (customAccentOn()) {
+            val styleRes = when (customAccentKey()) {
+                "lavender" -> R.style.ThemeOverlay_IPTV_AccentLavender
+                "emerald" -> R.style.ThemeOverlay_IPTV_AccentEmerald
+                "amber" -> R.style.ThemeOverlay_IPTV_AccentAmber
+                "rose" -> R.style.ThemeOverlay_IPTV_AccentRose
+                "teal" -> R.style.ThemeOverlay_IPTV_AccentTeal
+                else -> R.style.ThemeOverlay_IPTV_AccentBlue
+            }
+            theme.applyStyle(styleRes, true)
+        }
         if (pitchBlackOn() && nightNow() == Configuration.UI_MODE_NIGHT_YES) {
             theme.applyStyle(R.style.ThemeOverlay_IPTV_PitchBlack, true)
         }
@@ -541,6 +563,7 @@ class MainActivity : AppCompatActivity() {
         val outgoing = currentView
         currentView = v
         updatePip()
+        syncSystemBarsChrome()
         val animateUserSurface = dir != NavDir.NONE && (outgoing === userView || (v === userView && currentChannel == null))
         screenTransition.transition(
             outgoing = outgoing,
@@ -956,17 +979,20 @@ class MainActivity : AppCompatActivity() {
 
     // ---------- Menu (pulsante in alto a destra della home) ----------
 
-    // Scheda che sale dal basso a metà schermo; con uno swipe verso l'alto si apre a tutto schermo
+    // Scheda che sale dal basso a metà schermo (stile Echo Expressive); con uno swipe verso l'alto si apre a tutto schermo
     private fun showMenu() {
         val dialog = com.google.android.material.bottomsheet.BottomSheetDialog(this)
         val buttonColor = ContextCompat.getColor(this, R.color.pez_menu_button)
         val sheetColor = ContextCompat.getColor(this, R.color.pez_menu_sheet)
+        val accentBtnColor = ContextCompat.getColor(this, R.color.pez_menu_accent)
+        val onAccentBtnColor = ContextCompat.getColor(this, R.color.pez_menu_on_accent)
         val onC = c(MR.attr.colorOnSurface)
+        val subC = c(MR.attr.colorOnSurfaceVariant)
         val side = dp(24)   // margine laterale di tutto il menu
-        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val menuRoot = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
 
-        // "x" per chiudere: area di click piccola (32dp); il tratto della x sta sullo stesso filo del titolo
-        root.addView(ImageButton(this).apply {
+        // "x" per chiudere in alto a sinistra
+        menuRoot.addView(ImageButton(this).apply {
             setImageResource(R.drawable.ic_close)
             imageTintList = ColorStateList.valueOf(onC)
             scaleType = ImageView.ScaleType.FIT_CENTER
@@ -976,70 +1002,203 @@ class MainActivity : AppCompatActivity() {
             setOnClickListener { dialog.dismiss() }
         }, LinearLayout.LayoutParams(dp(32), dp(32)).apply {
             topMargin = dp(16)
-            marginStart = side - dp(9)
+            marginStart = side - dp(6)
         })
 
-        // solo nome dell'app e icona a destra, centrata in verticale sul testo
-        root.addView(LinearLayout(this).apply {
+        // Nome dell'app + sottotitolo a sinistra, icona circolare a destra
+        val headerTexts = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(tv("PEZ8", 30f, onC, false))
+            addView(tv("Semplicemente un lettore IPTV.", 14f, subC).apply {
+                setPadding(0, dp(4), 0, 0)
+            })
+        }
+        menuRoot.addView(LinearLayout(this).apply {
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(side, dp(16), side, dp(24))
-            addView(tv("PEZ8", 32f, onC, true), LinearLayout.LayoutParams(0, WRAP, 1f))
+            setPadding(side, dp(14), side, dp(22))
+            addView(headerTexts, LinearLayout.LayoutParams(0, WRAP, 1f).apply {
+                marginEnd = dp(12)
+            })
             addView(ImageView(context).apply {
                 setImageResource(R.mipmap.ic_launcher)
                 outlineProvider = object : ViewOutlineProvider() {
                     override fun getOutline(view: View, outline: android.graphics.Outline) {
-                        outline.setRoundRect(0, 0, view.width, view.height, dp(20).toFloat())
+                        outline.setOval(0, 0, view.width, view.height)
                     }
                 }
                 clipToOutline = true
             }, LinearLayout.LayoutParams(dp(64), dp(64)))
         }, LinearLayout.LayoutParams(MATCH, WRAP))
 
-        // linea sotto l'intestazione
-        root.addView(View(this).apply { setBackgroundColor(c(MR.attr.colorOutlineVariant)) },
+        // Linea sottile sotto l'intestazione
+        menuRoot.addView(View(this).apply { setBackgroundColor(c(MR.attr.colorOutlineVariant)) },
             LinearLayout.LayoutParams(MATCH, dp(1)))
 
         val list = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(0, dp(24), 0, dp(32))
+            setPadding(0, dp(22), 0, dp(40))
         }
-        // titolo del gruppo rientrato di 20dp rispetto ai pulsanti, con aria sotto
+
+        fun openCategory(tab: Int) {
+            dialog.dismiss()
+            adminTab = tab
+            showAdmin()
+        }
+
+        // Gruppo 1: Impostazioni (Lettore / Aspetto e stile / Altro)
         list.addView(tv("Impostazioni", 14f, onC, true).apply {
-            setPadding(side + dp(20), 0, side, dp(16))
+            setPadding(side + dp(18), 0, side, dp(14))
         }, LinearLayout.LayoutParams(MATCH, WRAP))
 
-        val items = listOf(
-            Triple(R.drawable.ic_settings, "Generali", 0),
-            Triple(R.drawable.ic_person, "Admin", 1)
+        val settingsGroup = listOf(
+            Triple(R.drawable.ic_play_circle, "Lettore", 0),
+            Triple(R.drawable.ic_palette, "Aspetto e stile", 1),
+            Triple(R.drawable.ic_more_horiz, "Altro", 2)
         )
-        items.forEachIndexed { i, (icon, label, tab) ->
+        settingsGroup.forEachIndexed { i, (icon, label, tab) ->
             list.addView(
-                MenuButton(this, icon, label, buttonColor, onC, i == 0, i == items.lastIndex) {
-                    dialog.dismiss()
-                    adminTab = tab
-                    showAdmin()
+                MenuButton(this, icon, label, buttonColor, onC, i == 0, i == settingsGroup.lastIndex) {
+                    openCategory(tab)
                 },
                 LinearLayout.LayoutParams(MATCH, WRAP).apply {
-                    // 4dp di distanza tra un pulsante e l'altro
                     setMargins(side, if (i == 0) 0 else dp(4), side, 0)
                 }
             )
         }
-        root.addView(androidx.core.widget.NestedScrollView(this).apply { addView(list) }, lp(0, 1f))
 
-        dialog.setContentView(root)
+        // Righe divise stile Echo Expressive: Sezioni + ingranaggio, Playlist + pulsante "+"
+        fun addSplitRow(
+            topMarginDp: Int,
+            mainIcon: Int,
+            mainLabel: String,
+            onMain: () -> Unit,
+            actionIcon: Int,
+            actionDesc: String,
+            actionFill: Int,
+            actionTint: Int,
+            onAction: () -> Unit
+        ) {
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                addView(
+                    SplitMenuMainButton(context, mainIcon, mainLabel, buttonColor, onC, onMain),
+                    LinearLayout.LayoutParams(0, WRAP, 1f)
+                )
+                addView(
+                    SplitMenuActionButton(context, actionIcon, actionDesc, actionFill, actionTint, onAction),
+                    LinearLayout.LayoutParams(dp(68), WRAP).apply { marginStart = dp(4) }
+                )
+            }
+            list.addView(row, LinearLayout.LayoutParams(MATCH, WRAP).apply {
+                setMargins(side, dp(topMarginDp), side, 0)
+            })
+        }
+
+        addSplitRow(
+            topMarginDp = 18,
+            mainIcon = R.drawable.ic_sec_home,
+            mainLabel = "Sezioni",
+            onMain = { openCategory(2) },
+            actionIcon = R.drawable.ic_settings,
+            actionDesc = "Nuova sezione",
+            actionFill = buttonColor,
+            actionTint = subC,
+            onAction = {
+                dialog.dismiss()
+                adminTab = 2
+                showAdmin()
+                ui.post { sectionDialog(null) }
+            }
+        )
+
+        addSplitRow(
+            topMarginDp = 16,
+            mainIcon = R.drawable.ic_sec_library,
+            mainLabel = "Playlist",
+            onMain = { openCategory(3) },
+            actionIcon = R.drawable.ic_add_circle,
+            actionDesc = "Aggiungi playlist",
+            actionFill = accentBtnColor,
+            actionTint = onAccentBtnColor,
+            onAction = {
+                dialog.dismiss()
+                adminTab = 3
+                showAdmin()
+                ui.post { addPlaylistDialog() }
+            }
+        )
+
+        // Gruppo 2 (visibile scorrendo verso l'alto a tutto schermo): Informazioni
+        list.addView(tv("Informazioni", 14f, onC, true).apply {
+            setPadding(side + dp(18), dp(22), side, dp(14))
+        }, LinearLayout.LayoutParams(MATCH, WRAP))
+
+        val buildNum = try { packageManager.getPackageInfo(packageName, 0).longVersionCode } catch (_: Exception) { 0L }
+        val infoGroup = listOf<Triple<Int, String, () -> Unit>>(
+            Triple(R.drawable.ic_translate, "Lingua: Italiano") {
+                dialog.dismiss()
+                toast("Lingua attiva: Italiano")
+            },
+            Triple(R.drawable.ic_info, "Guida") {
+                dialog.dismiss()
+                showGuideDialog()
+            },
+            Triple(R.drawable.ic_refresh, if (buildNum > 0L) "Aggiornamenti · build $buildNum" else "Aggiornamenti") {
+                dialog.dismiss()
+                toast("Controllo aggiornamenti…")
+                Updater.check(this, manual = true)
+            },
+            Triple(R.drawable.ic_person, "Informazioni app") {
+                dialog.dismiss()
+                openCategory(4)
+            }
+        )
+        infoGroup.forEachIndexed { i, (icon, label, action) ->
+            list.addView(
+                MenuButton(this, icon, label, buttonColor, onC, i == 0, i == infoGroup.lastIndex, action),
+                LinearLayout.LayoutParams(MATCH, WRAP).apply {
+                    setMargins(side, if (i == 0) 0 else dp(4), side, 0)
+                }
+            )
+        }
+
+        menuRoot.addView(androidx.core.widget.NestedScrollView(this).apply {
+            isVerticalScrollBarEnabled = false
+            addView(list)
+        }, lp(0, 1f))
+
+        dialog.setContentView(menuRoot)
         dialog.setOnShowListener {
             val sheet = dialog.findViewById<FrameLayout>(MR.id.design_bottom_sheet) ?: return@setOnShowListener
             sheet.layoutParams = sheet.layoutParams.apply { height = ViewGroup.LayoutParams.MATCH_PARENT }
-            sheet.backgroundTintList = ColorStateList.valueOf(sheetColor)
+            sheet.background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                val r = dp(28).toFloat()
+                cornerRadii = floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f)
+                setColor(sheetColor)
+            }
             dialog.behavior.apply {
                 isFitToContents = false
-                halfExpandedRatio = if (isTelevision()) 0.9f else 0.6f   // su TV lo schermo è basso: sale di più
+                halfExpandedRatio = if (isTelevision()) 0.90f else 0.72f
                 skipCollapsed = true
                 state = com.google.android.material.bottomsheet.BottomSheetBehavior.STATE_HALF_EXPANDED
             }
         }
         dialog.show()
+    }
+
+    private fun showGuideDialog() {
+        MaterialAlertDialogBuilder(this)
+            .setTitle("Guida rapida")
+            .setMessage(
+                "• Home: tocca una sezione per guardare canali o eventi live, oppure apri Completa per sfogliare le playlist.\n\n" +
+                "• Menu Impostazioni (in alto a destra): scorri verso l'alto per espanderlo a tutto schermo.\n\n" +
+                "• Aspetto e stile: scegli il tema, un colore personalizzato, il nero profondo AMOLED e la barra sfumata.\n\n" +
+                "• Playlist e Sezioni: usa il tasto + per aggiungere subito una playlist M3U o creare sezioni personalizzate."
+            )
+            .setPositiveButton("Chiudi", null)
+            .show()
     }
 
     // Android TV / box con telecomando
@@ -4077,55 +4236,126 @@ events:{onError:function(e){Native.onError(e.data)}}});}
             ring(24)
         }
 
+    // Categorie Impostazioni stile Echo Expressive:
+    // 0 = Lettore, 1 = Aspetto e stile, 2 = Altro (sezioni + sorgenti auto), 3 = Playlist, 4 = Informazioni app
+    private fun adminCategoryMeta(): Pair<Int, String> = when (adminTab) {
+        0 -> R.drawable.ic_play_circle to "Lettore"
+        1 -> R.drawable.ic_palette to "Aspetto e stile"
+        2 -> if (adminEditing != null) {
+            val sec = Sections.load(prefs).firstOrNull { it.id == adminEditing }
+            (if (sec != null) Sections.iconRes(sec.icon) else R.drawable.ic_sec_home) to (sec?.name ?: "Sezione")
+        } else R.drawable.ic_more_horiz to "Altro"
+        3 -> R.drawable.ic_sec_library to "Playlist"
+        else -> R.drawable.ic_info to "Informazioni"
+    }
+
+    private fun syncAdminCollapse(scrollY: Int) {
+        if (!::adminHeroBox.isInitialized) return
+        val maxCollapse = dp(128).toFloat().coerceAtLeast(1f)
+        val p = (scrollY / maxCollapse).coerceIn(0f, 1f)
+        // L'icona grande e il titolo grande sfumano e salgono mentre la barra compatta compare
+        adminHeroBox.alpha = (1f - p * 1.35f).coerceIn(0f, 1f)
+        adminHeroBox.translationY = -scrollY * 0.25f
+        val compactAlpha = ((p - 0.55f) / 0.45f).coerceIn(0f, 1f)
+        adminTopTitle.alpha = compactAlpha
+        adminTopDivider.alpha = compactAlpha
+    }
+
+    private fun updateAdminNavFade() {
+        if (!::adminNavFade.isInitialized) return
+        val bg = c(android.R.attr.colorBackground)
+        adminNavFade.background = GradientDrawable(
+            GradientDrawable.Orientation.TOP_BOTTOM,
+            intArrayOf(bg and 0x00FFFFFF, bg)
+        )
+        adminNavFade.visibility = if (fadedNavBarOn()) View.VISIBLE else View.GONE
+    }
+
     private fun buildAdmin() {
-        adminToolbar = MaterialToolbar(this).apply {
-            title = "Impostazioni"
-            setBackgroundColor(c(MR.attr.colorSurfaceContainerLowest))
-            setNavigationIcon(R.drawable.ic_back)
-            setNavigationIconTint(c(MR.attr.colorOnSurface))
-            setContentInsetStartWithNavigation(0)   // la punta della freccia sta sul filo dei 16dp, come il testo
-            setTitleTextColor(c(MR.attr.colorOnSurface))
-            setNavigationOnClickListener { adminBack() }
+        val bg = c(android.R.attr.colorBackground)
+        val onC = c(MR.attr.colorOnSurface)
+
+        val backBtn = iconBtn(R.drawable.ic_back, onC, dp(12), null) { adminBack() }.apply {
+            contentDescription = "Indietro"
         }
-        adminTabs = TabLayout(this).apply {
-            tabGravity = TabLayout.GRAVITY_FILL
-            setBackgroundColor(c(MR.attr.colorSurfaceContainerLowest))
-            addTab(newTab().setText("Generali"))
-            addTab(newTab().setText("Admin"))
-            addOnTabSelectedListener(object : TabLayout.OnTabSelectedListener {
-                override fun onTabSelected(tab: TabLayout.Tab?) {
-                    adminTab = tab?.position ?: 0
-                    refreshAdmin()
-                }
-                override fun onTabUnselected(tab: TabLayout.Tab?) {}
-                override fun onTabReselected(tab: TabLayout.Tab?) {}
-            })
+        adminTopTitle = tv("Aspetto e stile", 22f, onC, false).apply {
+            alpha = 0f
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
         }
-        adminHeader = LinearLayout(this)
+        val topBar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setBackgroundColor(bg)
+            setPadding(dp(8), dp(4), dp(16), dp(4))
+            minimumHeight = dp(56)
+            addView(backBtn, LinearLayout.LayoutParams(dp(48), dp(48)))
+            addView(adminTopTitle, LinearLayout.LayoutParams(0, WRAP, 1f).apply { marginStart = dp(12) })
+        }
+        adminTopDivider = View(this).apply {
+            setBackgroundColor(c(MR.attr.colorOutlineVariant))
+            alpha = 0f
+        }
+
+        adminHeroIcon = ImageView(this).apply {
+            setImageResource(R.drawable.ic_palette)
+            imageTintList = ColorStateList.valueOf(onC)
+        }
+        adminHeroTitle = tv("Aspetto e stile", 34f, onC, false).apply {
+            setPadding(0, dp(20), 0, 0)
+        }
+        adminHeroBox = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(24), dp(18), dp(24), dp(24))
+            addView(adminHeroIcon, LinearLayout.LayoutParams(dp(48), dp(48)))
+            addView(adminHeroTitle, LinearLayout.LayoutParams(MATCH, WRAP))
+        }
+
         adminList = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(16), dp(8), dp(16), dp(96))
+            setPadding(dp(16), 0, dp(16), dp(96))
         }
-        adminScroll = ScrollView(this).apply { scrollbar(); addView(adminList) }
-        fab = ExtendedFloatingActionButton(this).apply {
-            text = "Nuova sezione"
-            setIconResource(R.drawable.ic_add)
-            setOnClickListener {
-                when {
-                    adminTab != 1 -> {}
-                    adminEditing == null -> sectionDialog(null)
-                    else -> categoryDialog(null)
-                }
+
+        val scrollContent = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(adminHeroBox, LinearLayout.LayoutParams(MATCH, WRAP))
+            addView(adminList, LinearLayout.LayoutParams(MATCH, WRAP))
+        }
+
+        adminScroll = androidx.core.widget.NestedScrollView(this).apply {
+            scrollbar()
+            isFillViewport = true
+            addView(scrollContent, ViewGroup.LayoutParams(MATCH, WRAP))
+            setOnScrollChangeListener { _, _, scrollY, _, _ ->
+                syncAdminCollapse(scrollY)
             }
         }
+
+        fab = ExtendedFloatingActionButton(this).apply {
+            text = "Nuova categoria"
+            setIconResource(R.drawable.ic_add)
+            setOnClickListener {
+                if (adminTab == 2 && adminEditing != null) categoryDialog(null)
+            }
+        }
+
         val column = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            addView(adminHeader, LinearLayout.LayoutParams(MATCH, WRAP))
+            addView(topBar, LinearLayout.LayoutParams(MATCH, WRAP))
+            addView(adminTopDivider, LinearLayout.LayoutParams(MATCH, dp(1)))
             addView(adminScroll, lp(0, 1f))
         }
+
+        adminNavFade = View(this).apply {
+            isClickable = false
+            isFocusable = false
+        }
+        updateAdminNavFade()
+
         adminView = FrameLayout(this).apply {
-            setBackgroundColor(c(android.R.attr.colorBackground))
+            setBackgroundColor(bg)
             addView(column, FrameLayout.LayoutParams(MATCH, MATCH))
+            addView(adminNavFade, FrameLayout.LayoutParams(MATCH, dp(36), Gravity.BOTTOM))
             addView(fab, FrameLayout.LayoutParams(WRAP, WRAP, Gravity.BOTTOM or Gravity.END).apply {
                 setMargins(0, 0, dp(16), dp(16))
             })
@@ -4133,36 +4363,47 @@ events:{onError:function(e){Native.onError(e.data)}}});}
         applyAdminLayout()
     }
 
-    // Barra del titolo e schede una sopra l'altra, uguale in verticale e in orizzontale.
     private fun applyAdminLayout() {
-        adminHeader.removeAllViews()
-        adminHeader.orientation = LinearLayout.VERTICAL
-        adminHeader.addView(adminToolbar, LinearLayout.LayoutParams(MATCH, WRAP))
-        adminHeader.addView(adminTabs, LinearLayout.LayoutParams(MATCH, WRAP))
+        val (iconRes, titleText) = adminCategoryMeta()
+        if (::adminHeroIcon.isInitialized) {
+            adminHeroIcon.setImageResource(iconRes)
+            adminHeroTitle.text = titleText
+            adminTopTitle.text = titleText
+        }
+        updateAdminNavFade()
     }
 
     private fun showAdmin(resetEditing: Boolean = true, dir: NavDir = NavDir.FORWARD) {
-        applyAdminLayout()
         if (resetEditing) adminEditing = null
-        adminTabs.getTabAt(adminTab)?.select()
-        refreshAdmin()
+        applyAdminLayout()
+        refreshAdmin(keepScroll = false)
         show(adminView, dir)
     }
 
-    private fun refreshAdmin() {
+    private fun refreshAdmin(keepScroll: Boolean = true) {
+        applyAdminLayout()
+        val prevY = if (keepScroll && ::adminScroll.isInitialized) adminScroll.scrollY else 0
         adminList.removeAllViews()
         // Il pulsante flottante serve solo dentro una sezione (nuova categoria)
-        fab.visibility = if (adminTab == 1 && adminEditing != null) View.VISIBLE else View.GONE
-        if (adminTab == 0) {
-            refreshGeneral()
-        } else if (adminEditing == null) {
-            refreshSections()
-            refreshPlaylists()
-        } else {
-            fab.text = "Nuova categoria"
-            refreshFeatured()
+        fab.visibility = if (adminTab == 2 && adminEditing != null) View.VISIBLE else View.GONE
+        when {
+            adminTab == 0 -> refreshPlayerSettings()
+            adminTab == 1 -> refreshAppearanceSettings()
+            adminTab == 2 && adminEditing != null -> {
+                fab.text = "Nuova categoria"
+                refreshFeatured()
+            }
+            adminTab == 2 -> refreshOtherSettings()
+            adminTab == 3 -> refreshPlaylists()
+            else -> refreshAboutSettings()
         }
         linkRows(adminList)
+        if (!keepScroll && ::adminScroll.isInitialized) {
+            adminScroll.scrollTo(0, 0)
+            syncAdminCollapse(0)
+        } else if (::adminScroll.isInitialized) {
+            syncAdminCollapse(prevY)
+        }
     }
 
     private fun hasFocusable(v: View): Boolean =
@@ -4207,59 +4448,61 @@ events:{onError:function(e){Native.onError(e.data)}}});}
 
     // Torna indietro: dalla gestione di una sezione all'elenco, altrimenti alla home
     private fun adminBack() {
-        if (adminTab == 1 && adminEditing != null) {
+        if (adminTab == 2 && adminEditing != null) {
             adminEditing = null
-            refreshAdmin()
+            refreshAdmin(keepScroll = false)
         } else goHome()
     }
 
     // --- Tab Admin: elenco delle sezioni della home ---
 
     private fun refreshSections() {
-        adminList.addView(tv("Sezioni della home", 20f, c(MR.attr.colorOnSurface), true).apply {
-            setPadding(dp(4), dp(4), 0, dp(4))
-        })
-        adminList.addView(
-            tv(
-                "Tocca una sezione per gestire categorie e canali. Con l'icona di condivisione la mandi a tutti quelli che hanno l'app; con la matita cambi nome, icona, descrizione e tipo; tenendo premuto la sposti su o giù.",
-                13f, c(MR.attr.colorOnSurfaceVariant)
-            ).apply { setPadding(dp(4), 0, dp(4), dp(8)) }
-        )
-        adminList.addView(addButton("Nuova sezione") { sectionDialog(null) }, LinearLayout.LayoutParams(WRAP, WRAP))
-        val sections = Sections.load(prefs)
-        if (sections.isEmpty()) {
-            adminList.addView(
-                tv("Nessuna sezione. Creane una con \"Nuova sezione\".", 14f, c(MR.attr.colorOnSurfaceVariant))
-                    .apply { setPadding(dp(4), dp(16), dp(4), 0) }
+        val sectionCard = expressiveCard {
+            addView(expressiveSectionHeader("Sezioni della home"))
+            addView(
+                tv(
+                    "Tocca una sezione per gestire categorie e canali. Con l'icona di condivisione la mandi a tutti quelli che hanno l'app; con la matita cambi nome, icona, descrizione e tipo; tenendo premuto la sposti su o giù.",
+                    13f, c(MR.attr.colorOnSurfaceVariant)
+                ).apply { setPadding(dp(4), 0, dp(4), dp(12)) }
             )
+            addView(addButton("Nuova sezione") { sectionDialog(null) }, LinearLayout.LayoutParams(WRAP, WRAP))
+            val sections = Sections.load(prefs)
+            if (sections.isEmpty()) {
+                addView(
+                    tv("Nessuna sezione. Creane una con \"Nuova sezione\".", 14f, c(MR.attr.colorOnSurfaceVariant))
+                        .apply { setPadding(dp(4), dp(16), dp(4), 0) }
+                )
+            }
+            sections.forEachIndexed { i, sec ->
+                val secCats = Featured.load(prefs, sec.id)
+                val n = secCats.sumOf { c0 ->
+                    if (sec.isLive && LiveFixtures.isAuto(c0.name)) autoEvents[c0.name]?.size ?: 0 else c0.channels.size
+                }
+                val del = {
+                    confirmDelete("La sezione \"${sec.name}\" e tutti i suoi canali") { deleteSection(sec.id) }
+                }
+                val unit = if (sec.isLive) "eventi" else "canali"
+                val count = "$n $unit"
+                val shared = SharedSections.isShared(prefs, sec.id)
+                val base = if (sec.description.isBlank()) count else "${sec.description} · $count"
+                val sub = if (shared) "$base · condivisa" else base
+                val card = itemCard(
+                    title = sec.name, sub = sub, selected = false,
+                    onClick = { adminEditing = sec.id; refreshAdmin(keepScroll = false) },
+                    onEdit = { sectionDialog(i) },
+                    onDelete = del,
+                    onShare = { shareSection(sec) },
+                    shareActive = shared
+                )
+                card.setOnLongClickListener {
+                    showMoveMenu(card, i, sections.size) { d -> moveSection(i, d) }
+                    true
+                }
+                addView(card)
+            }
         }
-        sections.forEachIndexed { i, sec ->
-            val secCats = Featured.load(prefs, sec.id)
-            val n = secCats.sumOf { c0 ->
-                if (sec.isLive && LiveFixtures.isAuto(c0.name)) autoEvents[c0.name]?.size ?: 0 else c0.channels.size
-            }
-            val del = {
-                confirmDelete("La sezione \"${sec.name}\" e tutti i suoi canali") { deleteSection(sec.id) }
-            }
-            val unit = if (sec.isLive) "eventi" else "canali"
-            val count = "$n $unit"
-            val shared = SharedSections.isShared(prefs, sec.id)
-            val base = if (sec.description.isBlank()) count else "${sec.description} · $count"
-            val sub = if (shared) "$base · condivisa" else base
-            val card = itemCard(
-                title = sec.name, sub = sub, selected = false,
-                onClick = { adminEditing = sec.id; refreshAdmin() },
-                onEdit = { sectionDialog(i) },
-                onDelete = del,
-                onShare = { shareSection(sec) },
-                shareActive = shared
-            )
-            card.setOnLongClickListener {
-                showMoveMenu(card, i, sections.size) { d -> moveSection(i, d) }
-                true
-            }
-            adminList.addView(card)
-        }
+        adminList.addView(sectionCard)
+        linkRows(sectionCard)
     }
 
     // Menu del tocco prolungato: sposta l'elemento di una posizione su o giù (total = quanti elementi ci sono)
@@ -4471,10 +4714,18 @@ events:{onError:function(e){Native.onError(e.data)}}});}
         return grid
     }
 
-    // --- Tab Generali: aspetto dell'app ---
+    // --- Categorie impostazioni Expressive (Lettore / Aspetto e stile / Altro / Informazioni) ---
 
     private val themeKeys = listOf("light", "dark", "system")
-    private val themeLabels = arrayOf("Chiaro", "Scuro", "Predefinito di sistema")
+    private val themeLabels = arrayOf("Chiaro", "Scuro", "Sistema")
+    private val accentSwatches = listOf(
+        Triple("blue", "Blu cielo", 0xFFAFC6FF.toInt()),
+        Triple("lavender", "Lavanda", 0xFFD7BAFB.toInt()),
+        Triple("emerald", "Smeraldo", 0xFF92D5AB.toInt()),
+        Triple("amber", "Ambra", 0xFFF8BD48.toInt()),
+        Triple("rose", "Rosa", 0xFFFFB1C0.toInt()),
+        Triple("teal", "Turchese", 0xFF80D4DC.toInt())
+    )
     private val bufferKeys = listOf("low", "balanced", "high")
     private val bufferLabels = arrayOf(
         "Basso (minima latenza · ~10s)",
@@ -4483,47 +4734,343 @@ events:{onError:function(e){Native.onError(e.data)}}});}
     )
     private fun liveBufferKey(): String = prefs.getString("live_buffer", "balanced") ?: "balanced"
 
-    private fun refreshGeneral() {
+    // Contenitore arrotondato Expressive (28dp) stile Echo Expressive
+    private fun expressiveCard(build: LinearLayout.() -> Unit): LinearLayout {
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = GradientDrawable().apply {
+                cornerRadius = dp(28).toFloat()
+                setColor(ContextCompat.getColor(context, R.color.pez_settings_card))
+            }
+            outlineProvider = ViewOutlineProvider.BACKGROUND
+            clipToOutline = true
+            setPadding(dp(20), dp(22), dp(20), dp(22))
+            layoutParams = LinearLayout.LayoutParams(MATCH, WRAP).apply {
+                bottomMargin = dp(16)
+            }
+            build()
+        }
+    }
+
+    // Intestazione sezione interna (es. "Colori", "Riproduzione") in colore d'accento
+    private fun expressiveSectionHeader(title: String): TextView {
+        val accentCol = if (customAccentOn()) {
+            c(androidx.appcompat.R.attr.colorPrimary)
+        } else {
+            // Anche senza accento personalizzato usa un azzurro morbido leggibile in stile Echo Expressive
+            ContextCompat.getColor(this, R.color.pez_custom_blue_primary)
+        }
+        return tv(title, 14f, accentCol, true).apply {
+            setPadding(dp(4), 0, dp(4), dp(14))
+        }
+    }
+
+    // Riga impostazione cliccabile stile Echo Expressive (titolo grande + sottotitolo + eventuale nota)
+    private fun expressiveClickRow(
+        title: String,
+        subtitle: String,
+        note: String? = null,
+        onClick: () -> Unit
+    ): View {
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(4), dp(14), dp(4), dp(14))
+            background = selectableBounded()
+            ring(16)
+            isClickable = true
+            isFocusable = true
+            setOnClickListener { onClick() }
+            addView(tv(title, 19f, c(MR.attr.colorOnSurface), false))
+            addView(tv(subtitle, 14f, c(MR.attr.colorOnSurfaceVariant)).apply {
+                setPadding(0, dp(3), 0, 0)
+            })
+            if (note != null) {
+                addView(tv(note, 14f, c(MR.attr.colorOnSurfaceVariant)).apply {
+                    setPadding(0, dp(12), 0, 0)
+                })
+            }
+        }
+        return box
+    }
+
+    // Riga con interruttore Material 3 stile Echo Expressive
+    private fun expressiveSwitchRow(
+        title: String,
+        subtitle: String,
+        checked: Boolean,
+        onChange: (Boolean) -> Unit
+    ): View {
+        val sw = MaterialSwitch(this).apply {
+            isChecked = checked
+            isClickable = false
+            isFocusable = false
+        }
+        val texts = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(tv(title, 19f, c(MR.attr.colorOnSurface), false))
+            addView(tv(subtitle, 14f, c(MR.attr.colorOnSurfaceVariant)).apply {
+                setPadding(0, dp(3), 0, 0)
+            })
+        }
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(4), dp(16), dp(4), dp(16))
+            background = selectableBounded()
+            ring(16)
+            isClickable = true
+            isFocusable = true
+            setOnClickListener {
+                sw.toggle()
+                onChange(sw.isChecked)
+            }
+            addView(texts, LinearLayout.LayoutParams(0, WRAP, 1f).apply { marginEnd = dp(16) })
+            addView(sw, LinearLayout.LayoutParams(WRAP, WRAP))
+        }
+    }
+
+    // Selettore circolare colori tema (+, spunta predefinito, e cerchi colore scorrevoli)
+    private fun expressiveColorPickerRow(): View {
+        val onC = c(MR.attr.colorOnSurface)
+        val outlineC = c(MR.attr.colorOutline)
+        val isCustom = customAccentOn()
+        val curKey = customAccentKey()
+
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(4), dp(8), dp(4), dp(12))
+        }
+
+        // Cerchio "+" per scegliere rapidamente da elenco colori
+        val plusBtn = FrameLayout(this).apply {
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(c(MR.attr.colorSurfaceContainerHigh))
+                setStroke(dp(1), c(MR.attr.colorOutlineVariant))
+            }
+            foreground = selectable()
+            isClickable = true
+            isFocusable = true
+            ring(26)
+            contentDescription = "Scegli colore tema"
+            setOnClickListener { accentPickerDialog() }
+            addView(ImageView(context).apply {
+                setImageResource(R.drawable.ic_add)
+                imageTintList = ColorStateList.valueOf(onC)
+            }, FrameLayout.LayoutParams(dp(22), dp(22), Gravity.CENTER))
+        }
+        row.addView(plusBtn, LinearLayout.LayoutParams(dp(52), dp(52)).apply { marginEnd = dp(12) })
+
+        // Cerchio "predefinito di sistema" (mostra la spunta quando Colore Tema Personalizzato è spento)
+        val defaultCircle = FrameLayout(this).apply {
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(Color.TRANSPARENT)
+                setStroke(dp(if (!isCustom) 2 else 1), if (!isCustom) onC else outlineC)
+            }
+            foreground = selectable()
+            isClickable = true
+            isFocusable = true
+            ring(26)
+            contentDescription = "Tema predefinito"
+            setOnClickListener {
+                if (customAccentOn()) {
+                    prefs.edit().putBoolean("custom_accent", false).apply()
+                    ui.post { applyThemeInPlace() }
+                }
+            }
+            if (!isCustom) {
+                addView(ImageView(context).apply {
+                    setImageResource(R.drawable.ic_check)
+                    imageTintList = ColorStateList.valueOf(onC)
+                }, FrameLayout.LayoutParams(dp(22), dp(22), Gravity.CENTER))
+            }
+        }
+        row.addView(defaultCircle, LinearLayout.LayoutParams(dp(52), dp(52)).apply { marginEnd = dp(12) })
+
+        // Cerchi dei colori personalizzati
+        accentSwatches.forEachIndexed { idx, (key, label, swatchColor) ->
+            val selected = isCustom && curKey == key
+            val swatch = FrameLayout(this).apply {
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    setColor(swatchColor)
+                    if (selected) setStroke(dp(3), onC)
+                }
+                foreground = selectable()
+                isClickable = true
+                isFocusable = true
+                ring(26)
+                contentDescription = label
+                setOnClickListener {
+                    prefs.edit()
+                        .putBoolean("custom_accent", true)
+                        .putString("accent_key", key)
+                        .apply()
+                    ui.post { applyThemeInPlace() }
+                }
+                if (selected) {
+                    addView(ImageView(context).apply {
+                        setImageResource(R.drawable.ic_check)
+                        imageTintList = ColorStateList.valueOf(Color.rgb(20, 24, 32))
+                    }, FrameLayout.LayoutParams(dp(22), dp(22), Gravity.CENTER))
+                }
+            }
+            row.addView(swatch, LinearLayout.LayoutParams(dp(52), dp(52)).apply {
+                if (idx < accentSwatches.lastIndex) marginEnd = dp(12)
+            })
+        }
+
+        return HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+            addView(row)
+        }
+    }
+
+    private fun accentPickerDialog() {
+        val labels = accentSwatches.map { it.second }.toTypedArray()
+        val cur = if (customAccentOn()) accentSwatches.indexOfFirst { it.first == customAccentKey() }.coerceAtLeast(0) else -1
+        MaterialAlertDialogBuilder(this)
+            .setTitle("Colore Tema Personalizzato")
+            .setSingleChoiceItems(labels, cur) { d, which ->
+                d.dismiss()
+                val picked = accentSwatches[which].first
+                prefs.edit()
+                    .putBoolean("custom_accent", true)
+                    .putString("accent_key", picked)
+                    .apply()
+                ui.post { applyThemeInPlace() }
+            }
+            .setNeutralButton("Predefinito") { _, _ ->
+                prefs.edit().putBoolean("custom_accent", false).apply()
+                ui.post { applyThemeInPlace() }
+            }
+            .setNegativeButton("Annulla", null)
+            .show()
+    }
+
+    // 1) Schermata "Aspetto e stile" (modellata esattamente sugli screenshot Echo Expressive)
+    private fun refreshAppearanceSettings() {
         val i = themeKeys.indexOf(prefs.getString("theme", "system")).coerceAtLeast(0)
+        val themeNote = when (themeKeys[i]) {
+            "light" -> "Modalità chiara attiva."
+            "dark" -> "Riposa gli occhi con il tema scuro."
+            else -> "Vuoi accecarti?"
+        }
+        adminList.addView(expressiveCard {
+            addView(expressiveSectionHeader("Colori"))
+            addView(expressiveClickRow(
+                title = "Tema",
+                subtitle = "Valore : ${themeLabels[i]}",
+                note = themeNote
+            ) { themeDialog() })
+
+            addView(expressiveSwitchRow(
+                title = "Colore Tema Personalizzato",
+                subtitle = "Usa un colore del tema personalizzato anziché il tema di sistema.",
+                checked = customAccentOn()
+            ) { on -> setColorPref("custom_accent", on) })
+
+            addView(expressiveColorPickerRow())
+
+            addView(expressiveSwitchRow(
+                title = "AMOLED",
+                subtitle = "Usa un nero profondo",
+                checked = pitchBlackOn()
+            ) { on -> setColorPref("pitch_black", on) })
+
+            addView(expressiveSwitchRow(
+                title = "Barra di navigazione sfumata",
+                subtitle = "La barra di navigazione diventa gradualmente trasparente",
+                checked = fadedNavBarOn()
+            ) { on ->
+                prefs.edit().putBoolean("faded_nav_bar", on).apply()
+                updateAdminNavFade()
+                syncSystemBarsChrome()
+            })
+        })
+    }
+
+    // 0) Schermata "Lettore"
+    private fun refreshPlayerSettings() {
         val b = bufferKeys.indexOf(liveBufferKey()).coerceAtLeast(1)
-        val rows = mutableListOf<View>()
-        rows += groupRow(R.drawable.ic_theme, "Tema", themeLabels[i], null) { themeDialog() }
-        rows += toggleRow(
-            R.drawable.ic_dark_mode, "Nero AMOLED",
-            "Sfondo nero puro nel tema scuro", pitchBlackOn()
-        ) { on -> setColorPref("pitch_black", on) }
-        rows += groupRow(R.drawable.ic_sec_rocket, "Buffer dirette", bufferLabels[b], null) { bufferDialog() }
-        rows += toggleRow(
-            R.drawable.ic_sec_idea, "Statistiche flusso",
-            "Mostra buffer, velocità ed eventuali errori del server sul video",
-            streamStatsOn()
-        ) { on ->
-            prefs.edit().putBoolean("stream_stats", on).apply()
-            refreshStatsOverlay()
-        }
-        rows += toggleRow(
-            R.drawable.ic_sec_library, "Playlist italiane Vegeta TV",
-            "Sincronizza automaticamente le playlist italiane di Vegeta TV",
-            vegetaAutoOn()
-        ) { on ->
-            prefs.edit().putBoolean("vegeta_auto", on).apply()
-            sortKey = emptyList()
-            warmEvents.clear()
-            lastWarmNet = 0L
-            prefetchLive()
-        }
-        rows += toggleRow(
-            R.drawable.ic_sec_fire, "Canali automatici MandraKodi",
-            "Collega da solo i canali agli eventi live",
-            mandraAutoOn()
-        ) { on ->
-            prefs.edit().putBoolean("mandra_auto", on).apply()
-            sortKey = emptyList()
-            warmEvents.clear()
-            lastWarmNet = 0L
-            prefetchLive()
-        }
-        adminList.addView(roundedGroup(rows))
+        adminList.addView(expressiveCard {
+            addView(expressiveSectionHeader("Riproduzione"))
+            addView(expressiveClickRow(
+                title = "Buffer dirette",
+                subtitle = "Valore : ${bufferLabels[b]}"
+            ) { bufferDialog() })
+
+            addView(expressiveSwitchRow(
+                title = "Statistiche flusso",
+                subtitle = "Mostra buffer, velocità ed eventuali errori del server sul video",
+                checked = streamStatsOn()
+            ) { on ->
+                prefs.edit().putBoolean("stream_stats", on).apply()
+                refreshStatsOverlay()
+            })
+        })
+    }
+
+    // 2) Schermata "Altro" (Sorgenti automatiche + Sezioni della home)
+    private fun refreshOtherSettings() {
+        adminList.addView(expressiveCard {
+            addView(expressiveSectionHeader("Sorgenti automatiche"))
+            addView(expressiveSwitchRow(
+                title = "Playlist italiane Vegeta TV",
+                subtitle = "Sincronizza automaticamente le playlist italiane di Vegeta TV",
+                checked = vegetaAutoOn()
+            ) { on ->
+                prefs.edit().putBoolean("vegeta_auto", on).apply()
+                sortKey = emptyList()
+                warmEvents.clear()
+                lastWarmNet = 0L
+                prefetchLive()
+            })
+            addView(expressiveSwitchRow(
+                title = "Canali automatici MandraKodi",
+                subtitle = "Collega da solo i canali agli eventi live",
+                checked = mandraAutoOn()
+            ) { on ->
+                prefs.edit().putBoolean("mandra_auto", on).apply()
+                sortKey = emptyList()
+                warmEvents.clear()
+                lastWarmNet = 0L
+                prefetchLive()
+            })
+        })
+        refreshSections()
+    }
+
+    // 4) Schermata "Informazioni"
+    private fun refreshAboutSettings() {
+        val pkg = try { packageManager.getPackageInfo(packageName, 0) } catch (_: Exception) { null }
+        val verName = pkg?.versionName ?: "1.0"
+        val buildCode = pkg?.longVersionCode ?: 0L
+        adminList.addView(expressiveCard {
+            addView(expressiveSectionHeader("Applicazione"))
+            addView(expressiveClickRow(
+                title = "PEZ8",
+                subtitle = "Versione $verName · build $buildCode",
+                note = "Lettore IPTV nativo veloce e leggero per Android e Android TV."
+            ) {
+                toast("PEZ8 build $buildCode")
+            })
+            addView(expressiveClickRow(
+                title = "Controlla aggiornamenti",
+                subtitle = "Verifica se è disponibile una nuova versione su GitHub"
+            ) {
+                toast("Controllo aggiornamenti…")
+                Updater.check(this@MainActivity, manual = true)
+            })
+            addView(expressiveClickRow(
+                title = "Guida rapida",
+                subtitle = "Scopri come usare sezioni, playlist ed eventi live"
+            ) {
+                showGuideDialog()
+            })
+        })
     }
 
     private fun setColorPref(key: String, on: Boolean) {
@@ -4699,7 +5246,7 @@ events:{onError:function(e){Native.onError(e.data)}}});}
         if (vegetaAdminRefreshing) return
         vegetaAdminRefreshing = true
         vegetaAdminAutoTried = true
-        if (adminTab == 1 && adminEditing == null && currentView === adminView) refreshAdmin()
+        if (adminTab == 3 && adminEditing == null && currentView === adminView) refreshAdmin()
         bg {
             try {
                 VegetaPlaylists.refresh(cacheDir, force = force)
@@ -4709,94 +5256,98 @@ events:{onError:function(e){Native.onError(e.data)}}});}
                     sortKey = emptyList()
                     warmEvents.clear()
                     lastWarmNet = 0L
-                    if (adminTab == 1 && adminEditing == null && currentView === adminView) refreshAdmin()
+                    if (adminTab == 3 && adminEditing == null && currentView === adminView) refreshAdmin()
                 }
             }
         }
     }
 
     private fun refreshPlaylists() {
-        adminList.addView(tv("Playlist", 20f, c(MR.attr.colorOnSurface), true).apply {
-            setPadding(dp(4), dp(28), 0, dp(4))
-        })
-        adminList.addView(
-            tv("Gli indirizzi M3U da cui l'app legge i canali.", 13f, c(MR.attr.colorOnSurfaceVariant))
-                .apply { setPadding(dp(4), 0, dp(4), dp(8)) }
-        )
-        adminList.addView(addButton("Aggiungi playlist") { addPlaylistDialog() }, LinearLayout.LayoutParams(WRAP, WRAP))
-        val l = loadPlaylistEntries()
-        if (l.isEmpty()) adminList.addView(
-            tv("Nessuna playlist.", 14f, c(MR.attr.colorOnSurfaceVariant)).apply { setPadding(dp(4), dp(12), 0, 0) }
-        )
-        l.forEachIndexed { i, entry ->
-            adminList.addView(itemCard(
-                entry.name,
-                entry.url,
-                false,
-                onClick = { editPlaylistDialog(i, entry) },
-                onEdit = { editPlaylistDialog(i, entry) }
-            ) {
-                confirmDelete(entry.name) {
-                    val x = loadPlaylistEntries()
-                    if (i in x.indices) {
-                        val removed = x.removeAt(i)
-                        cache.remove(removed.url)
-                        fetchedAt.remove(removed.url)
+        val customCard = expressiveCard {
+            addView(expressiveSectionHeader("Le tue playlist M3U"))
+            addView(
+                tv("Gli indirizzi M3U da cui l'app legge i canali.", 13f, c(MR.attr.colorOnSurfaceVariant))
+                    .apply { setPadding(dp(4), 0, dp(4), dp(12)) }
+            )
+            addView(addButton("Aggiungi playlist") { addPlaylistDialog() }, LinearLayout.LayoutParams(WRAP, WRAP))
+            val l = loadPlaylistEntries()
+            if (l.isEmpty()) addView(
+                tv("Nessuna playlist.", 14f, c(MR.attr.colorOnSurfaceVariant)).apply { setPadding(dp(4), dp(12), 0, 0) }
+            )
+            l.forEachIndexed { i, entry ->
+                addView(itemCard(
+                    entry.name,
+                    entry.url,
+                    false,
+                    onClick = { editPlaylistDialog(i, entry) },
+                    onEdit = { editPlaylistDialog(i, entry) }
+                ) {
+                    confirmDelete(entry.name) {
+                        val x = loadPlaylistEntries()
+                        if (i in x.indices) {
+                            val removed = x.removeAt(i)
+                            cache.remove(removed.url)
+                            fetchedAt.remove(removed.url)
+                        }
+                        savePlaylistEntries(x)
+                        refreshAdmin()
                     }
-                    savePlaylistEntries(x)
-                    refreshAdmin()
-                }
-            })
+                })
+            }
         }
+        adminList.addView(customCard)
+        linkRows(customCard)
 
         // Playlist M3U italiane sincronizzate automaticamente da Vegeta TV
-        adminList.addView(tv("Playlist italiane Vegeta TV", 18f, c(MR.attr.colorOnSurface), true).apply {
-            setPadding(dp(4), dp(24), 0, dp(4))
-        })
-        if (!vegetaAutoOn()) {
-            adminList.addView(
-                tv(
-                    "Disattivate: puoi riattivarle in Impostazioni › Generali.",
-                    13f, c(MR.attr.colorOnSurfaceVariant)
-                ).apply { setPadding(dp(4), 0, dp(4), dp(8)) }
-            )
-            return
-        }
-        val vegetaServers = VegetaPlaylists.cachedServers(cacheDir)
-        val statusText = if (vegetaAdminRefreshing) "Aggiornamento playlist italiane Vegeta TV…" else VegetaPlaylists.diag
-        adminList.addView(
-            tv(statusText, 13f, c(MR.attr.colorOnSurfaceVariant)).apply { setPadding(dp(4), 0, dp(4), dp(8)) }
-        )
-        adminList.addView(
-            outlinedBtn(if (vegetaAdminRefreshing) "Aggiornamento…" else "Aggiorna playlist Vegeta TV") {
-                triggerVegetaAdminRefresh(force = true)
-            }.apply { isEnabled = !vegetaAdminRefreshing },
-            LinearLayout.LayoutParams(WRAP, WRAP)
-        )
-        if (vegetaServers.isEmpty()) {
-            if (!vegetaAdminRefreshing && !vegetaAdminAutoTried && !VegetaPlaylists.isFresh()) {
-                ui.post { triggerVegetaAdminRefresh(force = false) }
-            }
-            adminList.addView(
-                tv(
-                    "Nessuna playlist ancora in cache: tocca Aggiorna per scaricarle.",
-                    13f, c(MR.attr.colorOnSurfaceVariant)
-                ).apply { setPadding(dp(4), dp(10), dp(4), 0) }
-            )
-        } else {
-            vegetaServers.forEach { srv ->
-                val flagLabel = srv.flags.ifBlank { "\uD83C\uDDEE\uD83C\uDDF9" }
-                val countLabel = if (srv.channelCount > 0) " · ${srv.channelCount} canali" else ""
-                val title = "${srv.name} · $flagLabel$countLabel"
-                adminList.addView(
-                    itemCard(title, srv.url, false, {
-                        val cm = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
-                        cm.setPrimaryClip(ClipData.newPlainText("Playlist M3U", srv.url))
-                        toast("Indirizzo playlist copiato")
-                    }, onDelete = null)
+        val vegetaCard = expressiveCard {
+            addView(expressiveSectionHeader("Playlist italiane Vegeta TV"))
+            if (!vegetaAutoOn()) {
+                addView(
+                    tv(
+                        "Disattivate: puoi riattivarle in Impostazioni › Altro.",
+                        13f, c(MR.attr.colorOnSurfaceVariant)
+                    ).apply { setPadding(dp(4), 0, dp(4), dp(4)) }
                 )
+            } else {
+                val vegetaServers = VegetaPlaylists.cachedServers(cacheDir)
+                val statusText = if (vegetaAdminRefreshing) "Aggiornamento playlist italiane Vegeta TV…" else VegetaPlaylists.diag
+                addView(
+                    tv(statusText, 13f, c(MR.attr.colorOnSurfaceVariant)).apply { setPadding(dp(4), 0, dp(4), dp(10)) }
+                )
+                addView(
+                    outlinedBtn(if (vegetaAdminRefreshing) "Aggiornamento…" else "Aggiorna playlist Vegeta TV") {
+                        triggerVegetaAdminRefresh(force = true)
+                    }.apply { isEnabled = !vegetaAdminRefreshing },
+                    LinearLayout.LayoutParams(WRAP, WRAP)
+                )
+                if (vegetaServers.isEmpty()) {
+                    if (!vegetaAdminRefreshing && !vegetaAdminAutoTried && !VegetaPlaylists.isFresh()) {
+                        ui.post { triggerVegetaAdminRefresh(force = false) }
+                    }
+                    addView(
+                        tv(
+                            "Nessuna playlist ancora in cache: tocca Aggiorna per scaricarle.",
+                            13f, c(MR.attr.colorOnSurfaceVariant)
+                        ).apply { setPadding(dp(4), dp(10), dp(4), 0) }
+                    )
+                } else {
+                    vegetaServers.forEach { srv ->
+                        val flagLabel = srv.flags.ifBlank { "\uD83C\uDDEE\uD83C\uDDF9" }
+                        val countLabel = if (srv.channelCount > 0) " · ${srv.channelCount} canali" else ""
+                        val title = "${srv.name} · $flagLabel$countLabel"
+                        addView(
+                            itemCard(title, srv.url, false, {
+                                val cm = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
+                                cm.setPrimaryClip(ClipData.newPlainText("Playlist M3U", srv.url))
+                                toast("Indirizzo playlist copiato")
+                            }, onDelete = null)
+                        )
+                    }
+                }
             }
         }
+        adminList.addView(vegetaCard)
+        linkRows(vegetaCard)
     }
 
     // Formati disponibili per le playlist Xtream (get.php?...&type=...&output=...)
@@ -4944,11 +5495,10 @@ events:{onError:function(e){Native.onError(e.data)}}});}
     private fun refreshFeatured() {
         val cats = Featured.load(prefs, adminSection)
         if (adminLive) ensureAdminAutoEvents(cats)
-        val secName = Sections.load(prefs).firstOrNull { it.id == adminSection }?.name ?: ""
         adminList.addView(
             outlinedBtn("Sezioni") {
                 adminEditing = null
-                refreshAdmin()
+                refreshAdmin(keepScroll = false)
             }.apply {
                 icon = ContextCompat.getDrawable(context, R.drawable.ic_chevron_left)
                 iconSize = dp(32)
@@ -4957,12 +5507,9 @@ events:{onError:function(e){Native.onError(e.data)}}});}
             },
             LinearLayout.LayoutParams(WRAP, WRAP)
         )
-        adminList.addView(tv(secName, 20f, c(MR.attr.colorOnSurface), true).apply {
-            setPadding(dp(4), dp(12), 0, dp(4))
-        })
         adminList.addView(
             tv("Tocca per modificare, tieni premuto per spostare su o giù.", 13f, c(MR.attr.colorOnSurfaceVariant))
-                .apply { setPadding(dp(4), 0, dp(4), dp(8)) }
+                .apply { setPadding(dp(4), dp(8), dp(4), dp(8)) }
         )
         adminList.addView(LinearLayout(this).apply {
             addView(
@@ -5084,7 +5631,10 @@ events:{onError:function(e){Native.onError(e.data)}}});}
         scrollToCat = -1
         if (target in headers.indices) {
             val v = headers[target]
-            adminScroll.post { adminScroll.smoothScrollTo(0, (v.top - dp(8)).coerceAtLeast(0)) }
+            adminScroll.post {
+                val baseTop = adminList.top + v.top
+                adminScroll.smoothScrollTo(0, (baseTop - dp(8)).coerceAtLeast(0))
+            }
         }
     }
 
