@@ -53,6 +53,7 @@ import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.content.ContextCompat
+import androidx.core.graphics.drawable.DrawableCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -87,6 +88,7 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.floatingactionbutton.ExtendedFloatingActionButton
 import com.google.android.material.materialswitch.MaterialSwitch
 import com.google.android.material.progressindicator.CircularProgressIndicator
+import com.google.android.material.progressindicator.LinearProgressIndicator
 import com.google.android.material.radiobutton.MaterialRadioButton
 import com.google.android.material.tabs.TabLayout
 import com.google.android.material.textfield.TextInputEditText
@@ -140,6 +142,8 @@ class MainActivity : AppCompatActivity() {
     private val ui = Handler(Looper.getMainLooper())
 
     private lateinit var root: FrameLayout
+    private lateinit var contentHost: FrameLayout
+    private var floatingDock: EchoFloatingNavDock? = null
     private lateinit var player: ExoPlayer
     private lateinit var playerView: PlayerView
     private lateinit var vlcLayout: VLCVideoLayout
@@ -156,15 +160,18 @@ class MainActivity : AppCompatActivity() {
     private lateinit var formatBtn: TextView
     private lateinit var sourceBtn: TextView
     private lateinit var spinner: CircularProgressIndicator
+    private lateinit var playerWaveBar: LinearProgressIndicator
     private lateinit var seekFlash: TextView
 
     private lateinit var homeView: View
     private lateinit var homeCards: LinearLayout
+    private lateinit var homeHeroRow: LinearLayout
     private lateinit var userView: LinearLayout
     private lateinit var adminView: View
     private lateinit var listPanel: LinearLayout
     private lateinit var rightColumn: LinearLayout
     private lateinit var infoRow: LinearLayout
+    private lateinit var nowEqBadge: EchoNowPlayingBadge
     private lateinit var adminTabs: TabLayout
     private lateinit var adminToolbar: MaterialToolbar
     private lateinit var adminHeader: LinearLayout
@@ -175,6 +182,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var errorText: TextView
     private lateinit var nowLogo: ImageView
     private lateinit var listStatus: TextView
+    private lateinit var listWaveBar: LinearProgressIndicator
     private lateinit var chipList: RecyclerView
     private lateinit var chipAdapter: CategoryChipAdapter
     private lateinit var channelList: RecyclerView
@@ -215,14 +223,21 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         AppCompatDelegate.setDefaultNightMode(themeMode())
+        setTheme(if (dynamicColorsOn()) R.style.Theme_IPTV_Dynamic else R.style.Theme_IPTV)
         super.onCreate(savedInstanceState)
         nightApplied = nightNow()
         applyColorOverlays()
-        window.setBackgroundDrawable(ColorDrawable(c(android.R.attr.colorBackground)))
+        applySystemBars()
+        window.setBackgroundDrawable(ColorDrawable(c(R.attr.echoBackground)))
         Logos.init(this)
         if (!prefs.contains("playlists")) savePlaylists(listOf(defaultPlaylist))
 
-        root = FrameLayout(this).apply { setBackgroundColor(c(android.R.attr.colorBackground)) }
+        contentHost = FrameLayout(this)
+        root = FrameLayout(this).apply {
+            setBackgroundColor(c(R.attr.echoBackground))
+            addView(contentHost, FrameLayout.LayoutParams(MATCH, MATCH))
+        }
+        buildFloatingDock()
         setContentView(root)
         ViewCompat.setOnApplyWindowInsetsListener(root) { v, insets ->
             val b = insets.getInsets(
@@ -261,7 +276,7 @@ class MainActivity : AppCompatActivity() {
                 showAdmin(resetEditing = false)
             }
             saved != null && saved.getBoolean("user") -> showUser(saved.getString("userSection"))
-            else -> show(homeView)
+            else -> show(homeView, animate = false)
         }
     }
 
@@ -294,24 +309,34 @@ class MainActivity : AppCompatActivity() {
      * Applica il tema chiaro/scuro senza ricreare l'activity (molto più veloce):
      * riapplica lo stile, ricostruisce le schermate con i nuovi colori e tiene lo stesso player.
      */
-    private fun applyThemeInPlace() {
-        nightApplied = nightNow()
-        theme.applyStyle(R.style.Theme_IPTV, true)
-        applyColorOverlays()
+    private fun applySystemBars() {
         val night = nightApplied == Configuration.UI_MODE_NIGHT_YES
-        window.setBackgroundDrawable(ColorDrawable(c(android.R.attr.colorBackground)))
-        root.setBackgroundColor(c(android.R.attr.colorBackground))
+        val bg = c(R.attr.echoBackground)
+        window.statusBarColor = bg
+        window.navigationBarColor = bg
         WindowInsetsControllerCompat(window, window.decorView).apply {
             isAppearanceLightStatusBars = !night
             isAppearanceLightNavigationBars = !night
         }
+    }
+
+    private fun applyThemeInPlace() {
+        nightApplied = nightNow()
+        theme.applyStyle(if (dynamicColorsOn()) R.style.Theme_IPTV_Dynamic else R.style.Theme_IPTV, true)
+        applyColorOverlays()
+        applySystemBars()
+        val bg = c(R.attr.echoBackground)
+        window.setBackgroundDrawable(ColorDrawable(bg))
+        root.setBackgroundColor(bg)
         // Da leggere PRIMA di ricostruire: dopo buildHome/buildUser/buildAdmin le schermate sono oggetti nuovi
-        // (confrontarle dopo faceva sempre cadere nel "else" e riportava alla home).
         val wasAdmin = currentView === adminView
         val wasUser = currentView === userView
         val section = userSection
         val playing = currentChannel
         (playerBox.parent as? ViewGroup)?.removeView(playerBox)   // il player resta lo stesso
+        spinner.setIndicatorColor(c(androidx.appcompat.R.attr.colorPrimary), Color.WHITE)
+        playerWaveBar.setIndicatorColor(c(androidx.appcompat.R.attr.colorPrimary))
+        buildFloatingDock()
         buildHome()
         buildUser()
         buildAdmin()
@@ -321,13 +346,12 @@ class MainActivity : AppCompatActivity() {
                 applyAdminLayout()
                 adminTabs.getTabAt(adminTab)?.select()
                 refreshAdmin()
-                show(adminView)
+                show(adminView, animate = false)
             }
-            // sezione/lista che stavi guardando: stessa sezione, stesso canale in riproduzione (il player non si ferma)
             wasUser -> showUser(section, playing)
             else -> {
                 refreshHome()
-                show(homeView)
+                show(homeView, animate = false)
             }
         }
     }
@@ -339,12 +363,80 @@ class MainActivity : AppCompatActivity() {
         else -> AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM
     }
 
+    // Colori dinamici Material You (attivo di default su Android 12+, come Echo Expressive)
+    private fun dynamicColorsOn() =
+        DynamicColors.isDynamicColorAvailable() && prefs.getBoolean("dynamic_colors", true)
+
     // Nero AMOLED (nel tema scuro)
     private fun pitchBlackOn() = prefs.getBoolean("pitch_black", false)
 
     private fun applyColorOverlays() {
-        if (pitchBlackOn() && nightNow() == Configuration.UI_MODE_NIGHT_YES) {
-            theme.applyStyle(R.style.ThemeOverlay_IPTV_PitchBlack, true)
+        if (nightNow() == Configuration.UI_MODE_NIGHT_YES) {
+            theme.applyStyle(R.style.ThemeOverlay_IPTV_NightNav, true)
+            if (pitchBlackOn()) {
+                theme.applyStyle(R.style.ThemeOverlay_IPTV_PitchBlack, true)
+            }
+        }
+    }
+
+    private fun buildFloatingDock() {
+        floatingDock?.let { root.removeView(it) }
+        val dock = EchoFloatingNavDock(
+            this,
+            tabs = listOf(
+                EchoFloatingNavDock.TabSpec("home", "Home", R.drawable.ic_home_filled, R.drawable.ic_home_outline),
+                EchoFloatingNavDock.TabSpec("channels", "Canali", R.drawable.ic_tv, R.drawable.ic_tv),
+                EchoFloatingNavDock.TabSpec("search", "Cerca", R.drawable.ic_search_filled, R.drawable.ic_search_outline),
+                EchoFloatingNavDock.TabSpec("settings", "Opzioni", R.drawable.ic_settings, R.drawable.ic_settings)
+            )
+        ) { id ->
+            when (id) {
+                "home" -> if (currentView !== homeView) goHome()
+                "channels" -> if (currentView !== userView || userSection != null) showUser(null)
+                "search" -> {
+                    if (currentView !== userView || userSection != null) showUser(null)
+                    ui.postDelayed({
+                        if (currentView === userView && !userLive) {
+                            searchField.editText?.requestFocus()
+                        }
+                    }, 180)
+                }
+                "settings" -> if (currentView !== adminView) {
+                    adminTab = 0
+                    showAdmin()
+                }
+            }
+        }
+        val maxW = minOf(resources.displayMetrics.widthPixels - dp(32), dp(376))
+        root.addView(
+            dock,
+            FrameLayout.LayoutParams(maxW, WRAP, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply {
+                bottomMargin = dp(12)
+            }
+        )
+        floatingDock = dock
+    }
+
+    private fun syncFloatingDock() {
+        val dock = floatingDock ?: return
+        val land = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+        val showDock = when {
+            fullscreen || inPip -> false
+            currentView === homeView -> true
+            currentView === adminView -> !(adminTab == 1 && adminEditing != null)
+            currentView === userView -> !land || userLive
+            else -> false
+        }
+        dock.setAllowed(showDock)
+        if (showDock) {
+            dock.setScrollCollapsed(false)
+            val tabId = when {
+                currentView === homeView -> "home"
+                currentView === adminView -> "settings"
+                currentView === userView && searchField.editText?.hasFocus() == true -> "search"
+                else -> "channels"
+            }
+            dock.selectTab(tabId, animate = true)
         }
     }
 
@@ -355,8 +447,13 @@ class MainActivity : AppCompatActivity() {
             applyThemeInPlace()
             return
         }
+        floatingDock?.let { dock ->
+            val maxW = minOf(resources.displayMetrics.widthPixels - dp(32), dp(376))
+            dock.layoutParams = (dock.layoutParams as FrameLayout.LayoutParams).apply { width = maxW }
+        }
         if (currentView === userView) applyUserLayout()
         if (currentView === adminView) applyAdminLayout()
+        syncFloatingDock()
     }
 
     // ---------- Utility UI ----------
@@ -409,11 +506,14 @@ class MainActivity : AppCompatActivity() {
             setOnClickListener { onClick() }
         }
 
-    private fun show(v: View) {
+    private fun show(v: View, animate: Boolean = true) {
+        val prev = currentView
         (v.parent as? ViewGroup)?.removeView(v)   // una schermata gia' attaccata da qualche parte non deve far crashare
-        root.removeAllViews()
-        root.addView(v, ViewGroup.LayoutParams(MATCH, MATCH))
+        contentHost.removeAllViews()
+        contentHost.addView(v, ViewGroup.LayoutParams(MATCH, MATCH))
         currentView = v
+        if (animate && prev != null && prev !== v) EchoMotion.revealScreen(v)
+        syncFloatingDock()
         updatePip()
     }
 
@@ -478,16 +578,20 @@ class MainActivity : AppCompatActivity() {
             if (delBtn != null) addView(delBtn, LinearLayout.LayoutParams(dp(48), dp(48)))
         }
         val card = MaterialCardView(this).apply {
-            radius = dp(12).toFloat()
+            radius = dp(18).toFloat()
             cardElevation = 0f
             setCardBackgroundColor(
-                if (selected) c(R.attr.pezSelection) else c(MR.attr.colorSurfaceVariant)
+                if (selected) c(R.attr.pezSelection) else c(MR.attr.colorSurfaceContainer)
             )
             if (onClick != null) {
                 isClickable = true
                 isFocusable = true
                 enableFocusRing()
-                setOnClickListener { onClick() }
+                setOnClickListener {
+                    EchoMotion.hapticTick(it)
+                    EchoMotion.springPop(it, 0.97f)
+                    onClick()
+                }
             }
             addView(row)
             layoutParams = LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(8) }
@@ -497,56 +601,87 @@ class MainActivity : AppCompatActivity() {
         return card
     }
 
-    // Un rettangolo per riga a tutta larghezza (colore unico, pez_tile), con l'animazione alla pressione
-    // anche quando si entra; distanza tra i rettangoli 8dp (griglia M3)
-    private fun homeCard(icon: Int, title: String, sub: String, onClick: () -> Unit): View =
-        HomeTile(this, icon, title, sub, ContextCompat.getColor(this, R.color.pez_tile), onClick).apply {
-            layoutParams = LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(8) }
+    // Card Expressive della home in stile Echo 4.1.2 (superficie tonale + cookie 12-lobi + corner morph)
+    private fun homeCard(icon: Int, title: String, sub: String, accentIndex: Int = 0, onClick: () -> Unit): View =
+        HomeTile(this, icon, title, sub, accentIndex, onClick).apply {
+            layoutParams = LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(10) }
         }
 
     // ---------- Home: sezioni / Completa / Impostazioni ----------
 
     private fun buildHome() {
-        // Barra fissa in alto con il nome dell'app (fuori dalle sezioni)
-        val bar = MaterialToolbar(this).apply {
-            title = "PEZ8"
-            setBackgroundColor(c(MR.attr.colorSurfaceContainerLowest))
-            setTitleTextColor(c(MR.attr.colorOnSurface))
-            // pulsante delle impostazioni in alto a destra (cerchio con bordo sottile): apre il menu
-            addView(FrameLayout(context).apply {
-                background = GradientDrawable().apply {
-                    shape = GradientDrawable.OVAL
-                    setColor(c(MR.attr.colorSurfaceContainerHigh))
-                    setStroke(dp(1), c(MR.attr.colorOutline))
-                }
-                foreground = selectable()
-                isClickable = true
-                isFocusable = true
-                contentDescription = "Impostazioni"
-                setOnClickListener { showMenu() }
-                addView(ImageView(context).apply {
-                    setImageResource(R.drawable.ic_settings)
-                    imageTintList = ColorStateList.valueOf(c(MR.attr.colorOnSurface))
-                }, FrameLayout.LayoutParams(dp(24), dp(24), Gravity.CENTER))
-            }, androidx.appcompat.widget.Toolbar.LayoutParams(dp(44), dp(44), Gravity.END or Gravity.CENTER_VERTICAL).apply {
-                marginEnd = dp(16)
+        val onSurf = c(MR.attr.colorOnSurface)
+        val onSurfVar = c(MR.attr.colorOnSurfaceVariant)
+        val primCont = c(MR.attr.colorPrimaryContainer)
+        val onPrimCont = c(MR.attr.colorOnPrimaryContainer)
+
+        // Intestazione Expressive in stile Echo 4.1.2: titolo display + sottotitolo + pulsante cookie impostazioni
+        val titleCol = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(TextView(context).apply {
+                text = "PEZ8"
+                textSize = 28f
+                typeface = EchoMotion.semiBoldFont()
+                setTextColor(onSurf)
+                includeFontPadding = false
+            })
+            addView(TextView(context).apply {
+                text = "IPTV · Expressive"
+                textSize = 12.5f
+                typeface = EchoMotion.mediumFont()
+                setTextColor(onSurfVar)
+                includeFontPadding = false
+                setPadding(0, dp(2), 0, 0)
             })
         }
-        // rettangoli al centro, con lo stesso margine laterale (16dp) del titolo
+        val settingsCookie = EchoCookieBadge(this, R.drawable.ic_settings, primCont, onPrimCont, iconDp = 22).apply {
+            isClickable = true
+            isFocusable = true
+            contentDescription = "Impostazioni"
+            foreground = focusRingDrawable(focusColor(context), dp(3), true, fill = true)
+            setOnClickListener {
+                EchoMotion.hapticTap(this)
+                spinAccent()
+                showMenu()
+            }
+        }
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setBackgroundColor(c(R.attr.echoBackground))
+            setPadding(dp(20), dp(14), dp(16), dp(12))
+            addView(titleCol, LinearLayout.LayoutParams(0, WRAP, 1f))
+            addView(settingsCookie, LinearLayout.LayoutParams(dp(48), dp(48)))
+        }
+        val hairline = View(this).apply {
+            setBackgroundColor(EchoMotion.hairline(context))
+        }
+
+        // Barra azioni rapide Expressive in stile Echo (item_feed_buttons.xml: pillola Play + pillola Cerca + cookie)
+        homeHeroRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, dp(4), 0, dp(14))
+        }
+
         val cards = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(16), dp(8), dp(16), dp(24))
+            setPadding(dp(16), dp(12), dp(16), dp(104))
         }
         homeCards = cards
+        val homeScroll = ScrollView(this).apply {
+            scrollbar()
+            clipToPadding = false
+            addView(cards, ViewGroup.LayoutParams(MATCH, WRAP))
+        }
+        EchoMotion.attachScrollAwareDock(homeScroll) { floatingDock }
+
         homeView = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            addView(bar, LinearLayout.LayoutParams(MATCH, WRAP))
-            addView(ScrollView(context).apply {
-                scrollbar()
-                isFillViewport = true
-                addView(cards, ViewGroup.LayoutParams(MATCH, WRAP))
-            }, lp(0, 1f))
+            setBackgroundColor(c(R.attr.echoBackground))
+            addView(header, LinearLayout.LayoutParams(MATCH, WRAP))
+            addView(hairline, LinearLayout.LayoutParams(MATCH, dp(1)))
+            addView(homeScroll, lp(0, 1f))
         }
         refreshHome()
     }
@@ -663,98 +798,240 @@ class MainActivity : AppCompatActivity() {
         prefetchLive()
         homeCards.removeAllViews()
         val secs = Sections.load(prefs)
-        secs.forEach { sec ->
+        val firstLive = secs.firstOrNull { it.isLive }
+
+        // Barra azioni Expressive in stile Echo (item_feed_buttons.xml)
+        homeHeroRow.removeAllViews()
+        val playAllBtn = EchoExpressiveButton(
+            this,
+            label = "Tutti i canali",
+            iconRes = R.drawable.ic_play,
+            fillColor = c(androidx.appcompat.R.attr.colorPrimary),
+            contentColor = c(MR.attr.colorOnPrimary)
+        ) { showUser(null) }
+        val searchQuickBtn = EchoExpressiveButton(
+            this,
+            label = "Cerca",
+            iconRes = R.drawable.ic_search_outline,
+            fillColor = c(MR.attr.colorSecondaryContainer),
+            contentColor = c(MR.attr.colorOnSecondaryContainer)
+        ) {
+            showUser(null)
+            ui.postDelayed({
+                if (currentView === userView && !userLive) searchField.editText?.requestFocus()
+            }, 180)
+        }
+        val cookieShortcut = EchoCookieBadge(
+            this,
+            iconRes = if (firstLive != null) R.drawable.ic_sec_fire else R.drawable.ic_theme,
+            containerColor = c(MR.attr.colorTertiaryContainer),
+            iconColor = c(MR.attr.colorOnTertiaryContainer),
+            iconDp = 22
+        ).apply {
+            isClickable = true
+            isFocusable = true
+            contentDescription = if (firstLive != null) firstLive.name else "Tema"
+            foreground = focusRingDrawable(focusColor(context), dp(3), true, fill = true)
+            setOnClickListener {
+                EchoMotion.hapticTap(this)
+                spinAccent()
+                if (firstLive != null) showUser(firstLive.id) else themeDialog()
+            }
+        }
+        homeHeroRow.addView(playAllBtn, LinearLayout.LayoutParams(WRAP, WRAP).apply { rightMargin = dp(8) })
+        homeHeroRow.addView(searchQuickBtn, LinearLayout.LayoutParams(WRAP, WRAP).apply { rightMargin = dp(8) })
+        homeHeroRow.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
+        homeHeroRow.addView(cookieShortcut, LinearLayout.LayoutParams(dp(48), dp(48)))
+        homeCards.addView(homeHeroRow, LinearLayout.LayoutParams(MATCH, WRAP))
+
+        homeCards.addView(TextView(this).apply {
+            text = "Sezioni"
+            textSize = 13.5f
+            typeface = EchoMotion.semiBoldFont()
+            setTextColor(c(androidx.appcompat.R.attr.colorPrimary))
+            setPadding(dp(6), dp(2), dp(6), dp(4))
+        }, LinearLayout.LayoutParams(MATCH, WRAP))
+
+        secs.forEachIndexed { idx, sec ->
             homeCards.addView(
                 homeCard(
                     Sections.iconRes(sec.icon), sec.name,
-                    sec.description
+                    sec.description, accentIndex = idx
                 ) { showUser(sec.id) }
             )
         }
-        homeCards.addView(homeCard(R.drawable.ic_tv, "Completa", "Tutti i canali delle playlist") { showUser(null) })
+        homeCards.addView(
+            homeCard(R.drawable.ic_tv, "Completa", "Tutti i canali delle playlist", accentIndex = secs.size) {
+                showUser(null)
+            }
+        )
     }
 
-    // ---------- Menu (pulsante in alto a destra della home) ----------
+    // ---------- Menu Echo Expressive (dialog_settings.xml) ----------
 
-    // Scheda che sale dal basso a metà schermo; con uno swipe verso l'alto si apre a tutto schermo
     private fun showMenu() {
         val dialog = com.google.android.material.bottomsheet.BottomSheetDialog(this)
-        val buttonColor = ContextCompat.getColor(this, R.color.pez_menu_button)
-        val sheetColor = ContextCompat.getColor(this, R.color.pez_menu_sheet)
+        val sheetColor = c(R.attr.navBackground)
+        val buttonColor = c(MR.attr.colorSurfaceContainerHigh)
         val onC = c(MR.attr.colorOnSurface)
-        val side = dp(24)   // margine laterale di tutto il menu
-        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val onVar = c(MR.attr.colorOnSurfaceVariant)
+        val side = dp(20)
+        val sheetRoot = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
 
-        // "x" per chiudere: area di click piccola (32dp); il tratto della x sta sullo stesso filo del titolo
-        root.addView(ImageButton(this).apply {
-            setImageResource(R.drawable.ic_close)
-            imageTintList = ColorStateList.valueOf(onC)
-            scaleType = ImageView.ScaleType.FIT_CENTER
-            setPadding(dp(4), dp(4), dp(4), dp(4))
-            background = selectable()
-            contentDescription = "Chiudi"
-            setOnClickListener { dialog.dismiss() }
-        }, LinearLayout.LayoutParams(dp(32), dp(32)).apply {
-            topMargin = dp(16)
-            marginStart = side - dp(9)
+        // Maniglia superiore Expressive
+        sheetRoot.addView(View(this).apply {
+            background = GradientDrawable().apply {
+                cornerRadius = dp(4).toFloat()
+                setColor(c(MR.attr.colorOutlineVariant))
+            }
+        }, LinearLayout.LayoutParams(dp(36), dp(4)).apply {
+            gravity = Gravity.CENTER_HORIZONTAL
+            topMargin = dp(10)
+            bottomMargin = dp(4)
         })
 
-        // solo nome dell'app e icona a destra, centrata in verticale sul testo
-        root.addView(LinearLayout(this).apply {
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(side, dp(16), side, dp(24))
-            addView(tv("PEZ8", 32f, onC, true), LinearLayout.LayoutParams(0, WRAP, 1f))
+        // Intestazione in stile Echo dialog_settings.xml: pulsante chiudi + PEZ8 + logo dentro cookie 12-lobi
+        val leftHeader = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(ImageButton(context).apply {
+                setImageResource(R.drawable.ic_close)
+                imageTintList = ColorStateList.valueOf(onC)
+                scaleType = ImageView.ScaleType.FIT_CENTER
+                setPadding(dp(8), dp(8), dp(8), dp(8))
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    setColor(buttonColor)
+                    setStroke(dp(1), EchoMotion.hairline(context))
+                }
+                foreground = focusRingDrawable(focusColor(context), dp(3), true, fill = true)
+                contentDescription = "Chiudi"
+                setOnClickListener {
+                    EchoMotion.hapticTick(this)
+                    dialog.dismiss()
+                }
+            }, LinearLayout.LayoutParams(dp(38), dp(38)).apply { bottomMargin = dp(12) })
+            addView(TextView(context).apply {
+                text = "PEZ8"
+                textSize = 28f
+                typeface = EchoMotion.semiBoldFont()
+                setTextColor(onC)
+                includeFontPadding = false
+            })
+            addView(TextView(context).apply {
+                text = "Material 3 Expressive"
+                textSize = 13f
+                setTextColor(onVar)
+                setPadding(0, dp(2), 0, 0)
+            })
+        }
+
+        val logoBackdrop = FrameLayout(this).apply {
+            addView(ImageView(context).apply {
+                val dr = ContextCompat.getDrawable(context, R.drawable.art_twelve_sided_cookie)?.mutate()
+                if (dr != null) {
+                    DrawableCompat.setTint(dr, c(MR.attr.colorPrimaryContainer))
+                    setImageDrawable(dr)
+                }
+                scaleType = ImageView.ScaleType.FIT_CENTER
+            }, FrameLayout.LayoutParams(MATCH, MATCH))
             addView(ImageView(context).apply {
                 setImageResource(R.mipmap.ic_launcher)
                 outlineProvider = object : ViewOutlineProvider() {
                     override fun getOutline(view: View, outline: android.graphics.Outline) {
-                        outline.setRoundRect(0, 0, view.width, view.height, dp(20).toFloat())
+                        outline.setRoundRect(0, 0, view.width, view.height, dp(16).toFloat())
                     }
                 }
                 clipToOutline = true
-            }, LinearLayout.LayoutParams(dp(64), dp(64)))
+            }, FrameLayout.LayoutParams(dp(48), dp(48), Gravity.CENTER))
+        }
+
+        sheetRoot.addView(LinearLayout(this).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(side, dp(10), side, dp(20))
+            addView(leftHeader, LinearLayout.LayoutParams(0, WRAP, 1f))
+            addView(logoBackdrop, LinearLayout.LayoutParams(dp(84), dp(84)))
         }, LinearLayout.LayoutParams(MATCH, WRAP))
 
-        // linea sotto l'intestazione
-        root.addView(View(this).apply { setBackgroundColor(c(MR.attr.colorOutlineVariant)) },
+        // Linea sottile hairline Echo
+        sheetRoot.addView(View(this).apply { setBackgroundColor(EchoMotion.hairline(context)) },
             LinearLayout.LayoutParams(MATCH, dp(1)))
 
         val list = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(0, dp(24), 0, dp(32))
+            setPadding(0, dp(20), 0, dp(32))
         }
-        // titolo del gruppo rientrato di 20dp rispetto ai pulsanti, con aria sotto
-        list.addView(tv("Impostazioni", 14f, onC, true).apply {
-            setPadding(side + dp(20), 0, side, dp(16))
+        list.addView(TextView(this).apply {
+            text = "Impostazioni"
+            textSize = 13.5f
+            typeface = EchoMotion.semiBoldFont()
+            setTextColor(c(androidx.appcompat.R.attr.colorPrimary))
+            setPadding(side + dp(12), 0, side, dp(12))
         }, LinearLayout.LayoutParams(MATCH, WRAP))
 
         val items = listOf(
-            Triple(R.drawable.ic_settings, "Generali", 0),
-            Triple(R.drawable.ic_person, "Admin", 1)
+            Triple(R.drawable.ic_settings, "Generali" to "Tema, colori dinamici, player", 0),
+            Triple(R.drawable.ic_person, "Admin" to "Sezioni, categorie e playlist", 1)
         )
-        items.forEachIndexed { i, (icon, label, tab) ->
+        items.forEachIndexed { i, (icon, texts, tab) ->
             list.addView(
-                MenuButton(this, icon, label, buttonColor, onC, i == 0, i == items.lastIndex) {
+                MenuButton(this, icon, texts.first, texts.second, buttonColor, onC, i == 0, i == items.lastIndex) {
                     dialog.dismiss()
                     adminTab = tab
                     showAdmin()
                 },
                 LinearLayout.LayoutParams(MATCH, WRAP).apply {
-                    // 4dp di distanza tra un pulsante e l'altro
                     setMargins(side, if (i == 0) 0 else dp(4), side, 0)
                 }
             )
         }
-        root.addView(androidx.core.widget.NestedScrollView(this).apply { addView(list) }, lp(0, 1f))
 
-        dialog.setContentView(root)
+        // Scorciatoie rapide Expressive (Tema + Nero AMOLED)
+        val quickRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(side, dp(18), side, 0)
+        }
+        val curThemeIdx = themeKeys.indexOf(prefs.getString("theme", "system")).coerceAtLeast(0)
+        quickRow.addView(
+            EchoExpressiveButton(
+                this,
+                label = themeLabels[curThemeIdx],
+                iconRes = R.drawable.ic_theme,
+                fillColor = c(MR.attr.colorSecondaryContainer),
+                contentColor = c(MR.attr.colorOnSecondaryContainer)
+            ) {
+                dialog.dismiss()
+                themeDialog()
+            },
+            LinearLayout.LayoutParams(0, WRAP, 1f).apply { rightMargin = dp(8) }
+        )
+        val amoledActive = pitchBlackOn()
+        quickRow.addView(
+            EchoExpressiveButton(
+                this,
+                label = if (amoledActive) "AMOLED On" else "AMOLED",
+                iconRes = R.drawable.ic_dark_mode,
+                fillColor = if (amoledActive) c(MR.attr.colorPrimaryContainer) else buttonColor,
+                contentColor = if (amoledActive) c(MR.attr.colorOnPrimaryContainer) else onC,
+                strokeColor = EchoMotion.hairline(this)
+            ) {
+                dialog.dismiss()
+                setColorPref("pitch_black", !amoledActive)
+            },
+            LinearLayout.LayoutParams(0, WRAP, 1f)
+        )
+        list.addView(quickRow, LinearLayout.LayoutParams(MATCH, WRAP))
+
+        sheetRoot.addView(androidx.core.widget.NestedScrollView(this).apply { addView(list) }, lp(0, 1f))
+
+        dialog.setContentView(sheetRoot)
         dialog.setOnShowListener {
             val sheet = dialog.findViewById<FrameLayout>(MR.id.design_bottom_sheet) ?: return@setOnShowListener
             sheet.layoutParams = sheet.layoutParams.apply { height = ViewGroup.LayoutParams.MATCH_PARENT }
             sheet.backgroundTintList = ColorStateList.valueOf(sheetColor)
             dialog.behavior.apply {
                 isFitToContents = false
-                halfExpandedRatio = if (isTelevision()) 0.9f else 0.6f   // su TV lo schermo è basso: sale di più
+                halfExpandedRatio = if (isTelevision()) 0.9f else 0.62f
                 skipCollapsed = true
                 state = com.google.android.material.bottomsheet.BottomSheetBehavior.STATE_HALF_EXPANDED
             }
@@ -784,6 +1061,10 @@ class MainActivity : AppCompatActivity() {
         stopActivePlayer()   // libera subito decoder e connessione del canale lasciato
         if (fullscreen) setFullscreen(false)
         currentChannel = null
+        spinner.visibility = View.GONE
+        playerWaveBar.visibility = View.GONE
+        listWaveBar.visibility = View.GONE
+        if (::nowEqBadge.isInitialized) nowEqBadge.setPlaying(false)
         updateStreamControls()
         refreshHome()
         show(homeView)
@@ -866,6 +1147,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun onEnginePlayingChanged(isPlaying: Boolean, pausedByUser: Boolean) {
         setPlayIcon(isPlaying)
+        if (::nowEqBadge.isInitialized) nowEqBadge.setPlaying(isPlaying && currentChannel != null)
         updatePip()
         if (isPlaying) {
             ui.removeCallbacks(bufferingWatchdog)
@@ -905,6 +1187,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun onEngineBufferingChanged(buffering: Boolean) {
         spinner.visibility = if (buffering) View.VISIBLE else View.GONE
+        if (::playerWaveBar.isInitialized) playerWaveBar.visibility = if (buffering) View.VISIBLE else View.GONE
         playBtn.visibility = if (buffering) View.INVISIBLE else View.VISIBLE
         if (buffering && currentUrl.isNotEmpty() && isActivePlayWanted()) {
             ui.removeCallbacks(clearErrorRun)
@@ -995,28 +1278,50 @@ class MainActivity : AppCompatActivity() {
 
         val white = Color.WHITE
         titleView = tv("", 16f, white, true).apply {
+            typeface = EchoMotion.semiBoldFont()
             maxLines = 1
             ellipsize = TextUtils.TruncateAt.END
-            setPadding(dp(16), dp(12), dp(16), 0)
+            setPadding(dp(16), dp(12), dp(16), dp(6))
         }
-        playBtn = iconBtn(R.drawable.ic_play, white, dp(14), 0x80000000.toInt()) { togglePlay() }
+        playBtn = iconBtn(R.drawable.ic_play, white, dp(16), null) {
+            EchoMotion.hapticTap(playBtn)
+            EchoMotion.springPop(playBtn, 0.90f)
+            togglePlay()
+        }.apply {
+            background = GradientDrawable().apply {
+                cornerRadius = dp(24).toFloat()
+                setColor(0xB8141A20.toInt())
+                setStroke(dp(1), 0x38FFFFFF)
+            }
+            foreground = focusRingDrawable(focusColor(context), dp(3), false, dp(24).toFloat(), fill = true)
+        }
         playShown = null
-        fsBtn = iconBtn(R.drawable.ic_fullscreen, white, dp(8), null) { setFullscreen(!fullscreen) }
-        pipBtn = iconBtn(R.drawable.ic_pip, white, dp(8), null) { enterPip() }
+        fsBtn = iconBtn(R.drawable.ic_fullscreen, white, dp(8), null) {
+            EchoMotion.hapticTick(fsBtn)
+            setFullscreen(!fullscreen)
+        }
+        pipBtn = iconBtn(R.drawable.ic_pip, white, dp(8), null) {
+            EchoMotion.hapticTick(pipBtn)
+            enterPip()
+        }
         if (!pipSupported()) pipBtn.visibility = View.GONE
-        fun pillBtn(label: String, onClick: () -> Unit): TextView = tv(label, 11f, white, true).apply {
+        fun pillBtn(label: String, onClick: () -> Unit): TextView = tv(label, 11.5f, white, true).apply {
+            typeface = EchoMotion.semiBoldFont()
             includeFontPadding = false
             gravity = Gravity.CENTER
-            setPadding(dp(8), dp(6), dp(8), dp(6))
+            setPadding(dp(10), dp(6), dp(10), dp(6))
             background = GradientDrawable().apply {
-                cornerRadius = dp(16).toFloat()
-                setColor(0x80000000.toInt())
+                cornerRadius = dp(18).toFloat()
+                setColor(0xA6141A20.toInt())
+                setStroke(dp(1), 0x30FFFFFF)
             }
             isClickable = true
             isFocusable = true
-            ring(16)
+            ring(18)
             visibility = View.GONE
             setOnClickListener {
+                EchoMotion.hapticTick(it)
+                EchoMotion.springPop(it, 0.92f)
                 onClick()
                 showControls()
             }
@@ -1027,41 +1332,73 @@ class MainActivity : AppCompatActivity() {
         val liveDot = View(this).apply {
             background = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
-                setColor(0xFFFF0000.toInt())
+                setColor(0xFFFF3B30.toInt())
             }
         }
-        val live = LinearLayout(this).apply {
+        val livePill = LinearLayout(this).apply {
             gravity = Gravity.CENTER_VERTICAL
-            addView(liveDot, LinearLayout.LayoutParams(dp(8), dp(8)).apply { rightMargin = dp(6) })
-            addView(tv("DIRETTA", 12f, white, true).apply { includeFontPadding = false })
+            setPadding(dp(10), dp(5), dp(10), dp(5))
+            background = GradientDrawable().apply {
+                cornerRadius = dp(16).toFloat()
+                setColor(0xA6141A20.toInt())
+                setStroke(dp(1), 0x28FFFFFF)
+            }
+            addView(liveDot, LinearLayout.LayoutParams(dp(7), dp(7)).apply { rightMargin = dp(6) })
+            addView(tv("DIRETTA", 11f, white, true).apply {
+                typeface = EchoMotion.semiBoldFont()
+                includeFontPadding = false
+            })
         }
-        // Barra in basso: "DIRETTA", pulsanti rapidi VLC/EXO, TS/HLS, Fonte e icone sulla stessa riga
+        val liveWrap = FrameLayout(this).apply {
+            addView(livePill, FrameLayout.LayoutParams(WRAP, WRAP, Gravity.START or Gravity.CENTER_VERTICAL))
+        }
+        // Barra in basso Expressive: pillola DIRETTA, controlli rapidi VLC/EXO, TS/HLS, Fonte, PiP e schermo intero
         val bottomBar = LinearLayout(this).apply {
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(12), 0, dp(6), dp(4))
-            addView(live, LinearLayout.LayoutParams(0, dp(42), 1f))
-            addView(engineBtn, LinearLayout.LayoutParams(WRAP, WRAP).apply { rightMargin = dp(4) })
-            addView(formatBtn, LinearLayout.LayoutParams(WRAP, WRAP).apply { rightMargin = dp(4) })
-            addView(sourceBtn, LinearLayout.LayoutParams(WRAP, WRAP).apply { rightMargin = dp(2) })
+            setPadding(dp(12), dp(6), dp(8), dp(8))
+            addView(liveWrap, LinearLayout.LayoutParams(0, dp(42), 1f))
+            addView(engineBtn, LinearLayout.LayoutParams(WRAP, WRAP).apply { rightMargin = dp(6) })
+            addView(formatBtn, LinearLayout.LayoutParams(WRAP, WRAP).apply { rightMargin = dp(6) })
+            addView(sourceBtn, LinearLayout.LayoutParams(WRAP, WRAP).apply { rightMargin = dp(4) })
             addView(pipBtn, LinearLayout.LayoutParams(dp(40), dp(40)))
             addView(fsBtn, LinearLayout.LayoutParams(dp(40), dp(40)))
         }
+        val scrim = View(this).apply {
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                intArrayOf(0xB0000000.toInt(), 0x22000000, 0x22000000, 0xCC000000.toInt())
+            )
+        }
         controls = FrameLayout(this).apply {
-            addView(View(context).apply { setBackgroundColor(0x66000000) }, FrameLayout.LayoutParams(MATCH, MATCH))
+            addView(scrim, FrameLayout.LayoutParams(MATCH, MATCH))
             addView(titleView, FrameLayout.LayoutParams(MATCH, WRAP, Gravity.TOP))
-            addView(playBtn, FrameLayout.LayoutParams(dp(64), dp(64), Gravity.CENTER))
+            addView(playBtn, FrameLayout.LayoutParams(dp(72), dp(72), Gravity.CENTER))
             addView(bottomBar, FrameLayout.LayoutParams(MATCH, WRAP, Gravity.BOTTOM))
         }
+        // Echo 4.1.2 Wavy Circular & Linear Progress Indicators
         spinner = CircularProgressIndicator(this).apply {
             isIndeterminate = true
+            indicatorSize = dp(56)
+            trackThickness = dp(4)
+            setIndicatorColor(c(androidx.appcompat.R.attr.colorPrimary), Color.WHITE)
+            trackColor = 0x3DFFFFFF
+            visibility = View.GONE
+        }
+        playerWaveBar = LinearProgressIndicator(this).apply {
+            isIndeterminate = true
+            trackThickness = dp(3)
+            setIndicatorColor(c(androidx.appcompat.R.attr.colorPrimary))
+            trackColor = 0x28FFFFFF
             visibility = View.GONE
         }
         seekFlash = tv("", 18f, white, true).apply {
+            typeface = EchoMotion.semiBoldFont()
             visibility = View.GONE
-            setPadding(dp(16), dp(8), dp(16), dp(8))
+            setPadding(dp(18), dp(9), dp(18), dp(9))
             background = GradientDrawable().apply {
-                cornerRadius = dp(20).toFloat()
-                setColor(0x80000000.toInt())
+                cornerRadius = dp(24).toFloat()
+                setColor(0xBA141A20.toInt())
+                setStroke(dp(1), 0x30FFFFFF)
             }
         }
         playerBox = Ratio(this).apply {
@@ -1070,6 +1407,7 @@ class MainActivity : AppCompatActivity() {
             addView(vlcLayout, FrameLayout.LayoutParams(MATCH, MATCH))
             addView(controls, FrameLayout.LayoutParams(MATCH, MATCH))
             addView(spinner, FrameLayout.LayoutParams(WRAP, WRAP, Gravity.CENTER))
+            addView(playerWaveBar, FrameLayout.LayoutParams(MATCH, WRAP, Gravity.BOTTOM))
             addView(seekFlash, FrameLayout.LayoutParams(WRAP, WRAP, Gravity.CENTER))
         }
 
@@ -1685,6 +2023,7 @@ class MainActivity : AppCompatActivity() {
                 fallbackQueue.clear()
                 currentUrl = ""
                 spinner.visibility = View.GONE
+                playerWaveBar.visibility = View.GONE
                 stopActivePlayer()
                 currentChannel = null
                 updateStreamControls()
@@ -1692,6 +2031,7 @@ class MainActivity : AppCompatActivity() {
             }
             restoreFocus(last)
         }
+        syncFloatingDock()
     }
 
     // Dopo lo schermo intero il telecomando riparte dal canale/evento che stavi guardando (non dall'inizio della lista)
@@ -1760,29 +2100,73 @@ class MainActivity : AppCompatActivity() {
     private fun logoBox(): ImageView = ImageView(this).apply {
         scaleType = ImageView.ScaleType.FIT_CENTER
         setPadding(dp(6), dp(4), dp(6), dp(4))
-        background = logoBackground(this@MainActivity, 8)
+        background = logoBackground(this@MainActivity, 12)
+        clipToOutline = true
     }
 
     private fun buildUser() {
-        nowTitle = tv("Scegli un canale", 20f, c(MR.attr.colorOnSurface), true).apply { includeFontPadding = false }
-        nowSub = tv("", 13f, c(MR.attr.colorOnSurfaceVariant)).apply { includeFontPadding = false }
-        errorText = tv("", 14f, c(androidx.appcompat.R.attr.colorError)).apply { visibility = View.GONE }
+        nowTitle = tv("Scegli un canale", 16.5f, c(MR.attr.colorOnSurface), true).apply {
+            typeface = EchoMotion.semiBoldFont()
+            includeFontPadding = false
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+        }
+        nowSub = tv("", 12.5f, c(MR.attr.colorOnSurfaceVariant)).apply {
+            includeFontPadding = false
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+        }
+        errorText = tv("", 13f, c(androidx.appcompat.R.attr.colorError)).apply { visibility = View.GONE }
         nowLogo = logoBox().apply { visibility = View.GONE }
+        nowEqBadge = EchoNowPlayingBadge(this, c(MR.attr.colorOnPrimaryContainer), sizeDp = 18).apply {
+            setPlaying(isActivePlaying() && currentChannel != null)
+        }
+        val eqCircle = FrameLayout(this).apply {
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(c(MR.attr.colorPrimaryContainer))
+            }
+            addView(nowEqBadge, FrameLayout.LayoutParams(dp(18), dp(18), Gravity.CENTER))
+        }
         val texts = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             addView(nowTitle)
             addView(nowSub)
             addView(errorText)
         }
+        // Mini-card compatta in stile Echo (bg_collapsed): superficie tonale arrotondata + equalizzatore animato
         infoRow = LinearLayout(this).apply {
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(16), dp(12), dp(16), dp(8))
-            addView(nowLogo, LinearLayout.LayoutParams(dp(64), dp(44)).apply { rightMargin = dp(12) })
+            setPadding(dp(12), dp(10), dp(12), dp(10))
+            background = GradientDrawable().apply {
+                cornerRadius = dp(20).toFloat()
+                setColor(c(MR.attr.colorSurfaceContainerHigh))
+                setStroke(dp(1), EchoMotion.hairline(context))
+            }
+            isClickable = true
+            isFocusable = false
+            setOnClickListener {
+                if (currentChannel != null) {
+                    EchoMotion.hapticTick(it)
+                    EchoMotion.springPop(it, 0.97f)
+                    setFullscreen(true)
+                }
+            }
+            addView(nowLogo, LinearLayout.LayoutParams(dp(56), dp(40)).apply { rightMargin = dp(12) })
             addView(texts, LinearLayout.LayoutParams(0, WRAP, 1f))
+            addView(eqCircle, LinearLayout.LayoutParams(dp(34), dp(34)).apply { leftMargin = dp(10) })
         }
 
-        listStatus = tv("", 13f, c(MR.attr.colorOnSurfaceVariant)).apply {
-            setPadding(dp(16), dp(8), dp(16), dp(4))
+        listStatus = tv("", 12.5f, c(MR.attr.colorOnSurfaceVariant)).apply {
+            typeface = EchoMotion.mediumFont()
+            setPadding(dp(20), dp(8), dp(20), dp(4))
+        }
+        // Echo 4.1.2 Wavy LinearProgressIndicator durante il caricamento delle playlist
+        listWaveBar = LinearProgressIndicator(this).apply {
+            isIndeterminate = true
+            trackThickness = dp(3)
+            visibility = View.GONE
+            setPadding(dp(16), dp(2), dp(16), dp(6))
         }
         chipAdapter = CategoryChipAdapter(this) { cat ->
             selectedCategory = cat
@@ -1794,10 +2178,29 @@ class MainActivity : AppCompatActivity() {
             setHasFixedSize(false)
             itemAnimator = null
             clipToPadding = false
-            setPadding(dp(16), dp(4), dp(8), dp(4))
+            setPadding(dp(16), dp(4), dp(8), dp(6))
             overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
         }
-        searchField = field("Cerca canale").apply { setPadding(dp(16), dp(4), dp(16), 0) }
+        // Barra di ricerca a pillola in stile Echo (item_search_bar.xml)
+        searchField = TextInputLayout(this, null, MR.attr.textInputOutlinedDenseStyle).apply {
+            hint = "Cerca canale"
+            boxBackgroundMode = TextInputLayout.BOX_BACKGROUND_OUTLINE
+            setBoxCornerRadii(dp(26).toFloat(), dp(26).toFloat(), dp(26).toFloat(), dp(26).toFloat())
+            boxBackgroundColor = c(MR.attr.colorSurfaceContainerHigh)
+            boxStrokeColor = c(androidx.appcompat.R.attr.colorPrimary)
+            boxStrokeWidth = dp(1)
+            setStartIconDrawable(R.drawable.ic_search_outline)
+            setStartIconTintList(ColorStateList.valueOf(c(MR.attr.colorOnSurfaceVariant)))
+            endIconMode = TextInputLayout.END_ICON_CLEAR_TEXT
+            setPadding(dp(16), dp(2), dp(16), dp(4))
+            addView(TextInputEditText(context).apply {
+                setSingleLine()
+                imeOptions = EditorInfo.IME_ACTION_DONE or EditorInfo.IME_FLAG_NO_EXTRACT_UI
+                setOnFocusChangeListener { _, hasFocus ->
+                    if (hasFocus) floatingDock?.selectTab("search", animate = true)
+                }
+            })
+        }
         searchField.editText!!.addTextChangedListener(object : TextWatcher {
             override fun afterTextChanged(s: Editable?) {
                 query = s?.toString() ?: ""
@@ -1815,37 +2218,43 @@ class MainActivity : AppCompatActivity() {
             adapter = channelAdapter
             setHasFixedSize(true)
             setItemViewCacheSize(12)
-            recycledViewPool.setMaxRecycledViews(1, 24)   // righe canale riusate: meno creazioni durante lo scorrimento
+            recycledViewPool.setMaxRecycledViews(1, 24)
             isNestedScrollingEnabled = false
-            itemAnimator = null   // niente animazioni di cambio: il focus resta sulla riga e la lista è più leggera
+            itemAnimator = null
             scrollbar()
             clipToPadding = false
-            setPadding(dp(16), 0, dp(16), dp(16))
+            setPadding(dp(16), dp(2), dp(16), dp(96))
         }
+        EchoMotion.attachScrollAwareDock(channelList) { floatingDock }
 
-        // Sezioni "eventi live": categorie con carosello orizzontale di card (al posto della lista)
+        // Sezioni "eventi live": contenitore Expressive 28dp con caroselli orizzontali
         liveBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         liveScroll = ScrollView(this).apply {
             scrollbar()
             clipToPadding = false
-            // riquadro arrotondato che stacca categorie ed eventi dal bordo dello schermo
             background = GradientDrawable().apply {
                 cornerRadius = dp(28).toFloat()
                 setColor(c(MR.attr.colorSurfaceContainer))
+                setStroke(dp(1), EchoMotion.hairline(context))
             }
             clipToOutline = true
-            setPadding(dp(12), dp(4), dp(12), dp(16))
+            setPadding(dp(12), dp(4), dp(12), dp(96))
             visibility = View.GONE
             addView(liveBox)
         }
+        EchoMotion.attachScrollAwareDock(liveScroll) { floatingDock }
+
         // Barra con freccia indietro e nome della sezione (solo nelle sezioni eventi live)
         liveBar = MaterialToolbar(this).apply {
-            setBackgroundColor(c(MR.attr.colorSurfaceContainerLowest))
+            setBackgroundColor(c(R.attr.echoBackground))
             setNavigationIcon(R.drawable.ic_back)
             setNavigationIconTint(c(MR.attr.colorOnSurface))
-            setContentInsetStartWithNavigation(0)   // la punta della freccia sta sul filo dei 16dp, come il testo
+            setContentInsetStartWithNavigation(0)
             setTitleTextColor(c(MR.attr.colorOnSurface))
-            setNavigationOnClickListener { goHome() }
+            setNavigationOnClickListener {
+                EchoMotion.hapticTick(this)
+                goHome()
+            }
             visibility = View.GONE
         }
 
@@ -1854,19 +2263,24 @@ class MainActivity : AppCompatActivity() {
             orientation = LinearLayout.VERTICAL
             addView(liveBar, LinearLayout.LayoutParams(MATCH, WRAP))
             addView(listStatus)
+            addView(listWaveBar, LinearLayout.LayoutParams(MATCH, WRAP))
             addView(chipList, LinearLayout.LayoutParams(MATCH, WRAP))
             addView(searchField, LinearLayout.LayoutParams(MATCH, WRAP))
             addView(channelList, lp(0, 1f))
-            addView(liveScroll, lp(0, 1f).apply { setMargins(dp(16), dp(8), dp(16), dp(16)) })
+            addView(liveScroll, lp(0, 1f).apply { setMargins(dp(12), dp(6), dp(12), dp(12)) })
         }
-        // Player + info sul canale (a destra in orizzontale, sopra in verticale)
+        // Player + mini-card compatta canale (a destra in orizzontale, sopra in verticale)
         rightColumn = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             addView(playerBox, LinearLayout.LayoutParams(MATCH, WRAP))
-            addView(infoRow, LinearLayout.LayoutParams(MATCH, WRAP))
+            addView(infoRow, LinearLayout.LayoutParams(MATCH, WRAP).apply {
+                setMargins(dp(14), dp(10), dp(14), dp(4))
+            })
         }
-        // listPanel viene aggiunto da applyUserLayout() nel posto giusto
-        userView = LinearLayout(this).apply { addView(rightColumn) }
+        userView = LinearLayout(this).apply {
+            setBackgroundColor(c(R.attr.echoBackground))
+            addView(rightColumn)
+        }
     }
 
     /** Verticale: player sopra e canali sotto. Orizzontale: canali a sinistra e player a destra. */
@@ -1890,6 +2304,7 @@ class MainActivity : AppCompatActivity() {
         rightColumn.layoutParams =
             if (land) LinearLayout.LayoutParams(0, MATCH, 6f)
             else LinearLayout.LayoutParams(MATCH, if (playerOnly) MATCH else WRAP)
+        syncFloatingDock()
     }
 
     // Primo tocco: seleziona e riproduce. Tocco sul canale già selezionato: schermo intero.
@@ -1942,6 +2357,8 @@ class MainActivity : AppCompatActivity() {
         setChannels(emptyList())   // via subito i canali dell'altra sezione
         channelAdapter.select(null)
         listStatus.text = ""
+        listWaveBar.visibility = View.GONE
+        nowEqBadge.setPlaying(keepPlaying != null && isActivePlaying())
         applyUserLayout()
         if (keepPlaying != null) showNowPlaying(keepPlaying)
         if (section != null) loadFeatured(section) else loadAllChannels()
@@ -2023,11 +2440,11 @@ class MainActivity : AppCompatActivity() {
     private fun liveBadge() = TextView(this).apply {
         text = "LIVE"
         textSize = 11f   // Label Small
-        setTypeface(medium(typeface))
+        typeface = EchoMotion.semiBoldFont()
         setTextColor(c(MR.attr.colorOnError))
-        setPadding(dp(8), dp(4), dp(8), dp(4))
+        setPadding(dp(10), dp(4), dp(10), dp(4))
         background = GradientDrawable().apply {
-            cornerRadius = dp(8).toFloat()
+            cornerRadius = dp(12).toFloat()
             setColor(c(androidx.appcompat.R.attr.colorError))
         }
     }
@@ -2240,13 +2657,17 @@ events:{onError:function(e){Native.onError(e.data)}}});}
             })
         }
         return MaterialCardView(this).apply {
-            radius = dp(12).toFloat()
+            radius = dp(20).toFloat()
             cardElevation = 0f
             setCardBackgroundColor(c(MR.attr.colorSurfaceContainerLow))
             isClickable = true
             isFocusable = true
             enableFocusRing()
-            setOnClickListener { onChannelTap(ch) }
+            setOnClickListener {
+                EchoMotion.hapticTick(it)
+                EchoMotion.springPop(it, 0.96f)
+                onChannelTap(ch)
+            }
             addView(col)
             layoutParams = LinearLayout.LayoutParams(dp(236), WRAP).apply { rightMargin = dp(12) }
             liveCards.add(this to ch.url)
@@ -2410,10 +2831,12 @@ events:{onError:function(e){Native.onError(e.data)}}});}
     private fun loadAllChannels() {
         val gen = loadGen
         if (loadPlaylists().isEmpty() && !mandraAutoOn() && !vegetaAutoOn()) {
+            listWaveBar.visibility = View.GONE
             listStatus.text = "Nessuna playlist: aggiungila da Impostazioni › Admin o attiva le fonti automatiche."
             return
         }
         listStatus.text = "Caricamento canali…"
+        listWaveBar.visibility = View.VISIBLE
         var shown: List<Channel>? = null
         loadPlaylistChannels { all, errors, final ->
             if (gen != loadGen) return@loadPlaylistChannels
@@ -2421,6 +2844,7 @@ events:{onError:function(e){Native.onError(e.data)}}});}
                 setChannels(all)
                 shown = all
             }
+            listWaveBar.visibility = if (final) View.GONE else View.VISIBLE
             listStatus.text = when {
                 !final -> "${all.size} canali · aggiornamento…"
                 errors > 0 -> "Errore nel caricamento di $errors playlist" + (if (lastPlaylistError.isNotEmpty()) " ($lastPlaylistError)" else "") + " · ${all.size} canali"
@@ -2690,7 +3114,9 @@ events:{onError:function(e){Native.onError(e.data)}}});}
         showNowPlaying(ch)
         updateStreamControls()
         spinner.visibility = View.VISIBLE
+        playerWaveBar.visibility = View.VISIBLE
         playBtn.visibility = View.INVISIBLE
+        if (::nowEqBadge.isInitialized) nowEqBadge.setPlaying(false)
         showControls()
         tryNextCandidate(gen, null)
     }
@@ -2767,7 +3193,9 @@ events:{onError:function(e){Native.onError(e.data)}}});}
             currentUrl = ""
             updateStreamControls()
             spinner.visibility = View.GONE
+            playerWaveBar.visibility = View.GONE
             playBtn.visibility = View.VISIBLE
+            if (::nowEqBadge.isInitialized) nowEqBadge.setPlaying(false)
             showControls()
             val msg = if (lastErr != null) {
                 val http = (lastErr.cause as? HttpDataSource.InvalidResponseCodeException)?.responseCode
@@ -2863,20 +3291,24 @@ events:{onError:function(e){Native.onError(e.data)}}});}
     private fun buildAdmin() {
         adminToolbar = MaterialToolbar(this).apply {
             title = "Impostazioni"
-            setBackgroundColor(c(MR.attr.colorSurfaceContainerLowest))
+            setBackgroundColor(c(R.attr.echoBackground))
             setNavigationIcon(R.drawable.ic_back)
             setNavigationIconTint(c(MR.attr.colorOnSurface))
-            setContentInsetStartWithNavigation(0)   // la punta della freccia sta sul filo dei 16dp, come il testo
+            setContentInsetStartWithNavigation(0)
             setTitleTextColor(c(MR.attr.colorOnSurface))
-            setNavigationOnClickListener { adminBack() }
+            setNavigationOnClickListener {
+                EchoMotion.hapticTick(this)
+                adminBack()
+            }
         }
         adminTabs = TabLayout(this).apply {
             tabGravity = TabLayout.GRAVITY_FILL
-            setBackgroundColor(c(MR.attr.colorSurfaceContainerLowest))
+            setBackgroundColor(c(R.attr.echoBackground))
             addTab(newTab().setText("Generali"))
             addTab(newTab().setText("Admin"))
             addOnTabSelectedListener(object : TabLayout.OnTabSelectedListener {
                 override fun onTabSelected(tab: TabLayout.Tab?) {
+                    EchoMotion.hapticTick(this@apply)
                     adminTab = tab?.position ?: 0
                     refreshAdmin()
                 }
@@ -2887,13 +3319,22 @@ events:{onError:function(e){Native.onError(e.data)}}});}
         adminHeader = LinearLayout(this)
         adminList = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(16), dp(8), dp(16), dp(96))
+            setPadding(dp(16), dp(10), dp(16), dp(108))
         }
-        adminScroll = ScrollView(this).apply { scrollbar(); addView(adminList) }
+        adminScroll = ScrollView(this).apply {
+            scrollbar()
+            clipToPadding = false
+            addView(adminList)
+        }
         fab = ExtendedFloatingActionButton(this).apply {
             text = "Nuova sezione"
             setIconResource(R.drawable.ic_add)
+            backgroundTintList = ColorStateList.valueOf(c(MR.attr.colorPrimaryContainer))
+            iconTint = ColorStateList.valueOf(c(MR.attr.colorOnPrimaryContainer))
+            setTextColor(c(MR.attr.colorOnPrimaryContainer))
             setOnClickListener {
+                EchoMotion.hapticTap(this)
+                EchoMotion.springPop(this, 0.93f)
                 when {
                     adminTab != 1 -> {}
                     adminEditing == null -> sectionDialog(null)
@@ -2901,26 +3342,51 @@ events:{onError:function(e){Native.onError(e.data)}}});}
                 }
             }
         }
+        // Echo 4.1.2: Extended FAB si comprime scorrendo giù e si riapre scorrendo su + dock reattivo
+        val d = resources.displayMetrics.density
+        val threshold = (12 * d).toInt()
+        adminScroll.setOnScrollChangeListener { _, _, scrollY, _, oldScrollY ->
+            val dy = scrollY - oldScrollY
+            if (fab.visibility == View.VISIBLE) {
+                when {
+                    scrollY <= threshold -> if (!fab.isExtended) fab.extend()
+                    dy > threshold -> if (fab.isExtended) fab.shrink()
+                    dy < -threshold -> if (!fab.isExtended) fab.extend()
+                }
+            }
+            val dock = floatingDock
+            if (dock != null && dock.shouldStayAllowed) {
+                when {
+                    scrollY <= threshold -> dock.setScrollCollapsed(false)
+                    dy > threshold -> dock.setScrollCollapsed(true)
+                    dy < -threshold -> dock.setScrollCollapsed(false)
+                }
+            }
+        }
         val column = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
+            setBackgroundColor(c(R.attr.echoBackground))
             addView(adminHeader, LinearLayout.LayoutParams(MATCH, WRAP))
             addView(adminScroll, lp(0, 1f))
         }
         adminView = FrameLayout(this).apply {
             addView(column, FrameLayout.LayoutParams(MATCH, MATCH))
             addView(fab, FrameLayout.LayoutParams(WRAP, WRAP, Gravity.BOTTOM or Gravity.END).apply {
-                setMargins(0, 0, dp(16), dp(16))
+                setMargins(0, 0, dp(16), dp(20))
             })
         }
         applyAdminLayout()
     }
 
-    // Barra del titolo e schede una sopra l'altra, uguale in verticale e in orizzontale.
+    // Barra del titolo, schede e linea sottile hairline in stile Echo (AppBarOutline)
     private fun applyAdminLayout() {
         adminHeader.removeAllViews()
         adminHeader.orientation = LinearLayout.VERTICAL
         adminHeader.addView(adminToolbar, LinearLayout.LayoutParams(MATCH, WRAP))
         adminHeader.addView(adminTabs, LinearLayout.LayoutParams(MATCH, WRAP))
+        adminHeader.addView(View(this).apply {
+            setBackgroundColor(EchoMotion.hairline(context))
+        }, LinearLayout.LayoutParams(MATCH, dp(1)))
     }
 
     private fun showAdmin(resetEditing: Boolean = true) {
@@ -2934,7 +3400,9 @@ events:{onError:function(e){Native.onError(e.data)}}});}
     private fun refreshAdmin() {
         adminList.removeAllViews()
         // Il pulsante flottante serve solo dentro una sezione (nuova categoria)
-        fab.visibility = if (adminTab == 1 && adminEditing != null) View.VISIBLE else View.GONE
+        val showFab = adminTab == 1 && adminEditing != null
+        fab.visibility = if (showFab) View.VISIBLE else View.GONE
+        if (showFab && !fab.isExtended) fab.extend()
         if (adminTab == 0) {
             refreshGeneral()
         } else if (adminEditing == null) {
@@ -2945,6 +3413,7 @@ events:{onError:function(e){Native.onError(e.data)}}});}
             refreshFeatured()
         }
         linkRows(adminList)
+        if (currentView === adminView) syncFloatingDock()
     }
 
     private fun hasFocusable(v: View): Boolean =
@@ -3260,13 +3729,36 @@ events:{onError:function(e){Native.onError(e.data)}}});}
 
     private fun refreshGeneral() {
         val i = themeKeys.indexOf(prefs.getString("theme", "system")).coerceAtLeast(0)
-        val rows = mutableListOf<View>()
-        rows += groupRow(R.drawable.ic_theme, "Tema", themeLabels[i], null) { themeDialog() }
-        rows += toggleRow(
+
+        fun sectionHeader(title: String) = TextView(this).apply {
+            text = title
+            textSize = 13.5f
+            typeface = EchoMotion.semiBoldFont()
+            setTextColor(c(androidx.appcompat.R.attr.colorPrimary))
+            setPadding(dp(12), dp(10), dp(12), dp(4))
+        }
+
+        adminList.addView(sectionHeader("Aspetto · Echo Expressive"))
+        val appearanceRows = mutableListOf<View>()
+        appearanceRows += groupRow(R.drawable.ic_theme, "Tema", themeLabels[i], null, cookie = true) { themeDialog() }
+        if (DynamicColors.isDynamicColorAvailable()) {
+            appearanceRows += toggleRow(
+                R.drawable.ic_palette, "Colori dinamici",
+                "Adatta la palette Material 3 Expressive allo sfondo del sistema",
+                dynamicColorsOn(),
+                cookie = true
+            ) { on -> setColorPref("dynamic_colors", on) }
+        }
+        appearanceRows += toggleRow(
             R.drawable.ic_dark_mode, "Nero AMOLED",
-            "Sfondo nero puro nel tema scuro", pitchBlackOn()
+            "Sfondo nero puro nel tema scuro (Echo AMOLED)", pitchBlackOn(),
+            cookie = true
         ) { on -> setColorPref("pitch_black", on) }
-        rows += toggleRow(
+        adminList.addView(roundedGroup(appearanceRows))
+
+        adminList.addView(sectionHeader("Riproduzione e fonti"))
+        val playerRows = mutableListOf<View>()
+        playerRows += toggleRow(
             R.drawable.ic_play, "Motore player VLC (consigliato)",
             "LibVLC con FFmpeg e riconnessione automatica; spegnilo per ExoPlayer",
             vlcEngineOn()
@@ -3274,7 +3766,7 @@ events:{onError:function(e){Native.onError(e.data)}}});}
             prefs.edit().putBoolean("vlc_engine", on).apply()
             if (currentUrl.isNotEmpty()) startNow(currentUrl, triedHls)
         }
-        rows += toggleRow(
+        playerRows += toggleRow(
             R.drawable.ic_sec_library, "Playlist italiane Vegeta TV",
             "Sincronizza automaticamente le playlist italiane di Vegeta TV",
             vegetaAutoOn()
@@ -3285,7 +3777,7 @@ events:{onError:function(e){Native.onError(e.data)}}});}
             lastWarmNet = 0L
             prefetchLive()
         }
-        rows += toggleRow(
+        playerRows += toggleRow(
             R.drawable.ic_sec_fire, "Canali automatici MandraKodi",
             "Collega da solo i canali agli eventi live",
             mandraAutoOn()
@@ -3296,7 +3788,7 @@ events:{onError:function(e){Native.onError(e.data)}}});}
             lastWarmNet = 0L
             prefetchLive()
         }
-        adminList.addView(roundedGroup(rows))
+        adminList.addView(roundedGroup(playerRows))
     }
 
     private fun setColorPref(key: String, on: Boolean) {
@@ -3305,43 +3797,61 @@ events:{onError:function(e){Native.onError(e.data)}}});}
         ui.post { applyThemeInPlace() }
     }
 
-    // Contenitore arrotondato (24dp) che raggruppa le righe, con 2dp di spazio tra l'una e l'altra
+    // Contenitore arrotondato Expressive (26dp) che raggruppa le righe, con 3dp di cucitura tra l'una e l'altra
     private fun roundedGroup(rows: List<View>): View {
         val group = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             background = GradientDrawable().apply {
-                cornerRadius = dp(24).toFloat()
-                setColor(c(MR.attr.colorSurface))
+                cornerRadius = dp(26).toFloat()
+                setColor(c(R.attr.echoBackground))
             }
             outlineProvider = ViewOutlineProvider.BACKGROUND
             clipToOutline = true
             layoutParams = LinearLayout.LayoutParams(MATCH, WRAP).apply {
-                topMargin = dp(8)
-                bottomMargin = dp(8)
+                topMargin = dp(4)
+                bottomMargin = dp(10)
             }
         }
         rows.forEachIndexed { n, r ->
-            group.addView(r, LinearLayout.LayoutParams(MATCH, WRAP).apply { if (n > 0) topMargin = dp(2) })
+            group.addView(r, LinearLayout.LayoutParams(MATCH, WRAP).apply { if (n > 0) topMargin = dp(3) })
         }
         return group
     }
 
-    // Riga dentro il contenitore arrotondato: icona tonale + titolo + descrizione + elemento finale (es. interruttore)
-    private fun groupRow(icon: Int, title: String, desc: String?, trailing: View?, onClick: () -> Unit): LinearLayout {
+    // Riga dentro il contenitore arrotondato: icona tonale (o cookie 12-lobi) + titolo + descrizione + controllo
+    private fun groupRow(
+        icon: Int,
+        title: String,
+        desc: String?,
+        trailing: View?,
+        cookie: Boolean = false,
+        onClick: () -> Unit
+    ): LinearLayout {
         val texts = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            addView(tv(title, 16f, c(MR.attr.colorOnSurface), true))
-            if (desc != null) addView(tv(desc, 13f, c(MR.attr.colorOnSurfaceVariant)))
+            addView(tv(title, 15.5f, c(MR.attr.colorOnSurface), true).apply {
+                typeface = EchoMotion.semiBoldFont()
+            })
+            if (desc != null) addView(tv(desc, 12.5f, c(MR.attr.colorOnSurfaceVariant)))
         }
-        val badge = FrameLayout(this).apply {
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                setColor(c(MR.attr.colorPrimaryContainer))
+        val badge: View = if (cookie) {
+            EchoCookieBadge(
+                this, icon,
+                c(MR.attr.colorPrimaryContainer),
+                c(MR.attr.colorOnPrimaryContainer),
+                iconDp = 20
+            )
+        } else {
+            FrameLayout(this).apply {
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    setColor(c(MR.attr.colorSecondaryContainer))
+                }
+                addView(ImageView(context).apply {
+                    setImageResource(icon)
+                    imageTintList = ColorStateList.valueOf(c(MR.attr.colorOnSecondaryContainer))
+                }, FrameLayout.LayoutParams(dp(22), dp(22), Gravity.CENTER))
             }
-            addView(ImageView(context).apply {
-                setImageResource(icon)
-                imageTintList = ColorStateList.valueOf(c(MR.attr.colorOnPrimaryContainer))
-            }, FrameLayout.LayoutParams(dp(24), dp(24), Gravity.CENTER))
         }
         return LinearLayout(this).apply {
             gravity = Gravity.CENTER_VERTICAL
@@ -3351,24 +3861,35 @@ events:{onError:function(e){Native.onError(e.data)}}});}
                 ColorDrawable(c(MR.attr.colorSurfaceContainerHigh)),
                 null
             )
-            ring(4)
+            ring(6)
             isClickable = true
             isFocusable = true
-            setOnClickListener { onClick() }
-            addView(badge, LinearLayout.LayoutParams(dp(40), dp(40)).apply { rightMargin = dp(16) })
+            setOnClickListener {
+                EchoMotion.hapticTick(it)
+                if (badge is EchoCookieBadge) badge.spinAccent()
+                onClick()
+            }
+            addView(badge, LinearLayout.LayoutParams(dp(42), dp(42)).apply { rightMargin = dp(14) })
             addView(texts, LinearLayout.LayoutParams(0, WRAP, 1f))
             if (trailing != null) addView(trailing, LinearLayout.LayoutParams(WRAP, WRAP).apply { leftMargin = dp(12) })
         }
     }
 
-    // Riga con interruttore (come IconToggleItem): si può toccare tutta la riga
-    private fun toggleRow(icon: Int, title: String, desc: String, checked: Boolean, onChange: (Boolean) -> Unit): View {
+    // Riga con interruttore: si può toccare tutta la riga con feedback aptico
+    private fun toggleRow(
+        icon: Int,
+        title: String,
+        desc: String,
+        checked: Boolean,
+        cookie: Boolean = false,
+        onChange: (Boolean) -> Unit
+    ): View {
         val sw = MaterialSwitch(this).apply {
             isChecked = checked
             isClickable = false
             isFocusable = false
         }
-        return groupRow(icon, title, desc, sw) {
+        return groupRow(icon, title, desc, sw, cookie = cookie) {
             sw.toggle()
             onChange(sw.isChecked)
         }

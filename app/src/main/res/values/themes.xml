@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Schede (Generali / Admin) a tutta larghezza anche in orizzontale:
-         Material limita di default ogni scheda a 264dp, quindi su schermi larghi restavano strette al centro. -->
+    <!-- Echo 4.1.2 Expressive Widget Styles -->
     <style name="Widget.IPTV.TabLayout" parent="Widget.Material3.TabLayout">
+        <item name="android:background">@android:color/transparent</item>
+        <item name="android:clipToPadding">false</item>
         <item name="tabMaxWidth">0dp</item>
-        <!-- Indicatore sottile e arrotondato, a tutta larghezza della scheda; sfondo trasparente, ripple contenuto -->
         <item name="tabIndicator">@drawable/tab_indicator</item>
         <item name="tabIndicatorFullWidth">true</item>
         <item name="tabUnboundedRipple">false</item>
@@ -14,21 +14,47 @@
         <item name="shapeAppearance">@style/ShapeAppearance.Material3.Corner.Small</item>
     </style>
 
-    <style name="Widget.IPTV.CircularProgress" parent="Widget.Material3.CircularProgressIndicator">
+    <!-- Echo 4.1.2 Expressive Wavy Circular & Linear Progress Indicators -->
+    <style name="Widget.IPTV.CircularProgress" parent="Widget.Material3Expressive.CircularProgressIndicator.Wavy">
         <item name="showAnimationBehavior">outward</item>
     </style>
 
-    <style name="Widget.IPTV.LinearProgress" parent="Widget.Material3.LinearProgressIndicator">
+    <style name="Widget.IPTV.LinearProgress" parent="Widget.Material3Expressive.LinearProgressIndicator.Wavy">
         <item name="showAnimationBehavior">outward</item>
     </style>
 
+    <!-- Echo Dialog & BottomSheet Styles (24dp corners, navBackground tint) -->
+    <style name="ThemeOverlay.IPTV.Dialog" parent="ThemeOverlay.Material3.Dialog.Alert">
+        <item name="android:windowBackground">@drawable/dialog_bg</item>
+    </style>
+
+    <style name="ThemeOverlay.IPTV.AlertDialog" parent="ThemeOverlay.Material3.MaterialAlertDialog">
+        <item name="alertDialogStyle">@style/Widget.IPTV.AlertDialog</item>
+    </style>
+
+    <style name="Widget.IPTV.AlertDialog" parent="MaterialAlertDialog.Material3">
+        <item name="backgroundTint">?attr/navBackground</item>
+    </style>
+
+    <style name="ThemeOverlay.IPTV.BottomSheetDialog" parent="ThemeOverlay.Material3.BottomSheetDialog">
+        <item name="bottomSheetStyle">@style/Widget.IPTV.BottomSheet</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+    </style>
+
+    <style name="Widget.IPTV.BottomSheet" parent="Widget.Material3.BottomSheet">
+        <item name="backgroundTint">?attr/navBackground</item>
+    </style>
+
+    <!-- Tema Base Echo Expressive Cyan-Blue (#22BBFF) — usato su Android < 12 o con Colori dinamici disattivati -->
     <style name="Theme.IPTV" parent="Theme.Material3Expressive.DayNight.NoActionBar">
         <item name="tabStyle">@style/Widget.IPTV.TabLayout</item>
         <item name="snackbarStyle">@style/Widget.IPTV.Snackbar</item>
         <item name="circularProgressIndicatorStyle">@style/Widget.IPTV.CircularProgress</item>
         <item name="linearProgressIndicatorStyle">@style/Widget.IPTV.LinearProgress</item>
+        <item name="android:dialogTheme">@style/ThemeOverlay.IPTV.Dialog</item>
+        <item name="materialAlertDialogTheme">@style/ThemeOverlay.IPTV.AlertDialog</item>
+        <item name="bottomSheetDialogTheme">@style/ThemeOverlay.IPTV.BottomSheetDialog</item>
 
-        <!-- Palette: i valori chiaro/scuro stanno in values/colors.xml e values-night/colors.xml -->
         <item name="colorPrimary">@color/pez_accent</item>
         <item name="colorOnPrimary">@color/pez_on_accent</item>
         <item name="colorPrimaryContainer">@color/pez_primary_container</item>
@@ -44,30 +70,57 @@
         <item name="colorError">@color/pez_error</item>
         <item name="colorOnError">@color/pez_on_error</item>
 
-        <item name="android:colorBackground">@color/pez_background</item>
+        <item name="android:colorBackground">?attr/echoBackground</item>
         <item name="colorOnBackground">@color/pez_text</item>
         <item name="colorSurface">@color/pez_surface</item>
         <item name="colorOnSurface">@color/pez_text</item>
-        <item name="colorSurfaceVariant">@color/pez_card_menu</item>
+        <item name="colorSurfaceVariant">@color/pez_surface_container</item>
         <item name="colorOnSurfaceVariant">@color/pez_text_secondary</item>
         <item name="colorOutline">@color/pez_outline</item>
         <item name="colorOutlineVariant">@color/pez_outline_variant</item>
 
-        <!-- Lowest = barra del titolo, Low = card delle partite, il resto = card dei menu e finestre -->
-        <item name="colorSurfaceContainerLowest">@color/pez_toolbar</item>
-        <item name="colorSurfaceContainerLow">@color/pez_card_match</item>
-        <item name="colorSurfaceContainer">@color/pez_card_menu</item>
-        <item name="colorSurfaceContainerHigh">@color/pez_card_menu</item>
-        <item name="colorSurfaceContainerHighest">@color/pez_card_menu</item>
+        <item name="colorSurfaceContainerLowest">@color/pez_surface_lowest</item>
+        <item name="colorSurfaceContainerLow">@color/pez_surface_low</item>
+        <item name="colorSurfaceContainer">@color/pez_surface_container</item>
+        <item name="colorSurfaceContainerHigh">@color/pez_surface_high</item>
+        <item name="colorSurfaceContainerHighest">@color/pez_surface_highest</item>
 
+        <item name="echoBackground">?attr/colorSurface</item>
+        <item name="navBackground">?attr/colorSurfaceContainer</item>
+        <item name="navBarForeground">?attr/colorOnSecondaryContainer</item>
+        <item name="navBarBackground">?attr/colorSecondaryContainer</item>
+        <item name="itemCorner">12dp</item>
         <item name="pezSelection">?attr/colorSecondaryContainer</item>
     </style>
 
-    <!-- Nero AMOLED (tema scuro): sfondo e superfici di base a nero puro, senza toccare i colori d'accento.
-         Le card (surfaceContainer e sopra) restano grigio scuro, così si distinguono dallo sfondo. -->
+    <!-- Tema Echo 4.1.2 Material 3 Expressive con Dynamic Colors (Material You, Android 12+) -->
+    <style name="Theme.IPTV.Dynamic" parent="Theme.Material3Expressive.DynamicColors.DayNight.NoActionBar">
+        <item name="tabStyle">@style/Widget.IPTV.TabLayout</item>
+        <item name="snackbarStyle">@style/Widget.IPTV.Snackbar</item>
+        <item name="circularProgressIndicatorStyle">@style/Widget.IPTV.CircularProgress</item>
+        <item name="linearProgressIndicatorStyle">@style/Widget.IPTV.LinearProgress</item>
+        <item name="android:dialogTheme">@style/ThemeOverlay.IPTV.Dialog</item>
+        <item name="materialAlertDialogTheme">@style/ThemeOverlay.IPTV.AlertDialog</item>
+        <item name="bottomSheetDialogTheme">@style/ThemeOverlay.IPTV.BottomSheetDialog</item>
+
+        <item name="android:colorBackground">?attr/echoBackground</item>
+        <item name="echoBackground">?attr/colorSurface</item>
+        <item name="navBackground">?attr/colorSurfaceContainer</item>
+        <item name="navBarForeground">?attr/colorOnSecondaryContainer</item>
+        <item name="navBarBackground">?attr/colorSecondaryContainer</item>
+        <item name="itemCorner">12dp</item>
+        <item name="pezSelection">?attr/colorSecondaryContainer</item>
+    </style>
+
+    <!-- Nero AMOLED Echo (tema scuro): sfondo nero puro, superfici container distinte da sottile bordo -->
     <style name="ThemeOverlay.IPTV.PitchBlack" parent="">
         <item name="android:colorBackground">@android:color/black</item>
         <item name="colorSurface">@android:color/black</item>
+        <item name="echoBackground">@android:color/black</item>
         <item name="colorSurfaceContainerLowest">@android:color/black</item>
+        <item name="navBackground">?attr/colorSurfaceContainerLow</item>
     </style>
+
+    <!-- Override in values-night/themes.xml per pill navbar ad alto contrasto in tema scuro -->
+    <style name="ThemeOverlay.IPTV.NightNav" parent="" />
 </resources>

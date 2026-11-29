@@ -1,5 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Colore di riga/card selezionata (canale in riproduzione, voce scelta) -->
     <attr name="pezSelection" format="color" />
+    <!-- Echo 4.1.2 Expressive semantic surface & navigation tokens -->
+    <attr name="echoBackground" format="color" />
+    <attr name="navBackground" format="color" />
+    <attr name="navBarForeground" format="color" />
+    <attr name="navBarBackground" format="color" />
+    <attr name="itemCorner" format="dimension" />
 </resources>
