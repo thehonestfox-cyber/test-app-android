@@ -1032,12 +1032,22 @@ class MainActivity : AppCompatActivity() {
     private lateinit var dsFactory: DefaultDataSource.Factory
     private lateinit var hlsFactory: HlsMediaSource.Factory
 
-    private val loadErrorPolicy = object : DefaultLoadErrorHandlingPolicy(3) {
+    private val loadErrorPolicy = object : DefaultLoadErrorHandlingPolicy(4) {
         override fun getRetryDelayMsFor(loadErrorInfo: LoadErrorHandlingPolicy.LoadErrorInfo): Long {
             val code = (loadErrorInfo.exception as? HttpDataSource.InvalidResponseCodeException)?.responseCode
-            // Su errori definitivi o sul proxy 502/503 all'avvio non restare bloccato in backoff: cambia subito fonte
-            if (code == 401 || code == 403 || code == 404 || code == 410 || code == 509) return C.TIME_UNSET
-            if (!wasPlayingCurrentUrl && (code == 502 || code == 503)) return C.TIME_UNSET
+            // All'avvio fail-fast su errori HTTP definitivi o proxy 502/503 per cambiare subito fonte
+            if (!wasPlayingCurrentUrl) {
+                if (code == 401 || code == 403 || code == 404 || code == 410 || code == 502 || code == 503 || code == 509) {
+                    return C.TIME_UNSET
+                }
+            } else {
+                // Canale già attivo: su 403/404/502/503/509 lascia retry rapidi così HlsMediaSource
+                // può ricaricare la playlist aggiornata dopo il rinnovo token/edge (~60s)
+                if (code == 401 || code == 410) return C.TIME_UNSET
+                if (code == 403 || code == 404 || code == 502 || code == 503 || code == 509) {
+                    return if (loadErrorInfo.errorCount <= 3) (loadErrorInfo.errorCount * 400L) else C.TIME_UNSET
+                }
+            }
             val base = super.getRetryDelayMsFor(loadErrorInfo)
             return if (base == C.TIME_UNSET) C.TIME_UNSET else minOf(base, 1_500L)
         }
@@ -1075,15 +1085,19 @@ class MainActivity : AppCompatActivity() {
         val rf = DefaultRenderersFactory(this)
             .setEnableDecoderFallback(true)
             .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON)
-        // Buffer reattivo per dirette HLS/TS: mantiene attiva la lettura TCP senza pause lunghe sul server
+        // Buffer continuo per dirette HLS/TS (evita sia il tetto default 13 MB su 1080p50 FHD sia le
+        // pause di lettura TCP su ProgressiveMediaPeriod che causavano backpressure/kick e salti +2s in TS
+        // o esaurimento segmenti dopo ~1 min in HLS)
         val lc = DefaultLoadControl.Builder()
             .setBufferDurationsMs(
-                /* minBufferMs */ 10_000,
-                /* maxBufferMs */ 18_000,
+                /* minBufferMs */ 30_000,
+                /* maxBufferMs */ 50_000,
                 /* bufferForPlaybackMs */ 2_000,
-                /* bufferForPlaybackAfterRebufferMs */ 3_500
+                /* bufferForPlaybackAfterRebufferMs */ 4_000
             )
-            .setBackBuffer(3_000, false)
+            .setTargetBufferBytes(48 * 1024 * 1024)
+            .setPrioritizeTimeOverSizeThresholds(true)
+            .setBackBuffer(2_000, false)
             .build()
         val msf = DefaultMediaSourceFactory(dsf, extractors)
             .setLoadErrorHandlingPolicy(loadErrorPolicy)
@@ -1102,6 +1116,7 @@ class MainActivity : AppCompatActivity() {
             ui.removeCallbacks(stutterMarkRun)
             wasPlayingCurrentUrl = true
             hadAnyPlaybackInSession = true
+            behindLiveRetries = 0
             if (currentUrlPlayingSince == 0L) currentUrlPlayingSince = SystemClock.elapsedRealtime()
             // Se era mostrato un avviso di rete/server instabile, lo pulisce dopo 8s di riproduzione stabile
             ui.removeCallbacks(clearErrorRun)
@@ -1822,10 +1837,16 @@ class MainActivity : AppCompatActivity() {
     private fun onError(e: PlaybackException) {
         if (currentUrl.isEmpty()) return
         ui.removeCallbacks(bufferingWatchdog)
-        // Se la finestra live HLS è andata avanti o il token redirect è scaduto, ricrea la sorgente dall'URL originale
+        // Se la finestra live HLS è andata avanti, prova prima il riaggancio istantaneo in-place al live edge
         if (e.errorCode == PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW && behindLiveRetries < 3) {
             behindLiveRetries++
-            startNow(currentUrl, triedHls)
+            if (behindLiveRetries == 1 && wasPlayingCurrentUrl) {
+                player.seekToDefaultPosition()
+                player.prepare()
+                player.playWhenReady = true
+            } else {
+                startNow(currentUrl, triedHls)
+            }
             return
         }
         val isDash = currentUrl.substringBefore('|').substringBefore('?').endsWith(".mpd", ignoreCase = true)
