@@ -49,6 +49,7 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
+import androidx.activity.BackEventCompat
 import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
@@ -157,6 +158,8 @@ class MainActivity : AppCompatActivity() {
     private val ui = Handler(Looper.getMainLooper())
 
     private lateinit var root: FrameLayout
+    private lateinit var screenTransition: ScreenTransition
+    private lateinit var backCallback: OnBackPressedCallback
     private lateinit var player: ExoPlayer
     private lateinit var playerView: PlayerView
     private lateinit var vlcLayout: VLCVideoLayout
@@ -260,6 +263,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         root = FrameLayout(this).apply { setBackgroundColor(c(android.R.attr.colorBackground)) }
+        screenTransition = ScreenTransition(root)
         setContentView(root)
         ViewCompat.setOnApplyWindowInsetsListener(root) { v, insets ->
             val b = insets.getInsets(
@@ -268,7 +272,23 @@ class MainActivity : AppCompatActivity() {
             v.setPadding(b.left, b.top, b.right, b.bottom)
             insets
         }
-        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+        backCallback = object : OnBackPressedCallback(false) {
+            override fun handleOnBackStarted(backEvent: BackEventCompat) {
+                val cur = currentView ?: return
+                val target = predictiveBackTarget() ?: return
+                if (cur === userView && !userLive && currentChannel == null) hideVideoSurfaces()
+                screenTransition.beginPredictiveBack(cur, target)
+            }
+
+            override fun handleOnBackProgressed(backEvent: BackEventCompat) {
+                screenTransition.updatePredictiveBack(backEvent.progress, backEvent.swipeEdge)
+            }
+
+            override fun handleOnBackCancelled() {
+                screenTransition.cancelPredictiveBack()
+                if (currentView === userView && !userLive) restoreVideoSurfaces()
+            }
+
             override fun handleOnBackPressed() {
                 when {
                     fullscreen -> setFullscreen(false)
@@ -281,7 +301,8 @@ class MainActivity : AppCompatActivity() {
                     else -> finish()
                 }
             }
-        })
+        }
+        onBackPressedDispatcher.addCallback(this, backCallback)
 
         SportsDb.init(applicationContext)
         LiveFixtures.init(applicationContext)
@@ -297,16 +318,16 @@ class MainActivity : AppCompatActivity() {
             saved != null && saved.getBoolean("admin") -> {
                 adminTab = saved.getInt("adminTab", 0)
                 adminEditing = saved.getString("adminEditing")
-                showAdmin(resetEditing = false)
+                showAdmin(resetEditing = false, dir = NavDir.NONE)
             }
-            saved != null && saved.getBoolean("completaHub") -> showCompletaHub()
+            saved != null && saved.getBoolean("completaHub") -> showCompletaHub(dir = NavDir.NONE)
             saved != null && saved.getBoolean("user") -> {
                 val sec = saved.getString("userSection")
                 val srcId = saved.getString("completaSourceId")
                 val src = if (sec == null && srcId != null) activeCompletaSources().firstOrNull { it.id == srcId } else null
-                showUser(sec, source = src, fromHub = saved.getBoolean("fromCompletaHub", false))
+                showUser(sec, source = src, fromHub = saved.getBoolean("fromCompletaHub", false), dir = NavDir.NONE)
             }
-            else -> show(homeView)
+            else -> show(homeView, NavDir.NONE)
         }
     }
 
@@ -355,6 +376,7 @@ class MainActivity : AppCompatActivity() {
         }
         // Da leggere PRIMA di ricostruire: dopo buildHome/buildUser/buildAdmin le schermate sono oggetti nuovi
         // (confrontarle dopo faceva sempre cadere nel "else" e riportava alla home).
+        screenTransition.cancelAll()
         val wasAdmin = currentView === adminView
         val wasCompletaHub = currentView === completaHubView
         val wasUser = currentView === userView
@@ -373,14 +395,14 @@ class MainActivity : AppCompatActivity() {
                 applyAdminLayout()
                 adminTabs.getTabAt(adminTab)?.select()
                 refreshAdmin()
-                show(adminView)
+                show(adminView, NavDir.NONE)
             }
-            wasCompletaHub -> showCompletaHub()
+            wasCompletaHub -> showCompletaHub(dir = NavDir.NONE)
             // sezione/lista che stavi guardando: stessa sezione, stesso canale in riproduzione (il player non si ferma)
-            wasUser -> showUser(section, playing, curCompletaSource, curFromHub)
+            wasUser -> showUser(section, playing, curCompletaSource, curFromHub, dir = NavDir.NONE)
             else -> {
                 refreshHome()
-                show(homeView)
+                show(homeView, NavDir.NONE)
             }
         }
     }
@@ -462,12 +484,53 @@ class MainActivity : AppCompatActivity() {
             setOnClickListener { onClick() }
         }
 
-    private fun show(v: View) {
-        (v.parent as? ViewGroup)?.removeView(v)   // una schermata gia' attaccata da qualche parte non deve far crashare
-        root.removeAllViews()
-        root.addView(v, ViewGroup.LayoutParams(MATCH, MATCH))
+    private fun updateBackCallback() {
+        if (::backCallback.isInitialized) {
+            backCallback.isEnabled = currentView !== homeView || fullscreen
+        }
+    }
+
+    private fun hideVideoSurfaces() {
+        if (::playerView.isInitialized) playerView.visibility = View.INVISIBLE
+        if (::vlcLayout.isInitialized) vlcLayout.visibility = View.INVISIBLE
+    }
+
+    private fun restoreVideoSurfaces() {
+        if (::playerView.isInitialized && ::vlcLayout.isInitialized) {
+            playerView.visibility = if (activeEngineVlc) View.GONE else View.VISIBLE
+            vlcLayout.visibility = if (activeEngineVlc) View.VISIBLE else View.GONE
+        }
+    }
+
+    private fun predictiveBackTarget(): View? = when {
+        fullscreen -> null
+        currentView === adminView && adminTab == 1 && adminEditing != null -> null
+        currentView === userView -> {
+            if (userSection == null && fromCompletaHub) {
+                val sources = activeCompletaSources()
+                if (sources.size >= 2) {
+                    populateCompletaHub(sources)
+                    completaHubView
+                } else homeView
+            } else homeView
+        }
+        currentView === completaHubView || currentView === adminView -> homeView
+        else -> null
+    }
+
+    private fun show(v: View, dir: NavDir = NavDir.NONE) {
+        val outgoing = currentView
         currentView = v
+        updateBackCallback()
         updatePip()
+        val animateUserSurface = dir != NavDir.NONE && (outgoing === userView || (v === userView && currentChannel == null))
+        screenTransition.transition(
+            outgoing = outgoing,
+            incoming = v,
+            dir = dir,
+            onBeforeExit = { if (animateUserSurface) hideVideoSurfaces() },
+            onEnd = { if (currentView === userView) restoreVideoSurfaces() }
+        )
     }
 
     private fun field(hint: String): TextInputLayout {
@@ -594,6 +657,7 @@ class MainActivity : AppCompatActivity() {
         homeCards = cards
         homeView = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
+            setBackgroundColor(c(android.R.attr.colorBackground))
             addView(bar, LinearLayout.LayoutParams(MATCH, WRAP))
             addView(ScrollView(context).apply {
                 scrollbar()
@@ -807,18 +871,13 @@ class MainActivity : AppCompatActivity() {
 
         completaHubView = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
+            setBackgroundColor(c(android.R.attr.colorBackground))
             addView(bar, LinearLayout.LayoutParams(MATCH, WRAP))
             addView(scroll, lp(0, 1f))
         }
     }
 
-    private fun showCompletaHub() {
-        val sources = activeCompletaSources()
-        if (sources.size < 2) {
-            if (sources.size == 1) showUser(null, source = sources[0], fromHub = false)
-            else showUser(null, source = null, fromHub = false)
-            return
-        }
+    private fun populateCompletaHub(sources: List<CompletaSource>) {
         completaHubList.removeAllViews()
         val night = nightNow() == Configuration.UI_MODE_NIGHT_YES
         val palette = if (night) listOf(
@@ -855,7 +914,7 @@ class MainActivity : AppCompatActivity() {
                 iconColor = iconCol,
                 chevronColor = chevronCol
             ) {
-                showUser(null, source = src, fromHub = true)
+                showUser(null, source = src, fromHub = true, dir = NavDir.FORWARD)
             }
             completaHubList.addView(
                 btn,
@@ -864,7 +923,18 @@ class MainActivity : AppCompatActivity() {
                 }
             )
         }
-        show(completaHubView)
+    }
+
+    private fun showCompletaHub(dir: NavDir = NavDir.FORWARD) {
+        val sources = activeCompletaSources()
+        if (sources.size < 2) {
+            if (sources.size == 1) showUser(null, source = sources[0], fromHub = false, dir = dir)
+            else showUser(null, source = null, fromHub = false, dir = dir)
+            return
+        }
+        // Se la vista è già preparata come anteprima Predictive Back non la ricreiamo a metà animazione
+        if (!screenTransition.isPredictiveActive) populateCompletaHub(sources)
+        show(completaHubView, dir)
     }
 
     // ---------- Menu (pulsante in alto a destra della home) ----------
@@ -985,18 +1055,20 @@ class MainActivity : AppCompatActivity() {
             stopUserSession()
             completaSource = null
             fromCompletaHub = false
-            showCompletaHub()
+            showCompletaHub(dir = NavDir.BACK)
         } else {
-            goHome()
+            goHome(dir = NavDir.BACK)
         }
     }
 
-    private fun goHome() {
+    private fun goHome(dir: NavDir = NavDir.BACK) {
+        val fromAdmin = currentView === adminView
+        val predictive = screenTransition.isPredictiveActive
         stopUserSession()
         completaSource = null
         fromCompletaHub = false
-        refreshHome()
-        show(homeView)
+        if (!predictive || fromAdmin) refreshHome() else prefetchLive()
+        show(homeView, dir)
     }
 
     // ---------- Player in stile YouTube ----------
@@ -1960,6 +2032,7 @@ class MainActivity : AppCompatActivity() {
     private fun setFullscreen(on: Boolean) {
         if (on == fullscreen) return
         fullscreen = on
+        updateBackCallback()
         applyUserLayout()
         if (on) playerBox.requestFocus()   // a schermo intero il telecomando comanda subito il player
         fsBtn.setImageResource(if (on) R.drawable.ic_fullscreen_exit else R.drawable.ic_fullscreen)
@@ -2180,6 +2253,7 @@ class MainActivity : AppCompatActivity() {
         userContent = LinearLayout(this).apply { addView(rightColumn) }
         userView = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
+            setBackgroundColor(c(android.R.attr.colorBackground))
             addView(userTopBar, LinearLayout.LayoutParams(MATCH, WRAP))
             addView(userContent, lp(0, 1f))
         }
@@ -2240,7 +2314,8 @@ class MainActivity : AppCompatActivity() {
         section: String?,
         keepPlaying: Channel? = null,
         source: CompletaSource? = null,
-        fromHub: Boolean = false
+        fromHub: Boolean = false,
+        dir: NavDir = NavDir.FORWARD
     ) {
         userSection = section
         completaSource = if (section == null) source else null
@@ -2275,7 +2350,7 @@ class MainActivity : AppCompatActivity() {
             source != null -> loadCompletaSource(source)
             else -> loadAllChannels()
         }
-        show(userView)
+        show(userView, dir)
     }
 
     // Sezione: solo i canali scelti dall'admin, nelle sue categorie e nel suo ordine
@@ -3432,6 +3507,7 @@ events:{onError:function(e){Native.onError(e.data)}}});}
             addView(adminScroll, lp(0, 1f))
         }
         adminView = FrameLayout(this).apply {
+            setBackgroundColor(c(android.R.attr.colorBackground))
             addView(column, FrameLayout.LayoutParams(MATCH, MATCH))
             addView(fab, FrameLayout.LayoutParams(WRAP, WRAP, Gravity.BOTTOM or Gravity.END).apply {
                 setMargins(0, 0, dp(16), dp(16))
@@ -3448,12 +3524,12 @@ events:{onError:function(e){Native.onError(e.data)}}});}
         adminHeader.addView(adminTabs, LinearLayout.LayoutParams(MATCH, WRAP))
     }
 
-    private fun showAdmin(resetEditing: Boolean = true) {
+    private fun showAdmin(resetEditing: Boolean = true, dir: NavDir = NavDir.FORWARD) {
         applyAdminLayout()
         if (resetEditing) adminEditing = null
         adminTabs.getTabAt(adminTab)?.select()
         refreshAdmin()
-        show(adminView)
+        show(adminView, dir)
     }
 
     private fun refreshAdmin() {
@@ -5045,6 +5121,7 @@ events:{onError:function(e){Native.onError(e.data)}}});}
     }
 
     override fun onDestroy() {
+        if (::screenTransition.isInitialized) screenTransition.cancelAll()
         ui.removeCallbacksAndMessages(null)
         streamProxy.shutdown()
         vlcEngine.release()
