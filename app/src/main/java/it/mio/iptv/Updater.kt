@@ -33,56 +33,74 @@ object Updater {
                 if (remote <= local) return@thread
                 val assets = json.getJSONArray("assets")
                 if (assets.length() == 0) return@thread
-                val apkUrl = pickApkAsset(assets) ?: return@thread
+                val (apkUrl, expectedSize) = pickApkAsset(assets) ?: return@thread
                 val notes = json.optString("body", "").trim()
-                act.runOnUiThread { if (!act.isFinishing) ask(act, remote, notes, apkUrl) }
+                act.runOnUiThread { if (!act.isFinishing) ask(act, remote, notes, apkUrl, expectedSize) }
             } catch (_: Exception) {
             }
         }
     }
 
-    private fun pickApkAsset(assets: JSONArray): String? {
+    private fun pickApkAsset(assets: JSONArray): Pair<String, Long>? {
         val isArm64 = Build.SUPPORTED_ABIS.any { it.equals("arm64-v8a", ignoreCase = true) }
         val preferredName = if (isArm64) "pez8.apk" else "pez8_armv7.apk"
-        var fallback: String? = null
+        var fallback: Pair<String, Long>? = null
         for (i in 0 until assets.length()) {
             val a = assets.optJSONObject(i) ?: continue
             val name = a.optString("name", "")
             val url = a.optString("browser_download_url", "")
+            val size = a.optLong("size", 0L)
             if (url.isEmpty()) continue
-            if (name.equals(preferredName, ignoreCase = true)) return url
-            if (fallback == null && name.endsWith(".apk", ignoreCase = true)) fallback = url
+            if (name.equals(preferredName, ignoreCase = true)) return url to size
+            if (fallback == null && name.endsWith(".apk", ignoreCase = true)) fallback = url to size
         }
-        return fallback ?: assets.optJSONObject(0)?.optString("browser_download_url")?.takeIf { it.isNotEmpty() }
+        val first = assets.optJSONObject(0)
+        val firstUrl = first?.optString("browser_download_url")?.takeIf { it.isNotEmpty() }
+        return fallback ?: (firstUrl?.let { it to first.optLong("size", 0L) })
     }
 
-    private fun ask(act: Activity, build: Long, notes: String, apkUrl: String) {
+    private fun ask(act: Activity, build: Long, notes: String, apkUrl: String, expectedSize: Long) {
+        if (act.isFinishing || act.isDestroyed) return
         AlertDialog.Builder(act)
             .setTitle("Nuovo aggiornamento")
             .setMessage(if (notes.isNotEmpty()) "Build $build\n\n$notes" else "È disponibile la build $build.")
-            .setPositiveButton("Aggiorna") { _, _ -> download(act, apkUrl) }
+            .setPositiveButton("Aggiorna") { _, _ -> download(act, apkUrl, expectedSize) }
             .setNegativeButton("Più tardi", null)
             .show()
     }
 
     private const val PREFS = "updater"
     private const val PENDING = "pending_url"
+    private const val PENDING_SIZE = "pending_size"
 
     /** Se l'utente era andato a concedere il permesso, riparte da solo il download. */
     fun resumePending(act: Activity): Boolean {
         val p = act.getSharedPreferences(PREFS, Activity.MODE_PRIVATE)
         val url = p.getString(PENDING, null) ?: return false
-        p.edit().remove(PENDING).apply()
+        val expectedSize = p.getLong(PENDING_SIZE, 0L)
+        p.edit().remove(PENDING).remove(PENDING_SIZE).apply()
         if (!act.packageManager.canRequestPackageInstalls()) return false
-        download(act, url)
+        download(act, url, expectedSize)
         return true
     }
 
-    private fun download(act: Activity, apkUrl: String) {
+    private fun isValidApkArchive(f: File, expectedSize: Long): Boolean {
+        if (!f.exists() || f.length() < 64 * 1024L) return false
+        if (expectedSize > 0L && f.length() != expectedSize) return false
+        return try {
+            java.util.zip.ZipFile(f).use { zip ->
+                zip.getEntry("AndroidManifest.xml") != null && zip.getEntry("classes.dex") != null
+            }
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    private fun download(act: Activity, apkUrl: String, expectedSize: Long = 0L) {
         if (!act.packageManager.canRequestPackageInstalls()) {
             // serve il permesso "installa app sconosciute" per PEZ8 (una volta sola)
             act.getSharedPreferences(PREFS, Activity.MODE_PRIVATE)
-                .edit().putString(PENDING, apkUrl).apply()
+                .edit().putString(PENDING, apkUrl).putLong(PENDING_SIZE, expectedSize).apply()
             act.startActivity(
                 Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${act.packageName}"))
             )
@@ -95,15 +113,31 @@ object Updater {
             show()
         }
         thread {
+            val dir = File(act.cacheDir, "updates").apply { mkdirs() }
+            val tmp = File(dir, "pez8.apk.part")
+            val f = File(dir, "pez8.apk")
             try {
-                val dir = File(act.cacheDir, "updates").apply { mkdirs() }
-                val f = File(dir, "pez8.apk")
+                tmp.delete()
                 val c = URL(apkUrl).openConnection() as HttpURLConnection
                 c.instanceFollowRedirects = true
                 c.connectTimeout = 15000
-                c.readTimeout = 30000
-                c.inputStream.use { i -> f.outputStream().use { o -> i.copyTo(o) } }
+                c.readTimeout = 45000
+                val code = c.responseCode
+                if (code !in 200..299) throw IllegalStateException("HTTP $code")
+                val headerLen = c.contentLengthLong
+                val targetLen = if (expectedSize > 0L) expectedSize else if (headerLen > 0L) headerLen else 0L
+                c.inputStream.use { i -> tmp.outputStream().use { o -> i.copyTo(o) } }
+                if (!isValidApkArchive(tmp, targetLen)) {
+                    tmp.delete()
+                    throw IllegalStateException("APK incompleto o corrotto")
+                }
+                f.delete()
+                if (!tmp.renameTo(f)) {
+                    tmp.copyTo(f, overwrite = true)
+                    tmp.delete()
+                }
                 act.runOnUiThread {
+                    if (act.isFinishing || act.isDestroyed) return@runOnUiThread
                     dlg.dismiss()
                     val uri = FileProvider.getUriForFile(act, "${act.packageName}.fileprovider", f)
                     act.startActivity(
@@ -113,9 +147,11 @@ object Updater {
                     )
                 }
             } catch (_: Exception) {
+                tmp.delete()
                 act.runOnUiThread {
+                    if (act.isFinishing || act.isDestroyed) return@runOnUiThread
                     dlg.dismiss()
-                    AlertDialog.Builder(act).setMessage("Download non riuscito. Riprova più tardi.")
+                    AlertDialog.Builder(act).setMessage("Download aggiornamento interrotto o incompleto. Riprova tra poco.")
                         .setPositiveButton("OK", null).show()
                 }
             }
