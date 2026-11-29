@@ -52,9 +52,14 @@ object VegetaPlaylists {
         "http://vegetatvoficial.duckdns.org",
         "https://vegetatvoficial.duckdns.org"
     )
-    private const val DEFAULT_VERSION_CODE = 30 // Vegeta TV v11.8+ (versionCode 28+, accetta versioni superiori)
+    // Partiamo direttamente da un versionCode molto alto (999) per passare subito al primo colpo
+    // qualsiasi futuro controllo `versionCode < minimum_version_code` di Vegeta TV (11.8, 12.x, 15.x…),
+    // ma se mai il server rifiutasse valori superiori a `latest_version_code` rinegoziamo automaticamente
+    // con l'esatto `latest_version_code` / `minimum_version_code` dichiarato dal JSON del server!
+    private const val HIGH_FUTURE_VERSION_CODE = 999
+    private const val FALLBACK_CURRENT_VERSION_CODE = 28 // Vegeta TV v11.8
     @Volatile private var activeBootstrapBase = BOOTSTRAP_BASE
-    @Volatile private var activeVersionCode = DEFAULT_VERSION_CODE
+    @Volatile private var activeVersionCode = HIGH_FUTURE_VERSION_CODE
 
     private const val UA_ANDROID = "VegetaTV-Android/1.0"
     private const val UA_XTREAM_DIRECT = "Mozilla/5.0 (compatible; VegetaTVCache/2.0)"
@@ -381,29 +386,47 @@ object VegetaPlaylists {
     }
 
     private fun fetchBootstrapFromBase(base: String): BootstrapPayload? {
-        val startVer = maxOf(activeVersionCode, DEFAULT_VERSION_CODE)
+        val startVer = activeVersionCode
         val first = fetchBootstrapOnce(base, startVer) ?: return null
-        val bumped = maxOf(
+        val serverLatest = maxOf(
             first.optInt("latest_version_code", 0),
             first.optInt("minimum_version_code", 0)
         )
-        if (bumped > activeVersionCode) activeVersionCode = bumped
 
-        extractBootstrapServers(base, first, maxOf(startVer, bumped))?.let { return it }
+        extractBootstrapServers(base, first, startVer)?.let { return it }
 
-        // Se Vegeta TV (es. aggiornamento 11.7 -> 11.8+) ha risposto HTTP 426 Upgrade Required o
-        // force_update senza servers_text perché richiede un versionCode minimo superiore, riprova subito
-        // col nuovo versionCode dichiarato dal server (o con un salto cautelativo se non valorizzato).
-        val retryVer = if (bumped > startVer) bumped else startVer + 5
-        activeVersionCode = retryVer
-        val second = fetchBootstrapOnce(base, retryVer) ?: return null
-        val bumped2 = maxOf(
-            retryVer,
-            second.optInt("latest_version_code", 0),
-            second.optInt("minimum_version_code", 0)
-        )
-        if (bumped2 > activeVersionCode) activeVersionCode = bumped2
-        return extractBootstrapServers(base, second, bumped2)
+        // Caso A: il server ha un versionCode ancora più alto (> 999) oppure ha rifiutato 999 perché
+        // accetta solo fino a `latest_version_code` esatto: usa esattamente `serverLatest` dichiarato dal server!
+        // Caso B: il JSON di errore non esponeva i campi versione -> riprova con il codice reale attuale (28+) e 9999.
+        val candidates = LinkedHashSet<Int>()
+        if (serverLatest > 0 && serverLatest != startVer) candidates.add(serverLatest)
+        if (startVer != HIGH_FUTURE_VERSION_CODE) candidates.add(HIGH_FUTURE_VERSION_CODE)
+        candidates.add(9999)
+        candidates.add(FALLBACK_CURRENT_VERSION_CODE)
+
+        for (candVer in candidates) {
+            if (candVer == startVer) continue
+            val resp = fetchBootstrapOnce(base, candVer) ?: continue
+            val respVer = maxOf(
+                candVer,
+                resp.optInt("latest_version_code", 0),
+                resp.optInt("minimum_version_code", 0)
+            )
+            extractBootstrapServers(base, resp, candVer)?.let {
+                activeVersionCode = candVer
+                return it
+            }
+            if (respVer > candVer && respVer !in candidates) {
+                val resp2 = fetchBootstrapOnce(base, respVer)
+                if (resp2 != null) {
+                    extractBootstrapServers(base, resp2, respVer)?.let {
+                        activeVersionCode = respVer
+                        return it
+                    }
+                }
+            }
+        }
+        return null
     }
 
     private fun extractBootstrapServers(base: String, json: JSONObject, versionCode: Int): BootstrapPayload? {
@@ -1170,7 +1193,7 @@ object VegetaPlaylists {
         try {
             val root = JSONObject(f.readText(Charsets.UTF_8))
             val savedVer = root.optInt("versionCode", 0)
-            if (savedVer > activeVersionCode) activeVersionCode = savedVer
+            if (savedVer >= FALLBACK_CURRENT_VERSION_CODE) activeVersionCode = savedVer
             val sArr = root.optJSONArray("servers") ?: JSONArray()
             val servers = ArrayList<ServerInfo>(sArr.length())
             for (i in 0 until sArr.length()) {
