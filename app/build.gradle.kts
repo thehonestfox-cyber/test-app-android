@@ -33,8 +33,8 @@ android {
     }
     packaging {
         jniLibs {
-            // Comprime le librerie native (es. LibVLC) nell'APK riducendo il peso di oltre il 60%
-            useLegacyPackaging = true
+            // false = mmap diretto dall'APK senza estrarre le .so su disco (risparmia ~23 MB sullo spazio installato)
+            useLegacyPackaging = false
         }
         resources {
             excludes += setOf(

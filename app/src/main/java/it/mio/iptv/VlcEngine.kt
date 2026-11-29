@@ -13,7 +13,8 @@ import org.videolan.libvlc.util.VLCVideoLayout
 /**
  * Motore VLC (LibVLC) integrato per dirette IPTV (.ts / .m3u8):
  * - demuxer e codec FFmpeg nativi (gestisce bene flussi broadcast 1080i/50fps, AC3/EAC3/MP2, HEVC)
- * - buffer live generoso (3,5 s) + riconnessione HTTP integrata (:http-reconnect=true)
+ * - buffer live solido (4,5 s) + riconnessione HTTP integrata (:http-reconnect=true)
+ * - stop pulito prima di ogni cambio media + detach/re-attach del SurfaceView
  * - filtro anti-falsi-buffering + rilevazione freeze silente se il video resta congelato
  */
 class VlcEngine(
@@ -53,10 +54,9 @@ class VlcEngine(
         return try {
             val args = arrayListOf(
                 "--no-video-title-show",
-                "--network-caching=3500",
-                "--live-caching=3500",
-                "--clock-jitter=0",
-                "--clock-synchro=0"
+                "--network-caching=4500",
+                "--live-caching=4500",
+                "--drop-late-frames"
             )
             val vlc = LibVLC(context.applicationContext, args)
             val mp = MediaPlayer(vlc)
@@ -100,7 +100,7 @@ class VlcEngine(
                 }
                 if (reachedFirstPlay && isPlayingNow && !isBuffering && lastProgressAt > 0L) {
                     val stalledFor = SystemClock.elapsedRealtime() - lastProgressAt
-                    if (stalledFor >= 6_500L) {
+                    if (stalledFor >= 8_000L) {
                         // Video congelato senza evento Buffering da LibVLC: attiva subito il recovery
                         isBuffering = true
                         callbacks.onBufferingChanged(true)
@@ -110,7 +110,7 @@ class VlcEngine(
             }
         }
         freezeCheckRun = r
-        ui.postDelayed(r, 4_000L)
+        ui.postDelayed(r, 5_000L)
     }
 
     private fun markPlaying() {
@@ -129,10 +129,18 @@ class VlcEngine(
 
     fun play(url: String, userAgent: String, referer: String?): Boolean {
         val mp = ensureInit() ?: return false
-        attachIfNeeded(mp)
         cancelStallConfirm()
         stopFreezeWatch()
         val myGen = ++gen
+
+        // Ferma SEMPRE il flusso precedente prima di caricare il nuovo media (evita stalli Vout / scatti di 2s)
+        try {
+            mp.setEventListener(null)
+            mp.stop()
+        } catch (_: Throwable) {
+        }
+        attachIfNeeded(mp)
+
         wantsPlay = true
         reachedFirstPlay = false
         lastTimeMs = -1L
@@ -162,7 +170,7 @@ class VlcEngine(
                             if (wantsPlay) markPlaying()
                         } else if (reachedFirstPlay && !isBuffering && stallConfirmRun == null) {
                             // LibVLC invia brevi eventi Buffering durante il normale cambio segmento HLS/TS:
-                            // conferma il blocco solo se il video resta davvero fermo per almeno 1,2 s.
+                            // conferma il blocco solo se il video resta davvero fermo per almeno 1,5 s.
                             val r = Runnable {
                                 stallConfirmRun = null
                                 if (myGen != gen || !wantsPlay || isBuffering) return@Runnable
@@ -170,7 +178,7 @@ class VlcEngine(
                                 callbacks.onBufferingChanged(true)
                             }
                             stallConfirmRun = r
-                            ui.postDelayed(r, 1_200L)
+                            ui.postDelayed(r, 1_500L)
                         }
                     }
                     MediaPlayer.Event.Vout -> {
@@ -232,11 +240,9 @@ class VlcEngine(
             val vlc = libVlc ?: return false
             val media = Media(vlc, Uri.parse(url))
             media.setHWDecoderEnabled(true, false)
-            // Buffer da 3,5 s per assorbire sbalzi dei segmenti HLS/TS live ad alto bitrate senza svuotare la coda
-            media.addOption(":network-caching=3500")
-            media.addOption(":live-caching=3500")
-            media.addOption(":clock-jitter=0")
-            media.addOption(":clock-synchro=0")
+            // Buffer da 4,5 s per assorbire sbalzi dei segmenti HLS/TS live ad alto bitrate
+            media.addOption(":network-caching=4500")
+            media.addOption(":live-caching=4500")
             media.addOption(":http-reconnect=true")
             media.addOption(":http-continuous=true")
             if (userAgent.isNotBlank()) media.addOption(":http-user-agent=$userAgent")
@@ -293,23 +299,8 @@ class VlcEngine(
         }
     }
 
-    fun isSeekable(): Boolean = try {
-        mediaPlayer?.isSeekable == true && (mediaPlayer?.length ?: 0L) > 0L
-    } catch (_: Throwable) {
-        false
-    }
-
-    fun seekBy(deltaMs: Long) {
-        try {
-            val mp = mediaPlayer ?: return
-            if (!mp.isSeekable || mp.length <= 0L) return
-            val target = (mp.time + deltaMs).coerceAtLeast(0L)
-            mp.time = target
-        } catch (_: Throwable) {
-        }
-    }
-
-    fun release() {
+    /** Ferma e scollega il SurfaceView prima di nascondere vlcLayout (evita blocco video al rientro su VLC). */
+    fun detach() {
         stop()
         try {
             if (attached) {
@@ -318,6 +309,16 @@ class VlcEngine(
             }
         } catch (_: Throwable) {
         }
+    }
+
+    fun isSeekable(): Boolean = try {
+        mediaPlayer?.isSeekable == true && (mediaPlayer?.length ?: 0L) > 0L
+    } catch (_: Throwable) {
+        false
+    }
+
+    fun release() {
+        detach()
         try { mediaPlayer?.release() } catch (_: Throwable) {}
         try { libVlc?.release() } catch (_: Throwable) {}
         mediaPlayer = null
