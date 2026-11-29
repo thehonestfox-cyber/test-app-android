@@ -349,7 +349,7 @@ class MenuButton(
 ) : PressTile(
     context, fillColor,
     context.resources.displayMetrics.density.let { dd ->
-        val big = 24 * dd
+        val big = 22 * dd
         val small = 4 * dd
         val top = if (first) big else small
         val bottom = if (last) big else small
@@ -362,19 +362,19 @@ class MenuButton(
 ) {
     init {
         contentDescription = label
-        minimumHeight = (62 * d).toInt()
+        minimumHeight = (56 * d).toInt()
         val row = LinearLayout(context).apply {
             gravity = Gravity.CENTER_VERTICAL
-            setPadding((22 * d).toInt(), (8 * d).toInt(), (16 * d).toInt(), (8 * d).toInt())
+            setPadding((20 * d).toInt(), (6 * d).toInt(), (16 * d).toInt(), (6 * d).toInt())
             addView(ImageView(context).apply {
                 setImageResource(iconRes)
                 imageTintList = ColorStateList.valueOf(textColor)
-            }, LinearLayout.LayoutParams((22 * d).toInt(), (22 * d).toInt()).apply {
+            }, LinearLayout.LayoutParams((20 * d).toInt(), (20 * d).toInt()).apply {
                 rightMargin = (16 * d).toInt()
             })
             addView(TextView(context).apply {
                 text = label
-                textSize = 15f
+                textSize = 14f
                 setTextColor(textColor)
                 typeface = mediumFont()
                 maxLines = 1
@@ -410,19 +410,19 @@ class SplitMenuMainButton(
 ) {
     init {
         contentDescription = label
-        minimumHeight = (62 * d).toInt()
+        minimumHeight = (56 * d).toInt()
         val row = LinearLayout(context).apply {
             gravity = Gravity.CENTER_VERTICAL
-            setPadding((22 * d).toInt(), (8 * d).toInt(), (16 * d).toInt(), (8 * d).toInt())
+            setPadding((20 * d).toInt(), (6 * d).toInt(), (16 * d).toInt(), (6 * d).toInt())
             addView(ImageView(context).apply {
                 setImageResource(iconRes)
                 imageTintList = ColorStateList.valueOf(textColor)
-            }, LinearLayout.LayoutParams((22 * d).toInt(), (22 * d).toInt()).apply {
+            }, LinearLayout.LayoutParams((20 * d).toInt(), (20 * d).toInt()).apply {
                 rightMargin = (16 * d).toInt()
             })
             addView(TextView(context).apply {
                 text = label
-                textSize = 15f
+                textSize = 14f
                 setTextColor(textColor)
                 typeface = mediumFont()
                 maxLines = 1
@@ -453,12 +453,12 @@ class SplitMenuActionButton(
 ) {
     init {
         contentDescription = description
-        minimumHeight = (62 * d).toInt()
-        minimumWidth = (64 * d).toInt()
+        minimumHeight = (56 * d).toInt()
+        minimumWidth = (60 * d).toInt()
         addView(ImageView(context).apply {
             setImageResource(iconRes)
             imageTintList = ColorStateList.valueOf(iconColor)
-        }, LayoutParams((24 * d).toInt(), (24 * d).toInt(), Gravity.CENTER))
+        }, LayoutParams((22 * d).toInt(), (22 * d).toInt(), Gravity.CENTER))
     }
 }
 
