@@ -1047,16 +1047,11 @@ class MainActivity : AppCompatActivity() {
     private fun isActivePlaying(): Boolean = if (activeEngineVlc) vlcEngine.isPlayingNow else player.isPlaying
     private fun isActivePlayWanted(): Boolean = if (activeEngineVlc) vlcEngine.wantsPlay else player.playWhenReady
     private fun isActiveBuffering(): Boolean = if (activeEngineVlc) vlcEngine.isBuffering else player.playbackState == Player.STATE_BUFFERING
-    private fun isActiveEndedOrIdle(): Boolean = if (activeEngineVlc) {
-        vlcEngine.isEndedOrError || (!vlcEngine.isPlayingNow && !vlcEngine.isBuffering && !vlcEngine.isSeekable())
-    } else {
-        player.playbackState == Player.STATE_ENDED || player.playbackState == Player.STATE_IDLE
-    }
 
     private fun stopActivePlayer(clearMedia: Boolean = true) {
         startSeq++
         streamProxy.stopSession()
-        vlcEngine.stop()
+        vlcEngine.detach()
         player.stop()
         if (clearMedia) player.clearMediaItems()
     }
@@ -1128,10 +1123,10 @@ class MainActivity : AppCompatActivity() {
     private val stutterMarkRun = Runnable {
         if (currentUrl.isEmpty() || !isActivePlayWanted() || !isActiveBuffering() || !wasPlayingCurrentUrl) return@Runnable
         val now = SystemClock.elapsedRealtime()
-        if (now - lastRebufferMarkAt < 2_500L) return@Runnable
+        if (now - lastRebufferMarkAt < 3_000L) return@Runnable
         lastRebufferMarkAt = now
         rebufferTimes.addLast(now)
-        while (rebufferTimes.isNotEmpty() && now - rebufferTimes.first() > 35_000L) {
+        while (rebufferTimes.isNotEmpty() && now - rebufferTimes.first() > 40_000L) {
             rebufferTimes.removeFirst()
         }
         if (rebufferTimes.size >= 3) {
@@ -1146,11 +1141,11 @@ class MainActivity : AppCompatActivity() {
         if (buffering && currentUrl.isNotEmpty() && isActivePlayWanted()) {
             ui.removeCallbacks(clearErrorRun)
             ui.removeCallbacks(bufferingWatchdog)
-            ui.postDelayed(bufferingWatchdog, 9_000L)
-            // Conta uno scatto solo se il buffering dura davvero almeno 1,5s (mai sui micro-caricamenti HLS/VLC)
+            ui.postDelayed(bufferingWatchdog, 12_000L)
+            // Conta uno scatto solo se il buffering dura davvero almeno 2 s (mai sui micro-caricamenti HLS/VLC)
             if (wasPlayingCurrentUrl) {
                 ui.removeCallbacks(stutterMarkRun)
-                ui.postDelayed(stutterMarkRun, 1_500L)
+                ui.postDelayed(stutterMarkRun, 2_000L)
             }
         } else {
             ui.removeCallbacks(bufferingWatchdog)
@@ -1505,6 +1500,8 @@ class MainActivity : AppCompatActivity() {
             return
         }
         cancelStreamRecovery()
+        wasPlayingCurrentUrl = false
+        currentUrlPlayingSince = 0L
         sameUrlReconnects = 0
         behindLiveRetries = 0
         shortDropCount = 0
@@ -1527,6 +1524,8 @@ class MainActivity : AppCompatActivity() {
         fallbackQueue.remove(twin)
         triedUrls.add(twin)
         setError("")
+        spinner.visibility = View.VISIBLE
+        playBtn.visibility = View.INVISIBLE
         toast("Formato: ${if (toHls) "HLS (.m3u8)" else "MPEG-TS (.ts)"}")
         launchDirectUrl(playGen, twin)
     }
@@ -1702,23 +1701,17 @@ class MainActivity : AppCompatActivity() {
             val ch = currentChannel
             when {
                 currentUrl.isEmpty() && ch != null -> playChannel(ch)
-                isActiveEndedOrIdle() -> {
-                    if (currentUrl.isNotEmpty()) {
-                        sameUrlReconnects = 0
-                        currentUrlPlayingSince = 0L
-                        setError("")
-                        spinner.visibility = View.VISIBLE
-                        playBtn.visibility = View.INVISIBLE
-                        start(currentUrl, triedHls)
-                    } else if (ch != null) {
-                        playChannel(ch)
-                    }
+                currentUrl.isNotEmpty() -> {
+                    // Su dirette live riprendere da un vecchio buffer in pausa blocca o fa saltare lo stream:
+                    // riaggancia sempre in modo pulito al live edge.
+                    sameUrlReconnects = 0
+                    currentUrlPlayingSince = 0L
+                    setError("")
+                    spinner.visibility = View.VISIBLE
+                    playBtn.visibility = View.INVISIBLE
+                    startNow(currentUrl, triedHls)
                 }
-                activeEngineVlc -> vlcEngine.resume()
-                else -> {
-                    if (player.isCurrentMediaItemLive) player.seekToDefaultPosition()
-                    player.play()
-                }
+                ch != null -> playChannel(ch)
             }
         }
     }
@@ -1729,6 +1722,10 @@ class MainActivity : AppCompatActivity() {
 
     private fun startNow(fullUrl: String, asHls: Boolean) {
         startSeq++
+        // Ferma sempre il motore attivo PRIMA di cambiare sessione proxy (evita socket/Vout bloccati)
+        vlcEngine.stop()
+        player.stop()
+        player.clearMediaItems()
         val bar = fullUrl.indexOf('|')
         val url = if (bar > 0) fullUrl.substring(0, bar) else fullUrl
         val headers = LinkedHashMap<String, String>()
@@ -1857,11 +1854,11 @@ class MainActivity : AppCompatActivity() {
                 return
             }
             // Fallback automatico a ExoPlayer se LibVLC non si avvia su questo dispositivo
-            vlcEngine.stop()
+            vlcEngine.detach()
         }
 
         activeEngineVlc = false
-        vlcEngine.stop()
+        vlcEngine.detach()
         vlcLayout.visibility = View.GONE
         playerView.visibility = View.VISIBLE
 
@@ -2225,8 +2222,8 @@ class MainActivity : AppCompatActivity() {
             return
         }
         if (userLive) {
-            playChannel(ch)
             setFullscreen(true)
+            playChannel(ch)
         } else if (currentChannel?.url == ch.url) setFullscreen(true) else playChannel(ch)
     }
 

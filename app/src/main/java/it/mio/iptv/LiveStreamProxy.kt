@@ -378,13 +378,7 @@ class LiveStreamProxy {
         private val cacheLock = Any()
         private val segCache = LinkedHashMap<String, CachedSeg>(16, 0.75f, true)
         private var segCacheBytes = 0
-        private val activeSegmentDownloads = AtomicInteger(0)
-        @Volatile private var deliveredFirstSegment = false
-        @Volatile private var prefetchConn: HttpURLConnection? = null
-        private val inFlightPrefetch = ConcurrentHashMap<String, CountDownLatch>()
-        private val prefetchExec = Executors.newSingleThreadExecutor { r ->
-            Thread(r, "pez8-hls-pf-$id").apply { isDaemon = true }
-        }
+        private val activeConns = ConcurrentHashMap.newKeySet<HttpURLConnection>()
 
         override fun start() {
             tracks["root"] = TrackState(entryUrl)
@@ -392,70 +386,15 @@ class LiveStreamProxy {
 
         override fun stop() {
             stopped = true
-            try { prefetchConn?.disconnect() } catch (_: Throwable) {}
-            prefetchConn = null
-            prefetchExec.shutdownNow()
-            for (latch in inFlightPrefetch.values) latch.countDown()
-            inFlightPrefetch.clear()
+            val it = activeConns.iterator()
+            while (it.hasNext()) {
+                val c = it.next()
+                it.remove()
+                try { c.disconnect() } catch (_: Throwable) {}
+            }
             synchronized(cacheLock) {
                 segCache.clear()
                 segCacheBytes = 0
-            }
-        }
-
-        private fun schedulePrefetch(url: String) {
-            if (stopped || !deliveredFirstSegment || getCachedSeg(url) != null) return
-            if (inFlightPrefetch.containsKey(url)) return
-            try {
-                prefetchExec.execute {
-                    if (stopped || getCachedSeg(url) != null || activeSegmentDownloads.get() > 0) return@execute
-                    val latch = CountDownLatch(1)
-                    if (inFlightPrefetch.putIfAbsent(url, latch) != null) return@execute
-                    var conn: HttpURLConnection? = null
-                    try {
-                        val resp = openFollowingRedirects(
-                            startUrl = url,
-                            ua = curUa,
-                            headers = headers,
-                            cookies = cookies,
-                            connectMs = 4_000,
-                            readMs = 9_000,
-                            accept = "*/*",
-                            acceptEncoding = "identity"
-                        ) ?: return@execute
-                        conn = resp.conn
-                        prefetchConn = conn
-                        if (resp.code !in 200..299) return@execute
-                        val ct = conn.contentType ?: "video/mp2t"
-                        val baos = ByteArrayOutputStream(256 * 1024)
-                        val buf = ByteArray(32 * 1024)
-                        var firstChecked = false
-                        var total = 0
-                        conn.inputStream.use { inp ->
-                            while (!stopped) {
-                                val n = inp.read(buf)
-                                if (n <= 0) break
-                                if (!firstChecked) {
-                                    firstChecked = true
-                                    if (looksLikeHtml(buf, n)) return@execute
-                                }
-                                total += n
-                                if (total > MAX_CACHEABLE_SEG_BYTES) return@execute
-                                baos.write(buf, 0, n)
-                            }
-                        }
-                        if (!stopped && total > 0) {
-                            putCachedSeg(url, CachedSeg(baos.toByteArray(), ct))
-                        }
-                    } catch (_: Throwable) {
-                    } finally {
-                        if (prefetchConn === conn) prefetchConn = null
-                        try { conn?.disconnect() } catch (_: Throwable) {}
-                        inFlightPrefetch.remove(url, latch)
-                        latch.countDown()
-                    }
-                }
-            } catch (_: Throwable) {
             }
         }
 
@@ -507,16 +446,18 @@ class LiveStreamProxy {
         }
 
         private fun fetchPlaylistRaw(url: String): Triple<Int, String, String> {
+            if (stopped) return Triple(0, url, "")
             val resp = openFollowingRedirects(
                 startUrl = url,
                 ua = curUa,
                 headers = headers,
                 cookies = cookies,
                 connectMs = 5_000,
-                readMs = 7_000,
+                readMs = 8_000,
                 accept = "application/vnd.apple.mpegurl, application/x-mpegURL, */*",
                 acceptEncoding = "gzip"
             ) ?: return Triple(0, url, "")
+            activeConns.add(resp.conn)
             return try {
                 val code = resp.code
                 val finalUrl = resp.finalUrl
@@ -525,6 +466,7 @@ class LiveStreamProxy {
             } catch (_: Throwable) {
                 Triple(0, resp.finalUrl, "")
             } finally {
+                activeConns.remove(resp.conn)
                 try { resp.conn.disconnect() } catch (_: Throwable) {}
             }
         }
@@ -706,9 +648,9 @@ class LiveStreamProxy {
                         if (code in listOf(403, 429, 509) && attempt < 2) {
                             continue
                         }
-                        // Se la playlist è già partita e ha solo un blip transitorio, serviamo l'ultima buona per <= 8 s
+                        // Se la playlist è già partita e ha solo un blip transitorio, serviamo l'ultima buona per <= 14 s
                         val cached = st.lastGoodBody
-                        if (cached != null && !st.isVod && System.currentTimeMillis() - st.lastAdvancedAt < 8_000L) {
+                        if (cached != null && !st.isVod && System.currentTimeMillis() - st.lastAdvancedAt < 14_000L) {
                             return 200 to cached
                         }
                         val retCode = if (code in listOf(401, 403, 404, 410)) code else 503
@@ -739,19 +681,17 @@ class LiveStreamProxy {
                     if (!parsed.isVod && st.lastGoodSeq >= 0L && newSeq >= 0L && newSeq < st.lastGoodSeq) {
                         val regression = st.lastGoodSeq - newSeq
                         if (!tryRoot) {
-                            try { cookies.cookieStore.removeAll() } catch (_: Throwable) {}
-                            rotateUa()
                             tryRoot = true
                             st.activeUrl = st.upstreamUrl
                             continue
                         }
-                        if (regression <= 25L && st.lastGoodBody != null && now - st.lastAdvancedAt < 12_000L) {
+                        if (regression <= 25L && st.lastGoodBody != null && now - st.lastAdvancedAt < 16_000L) {
                             return 200 to st.lastGoodBody
                         }
                         return 503 to null
                     }
 
-                    // Controllo playlist ferma (token scaduto / edge congelato): rinnova dalla radice prima del rebuffer!
+                    // Controllo playlist ferma (token scaduto / edge congelato): non disturbare segmenti lenti (< 16 s)
                     val advanced = st.lastGoodBody == null ||
                         parsed.isVod ||
                         (newSeq >= 0L && st.lastGoodSeq >= 0L && newSeq > st.lastGoodSeq) ||
@@ -759,15 +699,13 @@ class LiveStreamProxy {
 
                     if (!advanced && !parsed.isVod) {
                         val staleMs = now - st.lastAdvancedAt
-                        val staleTrigger = maxOf(10_000L, (st.lastTargetDurationSec * 1800L))
+                        val staleTrigger = maxOf(16_000L, (st.lastTargetDurationSec * 2500L))
                         if (staleMs >= staleTrigger && !tryRoot) {
-                            try { cookies.cookieStore.removeAll() } catch (_: Throwable) {}
-                            rotateUa()
                             tryRoot = true
                             st.activeUrl = st.upstreamUrl
                             continue
                         }
-                        if (staleMs > 24_000L) {
+                        if (staleMs > 32_000L) {
                             return 503 to null
                         }
                     } else {
@@ -792,9 +730,6 @@ class LiveStreamProxy {
                     }
                     st.latestSeqMap = seqMap
                     st.latestNameMap = nameMap
-                    if (!parsed.isVod && advanced && parsed.segUrls.isNotEmpty()) {
-                        schedulePrefetch(parsed.segUrls.last())
-                    }
                     return 200 to parsed.rewrittenBytes
                 }
                 return lastCode to null
@@ -817,154 +752,137 @@ class LiveStreamProxy {
 
             if (canUseCache) {
                 getCachedSeg(entry.upstreamUrl)?.let { cached ->
-                    deliveredFirstSegment = true
                     writeBinaryResponse(out, 200, cached.contentType, cached.bytes)
                     return
                 }
-                // Se il prefetch in background sta già scaricando esattamente questo segmento,
-                // attendi il completamento invece di aprire una seconda connessione verso il server.
-                inFlightPrefetch[entry.upstreamUrl]?.let { latch ->
-                    try { latch.await(6, TimeUnit.SECONDS) } catch (_: InterruptedException) {}
-                    if (stopped) return
-                    getCachedSeg(entry.upstreamUrl)?.let { cached ->
-                        deliveredFirstSegment = true
-                        writeBinaryResponse(out, 200, cached.contentType, cached.bytes)
-                        return
-                    }
-                }
             }
 
-            if (entry.isSegment) activeSegmentDownloads.incrementAndGet()
-            try {
-                var targetUrl = entry.upstreamUrl
-                for (attempt in 0..1) {
-                    if (stopped) return
-                    val extra = if (!rangeHdr.isNullOrEmpty()) mapOf("Range" to rangeHdr) else emptyMap()
-                    val resp = openFollowingRedirects(
-                        startUrl = targetUrl,
-                        ua = curUa,
-                        headers = headers,
-                        cookies = cookies,
-                        connectMs = 5_000,
-                        readMs = 12_000,
-                        accept = "*/*",
-                        acceptEncoding = "identity",
-                        extraReqHeaders = extra
-                    )
-                    if (resp == null) {
-                        if (attempt == 0 && entry.isSegment) {
-                            rotateUa()
-                            val alt = tryRecoverSegmentUrl(entry)
-                            if (alt != null) targetUrl = alt
-                            try { Thread.sleep(250L) } catch (_: InterruptedException) { return }
-                            continue
-                        }
-                        writeSimple(out, 502, "Bad Gateway")
-                        return
+            var targetUrl = entry.upstreamUrl
+            for (attempt in 0..1) {
+                if (stopped) return
+                val extra = if (!rangeHdr.isNullOrEmpty()) mapOf("Range" to rangeHdr) else emptyMap()
+                val resp = openFollowingRedirects(
+                    startUrl = targetUrl,
+                    ua = curUa,
+                    headers = headers,
+                    cookies = cookies,
+                    connectMs = 5_000,
+                    readMs = 12_000,
+                    accept = "*/*",
+                    acceptEncoding = "identity",
+                    extraReqHeaders = extra
+                )
+                if (resp == null) {
+                    if (attempt == 0 && entry.isSegment) {
+                        val alt = tryRecoverSegmentUrl(entry)
+                        if (alt != null) targetUrl = alt
+                        try { Thread.sleep(250L) } catch (_: InterruptedException) { return }
+                        continue
                     }
-                    try {
-                        val code = resp.code
-                        if (code !in 200..299) {
-                            if (attempt == 0 && entry.isSegment &&
-                                code in listOf(401, 403, 404, 410, 429, 500, 502, 503, 504, 509)
-                            ) {
-                                if (code in listOf(403, 429, 509)) rotateUa()
-                                val alt = tryRecoverSegmentUrl(entry)
-                                if (alt != null) {
-                                    targetUrl = alt
-                                    continue
-                                }
-                                if (code in listOf(403, 429, 500, 502, 503, 504, 509)) {
-                                    try { Thread.sleep(250L) } catch (_: InterruptedException) { return }
-                                    continue
-                                }
-                            }
-                            writeSimple(out, if (code in 400..599) code else 502, statusMessage(code))
-                            return
-                        }
-
-                        val ct = resp.conn.contentType ?: if (entry.isSegment) "video/mp2t" else "application/octet-stream"
-                        val contentRange = resp.conn.getHeaderField("Content-Range")
-                        val acceptRanges = resp.conn.getHeaderField("Accept-Ranges")
-                        val contentLen = resp.conn.contentLengthLong
-
-                        if (method.equals("HEAD", ignoreCase = true)) {
-                            val sb = StringBuilder(256)
-                            sb.append("HTTP/1.1 ").append(code).append(' ').append(statusMessage(code)).append("\r\n")
-                            sb.append("Content-Type: ").append(ct).append("\r\n")
-                            if (contentLen >= 0L) sb.append("Content-Length: ").append(contentLen).append("\r\n")
-                            if (!contentRange.isNullOrEmpty()) sb.append("Content-Range: ").append(contentRange).append("\r\n")
-                            if (!acceptRanges.isNullOrEmpty()) sb.append("Accept-Ranges: ").append(acceptRanges).append("\r\n")
-                            sb.append("Cache-Control: no-store\r\nConnection: close\r\n\r\n")
-                            out.write(sb.toString().toByteArray(Charsets.US_ASCII))
-                            out.flush()
-                            return
-                        }
-
-                        // Leggi il primo blocco prima di inviare HTTP 200 così possiamo respingere eventuali HTML-200
-                        val firstBuf = ByteArray(16 * 1024)
-                        resp.conn.inputStream.use { inp ->
-                            val firstRead = inp.read(firstBuf)
-                            if (firstRead <= 0) {
-                                if (attempt == 0 && entry.isSegment) {
-                                    try { Thread.sleep(200L) } catch (_: InterruptedException) { return }
-                                    return@use
-                                }
-                                writeSimple(out, 502, "Empty Upstream")
-                                return
-                            }
-                            if (entry.isSegment && looksLikeHtml(firstBuf, firstRead)) {
-                                if (attempt == 0) {
-                                    rotateUa()
-                                    val alt = tryRecoverSegmentUrl(entry)
-                                    if (alt != null) { targetUrl = alt; return@use }
-                                }
-                                writeSimple(out, 502, "Invalid Segment")
-                                return
-                            }
-
-                            val sb = StringBuilder(256)
-                            sb.append("HTTP/1.1 ").append(code).append(' ').append(statusMessage(code)).append("\r\n")
-                            sb.append("Content-Type: ").append(ct).append("\r\n")
-                            if (contentLen >= 0L) sb.append("Content-Length: ").append(contentLen).append("\r\n")
-                            if (!contentRange.isNullOrEmpty()) sb.append("Content-Range: ").append(contentRange).append("\r\n")
-                            if (!acceptRanges.isNullOrEmpty()) sb.append("Accept-Ranges: ").append(acceptRanges).append("\r\n")
-                            sb.append("Cache-Control: no-store\r\nConnection: close\r\n\r\n")
-                            out.write(sb.toString().toByteArray(Charsets.US_ASCII))
-                            out.write(firstBuf, 0, firstRead)
-
-                            val cacheBuf = if (canUseCache) ByteArrayOutputStream(maxOf(firstRead, 128 * 1024)).apply {
-                                write(firstBuf, 0, firstRead)
-                            } else null
-                            var cacheOverflow = false
-                            var total = firstRead
-
-                            val buf = ByteArray(32 * 1024)
-                            while (!stopped) {
-                                val n = inp.read(buf)
-                                if (n <= 0) break
-                                out.write(buf, 0, n)
-                                total += n
-                                if (cacheBuf != null && !cacheOverflow) {
-                                    if (total <= MAX_CACHEABLE_SEG_BYTES) cacheBuf.write(buf, 0, n)
-                                    else cacheOverflow = true
-                                }
-                            }
-                            out.flush()
-                            if (entry.isSegment) deliveredFirstSegment = true
-                            if (cacheBuf != null && !cacheOverflow && !stopped) {
-                                putCachedSeg(entry.upstreamUrl, CachedSeg(cacheBuf.toByteArray(), ct))
-                            }
-                            return
-                        }
-                    } catch (_: Throwable) {
-                        return
-                    } finally {
-                        try { resp.conn.disconnect() } catch (_: Throwable) {}
-                    }
+                    writeSimple(out, 502, "Bad Gateway")
+                    return
                 }
-            } finally {
-                if (entry.isSegment) activeSegmentDownloads.decrementAndGet()
+                activeConns.add(resp.conn)
+                try {
+                    val code = resp.code
+                    if (code !in 200..299) {
+                        if (attempt == 0 && entry.isSegment &&
+                            code in listOf(401, 403, 404, 410, 429, 500, 502, 503, 504, 509)
+                        ) {
+                            if (code in listOf(403, 429, 509)) rotateUa()
+                            val alt = tryRecoverSegmentUrl(entry)
+                            if (alt != null) {
+                                targetUrl = alt
+                                continue
+                            }
+                            if (code in listOf(403, 429, 500, 502, 503, 504, 509)) {
+                                try { Thread.sleep(250L) } catch (_: InterruptedException) { return }
+                                continue
+                            }
+                        }
+                        writeSimple(out, if (code in 400..599) code else 502, statusMessage(code))
+                        return
+                    }
+
+                    val ct = resp.conn.contentType ?: if (entry.isSegment) "video/mp2t" else "application/octet-stream"
+                    val contentRange = resp.conn.getHeaderField("Content-Range")
+                    val acceptRanges = resp.conn.getHeaderField("Accept-Ranges")
+                    val contentLen = resp.conn.contentLengthLong
+
+                    if (method.equals("HEAD", ignoreCase = true)) {
+                        val sb = StringBuilder(256)
+                        sb.append("HTTP/1.1 ").append(code).append(' ').append(statusMessage(code)).append("\r\n")
+                        sb.append("Content-Type: ").append(ct).append("\r\n")
+                        if (contentLen >= 0L) sb.append("Content-Length: ").append(contentLen).append("\r\n")
+                        if (!contentRange.isNullOrEmpty()) sb.append("Content-Range: ").append(contentRange).append("\r\n")
+                        if (!acceptRanges.isNullOrEmpty()) sb.append("Accept-Ranges: ").append(acceptRanges).append("\r\n")
+                        sb.append("Cache-Control: no-store\r\nConnection: close\r\n\r\n")
+                        out.write(sb.toString().toByteArray(Charsets.US_ASCII))
+                        out.flush()
+                        return
+                    }
+
+                    // Leggi il primo blocco prima di inviare HTTP 200 così possiamo respingere eventuali HTML-200
+                    val firstBuf = ByteArray(16 * 1024)
+                    resp.conn.inputStream.use { inp ->
+                        val firstRead = inp.read(firstBuf)
+                        if (firstRead <= 0) {
+                            if (attempt == 0 && entry.isSegment) {
+                                try { Thread.sleep(200L) } catch (_: InterruptedException) { return }
+                                return@use
+                            }
+                            writeSimple(out, 502, "Empty Upstream")
+                            return
+                        }
+                        if (entry.isSegment && looksLikeHtml(firstBuf, firstRead)) {
+                            if (attempt == 0) {
+                                rotateUa()
+                                val alt = tryRecoverSegmentUrl(entry)
+                                if (alt != null) { targetUrl = alt; return@use }
+                            }
+                            writeSimple(out, 502, "Invalid Segment")
+                            return
+                        }
+
+                        val sb = StringBuilder(256)
+                        sb.append("HTTP/1.1 ").append(code).append(' ').append(statusMessage(code)).append("\r\n")
+                        sb.append("Content-Type: ").append(ct).append("\r\n")
+                        if (contentLen >= 0L) sb.append("Content-Length: ").append(contentLen).append("\r\n")
+                        if (!contentRange.isNullOrEmpty()) sb.append("Content-Range: ").append(contentRange).append("\r\n")
+                        if (!acceptRanges.isNullOrEmpty()) sb.append("Accept-Ranges: ").append(acceptRanges).append("\r\n")
+                        sb.append("Cache-Control: no-store\r\nConnection: close\r\n\r\n")
+                        out.write(sb.toString().toByteArray(Charsets.US_ASCII))
+                        out.write(firstBuf, 0, firstRead)
+
+                        val cacheBuf = if (canUseCache) ByteArrayOutputStream(maxOf(firstRead, 128 * 1024)).apply {
+                            write(firstBuf, 0, firstRead)
+                        } else null
+                        var cacheOverflow = false
+                        var total = firstRead
+
+                        val buf = ByteArray(32 * 1024)
+                        while (!stopped) {
+                            val n = inp.read(buf)
+                            if (n <= 0) break
+                            out.write(buf, 0, n)
+                            total += n
+                            if (cacheBuf != null && !cacheOverflow) {
+                                if (total <= MAX_CACHEABLE_SEG_BYTES) cacheBuf.write(buf, 0, n)
+                                else cacheOverflow = true
+                            }
+                        }
+                        out.flush()
+                        if (cacheBuf != null && !cacheOverflow && !stopped) {
+                            putCachedSeg(entry.upstreamUrl, CachedSeg(cacheBuf.toByteArray(), ct))
+                        }
+                        return
+                    }
+                } catch (_: Throwable) {
+                    return
+                } finally {
+                    activeConns.remove(resp.conn)
+                    try { resp.conn.disconnect() } catch (_: Throwable) {}
+                }
             }
         }
 
