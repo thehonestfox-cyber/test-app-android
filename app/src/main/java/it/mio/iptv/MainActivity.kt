@@ -63,8 +63,8 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultDataSource
-import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.datasource.HttpDataSource
+import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.DefaultLivePlaybackSpeedControl
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.DefaultRenderersFactory
@@ -95,6 +95,12 @@ import com.google.android.material.radiobutton.MaterialRadioButton
 import com.google.android.material.tabs.TabLayout
 import com.google.android.material.textfield.TextInputEditText
 import com.google.android.material.textfield.TextInputLayout
+import okhttp3.ConnectionPool
+import okhttp3.Cookie
+import okhttp3.CookieJar
+import okhttp3.HttpUrl
+import okhttp3.OkHttpClient
+import okhttp3.Protocol
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.CookieHandler
@@ -102,9 +108,11 @@ import java.net.CookieManager
 import java.net.CookiePolicy
 import java.net.HttpURLConnection
 import java.net.URL
+import java.util.Collections
 import java.util.concurrent.Callable
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -160,7 +168,6 @@ class MainActivity : AppCompatActivity() {
     private lateinit var screenTransition: ScreenTransition
     private lateinit var player: ExoPlayer
     private lateinit var playerView: PlayerView
-    private val streamProxy = LiveStreamProxy()
     private lateinit var playerBox: Ratio
     private lateinit var controls: FrameLayout
     private lateinit var titleView: TextView
@@ -1027,23 +1034,74 @@ class MainActivity : AppCompatActivity() {
 
     // ---------- Player in stile YouTube ----------
 
-    // Un nuovo ExoPlayer con le impostazioni di rete dell'app
-    // Factory HTTP unica: intestazioni e User-Agent si cambiano per ogni canale (vedi start)
-    private val httpFactory = DefaultHttpDataSource.Factory()
+    // CookieJar leggero in RAM per sessioni HLS/TS (ripulito al cambio canale)
+    private val playerCookies = ConcurrentHashMap<String, MutableList<Cookie>>()
+    private val playerCookieJar = object : CookieJar {
+        override fun saveFromResponse(url: HttpUrl, cookies: List<Cookie>) {
+            if (cookies.isEmpty()) return
+            val host = url.host.lowercase(Locale.ROOT)
+            val list = playerCookies.getOrPut(host) { Collections.synchronizedList(ArrayList()) }
+            synchronized(list) {
+                for (c in cookies) {
+                    list.removeAll { it.name == c.name && it.path == c.path }
+                    if (c.expiresAt > System.currentTimeMillis()) list.add(c)
+                }
+            }
+        }
+        override fun loadForRequest(url: HttpUrl): List<Cookie> {
+            val host = url.host.lowercase(Locale.ROOT)
+            val now = System.currentTimeMillis()
+            val out = ArrayList<Cookie>()
+            for ((k, list) in playerCookies) {
+                if (host == k || host.endsWith(".$k")) {
+                    synchronized(list) {
+                        val it = list.iterator()
+                        while (it.hasNext()) {
+                            val c = it.next()
+                            if (c.expiresAt <= now) it.remove()
+                            else if (c.matches(url)) out.add(c)
+                        }
+                    }
+                }
+            }
+            return out
+        }
+    }
+
+    // Client OkHttp diretto stile TiviMate: HTTP/2 + Keep-Alive reale + redirect cross-protocol nativi
+    private val playerOkHttp: OkHttpClient by lazy {
+        OkHttpClient.Builder()
+            .followRedirects(true)
+            .followSslRedirects(true)
+            .retryOnConnectionFailure(true)
+            .connectionPool(ConnectionPool(8, 2, TimeUnit.MINUTES))
+            .protocols(listOf(Protocol.HTTP_2, Protocol.HTTP_1_1))
+            .connectTimeout(10, TimeUnit.SECONDS)
+            .readTimeout(18, TimeUnit.SECONDS)
+            .writeTimeout(10, TimeUnit.SECONDS)
+            .cookieJar(playerCookieJar)
+            .build()
+    }
+
+    // Factory HTTP unica (OkHttp diretto): intestazioni e User-Agent si cambiano per ogni canale
+    private val httpFactory: OkHttpDataSource.Factory by lazy {
+        OkHttpDataSource.Factory(playerOkHttp)
+            .setUserAgent("VLC/3.0.20 LibVLC/3.0.20")
+    }
     private lateinit var dsFactory: DefaultDataSource.Factory
     private lateinit var hlsFactory: HlsMediaSource.Factory
 
     private val loadErrorPolicy = object : DefaultLoadErrorHandlingPolicy(4) {
         override fun getRetryDelayMsFor(loadErrorInfo: LoadErrorHandlingPolicy.LoadErrorInfo): Long {
             val code = (loadErrorInfo.exception as? HttpDataSource.InvalidResponseCodeException)?.responseCode
-            // All'avvio fail-fast su errori HTTP definitivi o proxy 502/503 per cambiare subito fonte
+            // All'avvio fail-fast su errori HTTP definitivi o 502/503 per cambiare subito fonte
             if (!wasPlayingCurrentUrl) {
                 if (code == 401 || code == 403 || code == 404 || code == 410 || code == 502 || code == 503 || code == 509) {
                     return C.TIME_UNSET
                 }
             } else {
                 // Canale già attivo: su 403/404/502/503/509 lascia retry rapidi così HlsMediaSource
-                // può ricaricare la playlist aggiornata dopo il rinnovo token/edge (~60s)
+                // può ricaricare la playlist aggiornata senza interrompere subito la diretta
                 if (code == 401 || code == 410) return C.TIME_UNSET
                 if (code == 403 || code == 404 || code == 502 || code == 503 || code == 509) {
                     return if (loadErrorInfo.errorCount <= 3) (loadErrorInfo.errorCount * 400L) else C.TIME_UNSET
@@ -1060,7 +1118,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun stopActivePlayer(clearMedia: Boolean = true) {
         startSeq++
-        streamProxy.stopSession()
+        playerCookies.clear()
         player.stop()
         if (clearMedia) player.clearMediaItems()
     }
@@ -1069,13 +1127,7 @@ class MainActivity : AppCompatActivity() {
         if (CookieHandler.getDefault() == null) {
             CookieHandler.setDefault(CookieManager(null, CookiePolicy.ACCEPT_ORIGINAL_SERVER))
         }
-        // User-Agent da lettore IPTV: molti server rifiutano quello di default.
-        val http = httpFactory
-            .setUserAgent("VLC/3.0.20 LibVLC/3.0.20")
-            .setAllowCrossProtocolRedirects(true)
-            .setConnectTimeoutMs(12_000)
-            .setReadTimeoutMs(20_000)
-        val dsf = DefaultDataSource.Factory(this, http)
+        val dsf = DefaultDataSource.Factory(this, httpFactory)
         dsFactory = dsf
         // Estrattori standard (niente flag forzati che alterano il riordino dei frame H.264 su flussi SAT/HLS)
         val extractors = DefaultExtractorsFactory()
@@ -1086,26 +1138,26 @@ class MainActivity : AppCompatActivity() {
         val rf = DefaultRenderersFactory(this)
             .setEnableDecoderFallback(true)
             .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON)
-        // Buffer continuo per dirette HLS/TS (evita sia il tetto default 13 MB su 1080p50 FHD sia le
-        // pause di lettura TCP su ProgressiveMediaPeriod; la latenza live resta bassa tramite LiveConfiguration)
+        // Buffer continuo per dirette HLS/TS dirette (cuscinetto iniziale 2,5 s, tetto 48 MB su 1080p50 FHD,
+        // nessuna pausa di lettura TCP su ProgressiveMediaPeriod)
         val lc = DefaultLoadControl.Builder()
             .setBufferDurationsMs(
-                /* minBufferMs */ 24_000,
+                /* minBufferMs */ 20_000,
                 /* maxBufferMs */ 45_000,
-                /* bufferForPlaybackMs */ 1_800,
-                /* bufferForPlaybackAfterRebufferMs */ 3_500
+                /* bufferForPlaybackMs */ 2_500,
+                /* bufferForPlaybackAfterRebufferMs */ 4_000
             )
             .setTargetBufferBytes(48 * 1024 * 1024)
             .setPrioritizeTimeOverSizeThresholds(true)
             .setBackBuffer(1_500, false)
             .build()
-        // Recupero graduale del ritardo live (fino a 1.04x, impercettibile su audio/video)
-        // con +2s automatici di margine in caso di rebuffer per evitare rotelle a catena
+        // Recupero graduale del ritardo live (fino a 1.03x, impercettibile) con +2,5s di margine
+        // automatico su rebuffer così da stabilizzare i server con segmenti da 10s
         val liveSpeed = DefaultLivePlaybackSpeedControl.Builder()
             .setFallbackMinPlaybackSpeed(0.98f)
-            .setFallbackMaxPlaybackSpeed(1.04f)
-            .setMaxLiveOffsetErrorMsForUnitSpeed(1_000L)
-            .setTargetLiveOffsetIncrementOnRebufferMs(2_000L)
+            .setFallbackMaxPlaybackSpeed(1.03f)
+            .setMaxLiveOffsetErrorMsForUnitSpeed(1_500L)
+            .setTargetLiveOffsetIncrementOnRebufferMs(2_500L)
             .build()
         val msf = DefaultMediaSourceFactory(dsf, extractors)
             .setLoadErrorHandlingPolicy(loadErrorPolicy)
@@ -1709,25 +1761,18 @@ class MainActivity : AppCompatActivity() {
         } catch (_: Exception) {
         }
         val cleanPath = playUrl.substringBefore('?')
-        val hasDrm = drmLicense.isNotEmpty()
-        val isDash = cleanPath.endsWith(".mpd", ignoreCase = true) || ".mpd/" in cleanPath.lowercase(Locale.ROOT)
-        val useHls = !isDash && (asHls || cleanPath.endsWith(".m3u8", ignoreCase = true))
+        val lowClean = cleanPath.lowercase(Locale.ROOT)
+        val isDash = lowClean.endsWith(".mpd") || ".mpd/" in lowClean
+        val useHls = !isDash && (asHls || lowClean.endsWith(".m3u8"))
+        val isExplicitTs = !isDash && !useHls && lowClean.endsWith(".ts")
 
-        // Avvio istantaneo (< 1 ms) tramite proxy locale validante su 127.0.0.1:
-        // - HLS: playlist RFC 8216 pass-through anti-regressione + rinnovo token 302 + rotazione UA + cache RAM
-        // - TS: buffer RAM + riconnessione silenziosa allineata a PTS e keyframe IDR
-        val proxiedUrl = if (!isDash && !hasDrm && LiveStreamProxy.shouldProxy(playUrl, useHls)) {
-            streamProxy.startSession(playUrl, useHls, ua, headers)
-        } else {
-            streamProxy.stopSession()
-            null
-        }
-        val effectiveUrl = proxiedUrl ?: playUrl
+        // Connessione diretta ExoPlayer + OkHttp (stile TiviMate: HTTP/2 + Keep-Alive nativo,
+        // redirect 302 e cookie di sessione gestiti nativamente, zero proxy locale in mezzo)
         launchPlaybackUrl(
-            effectiveUrl = effectiveUrl,
+            effectiveUrl = playUrl,
             isDash = isDash,
             useHls = useHls,
-            forceTsMime = proxiedUrl != null && !useHls,
+            forceTsMime = isExplicitTs,
             ua = ua,
             headers = headers,
             drmScheme = drmScheme,
@@ -1791,9 +1836,8 @@ class MainActivity : AppCompatActivity() {
         if (!headers.keys.any { it.equals("Pragma", ignoreCase = true) }) {
             headers["Pragma"] = "no-cache"
         }
-        if (!headers.keys.any { it.equals("Connection", ignoreCase = true) }) {
-            headers["Connection"] = "keep-alive"
-        }
+        // Rimuovi eventuale "Connection" manuale: OkHttp gestisce nativamente Keep-Alive e HTTP/2
+        headers.keys.removeAll { it.equals("Connection", ignoreCase = true) }
         httpFactory.setUserAgent(ua)
         httpFactory.setDefaultRequestProperties(headers)
         val itemBuilder = MediaItem.Builder().setUri(effectiveUrl)
@@ -1802,16 +1846,16 @@ class MainActivity : AppCompatActivity() {
             useHls -> itemBuilder.setMimeType(MimeTypes.APPLICATION_M3U8)
             forceTsMime -> itemBuilder.setMimeType(MimeTypes.VIDEO_MP2T)
         }
-        // Riduce il ritardo delle dirette HLS/DASH rispetto al default 3x targetDuration (24-36s)
-        // e attiva il catch-up impercettibile fino a 1.04x; ignorato automaticamente sui VOD (#EXT-X-ENDLIST)
+        // Target 15s dal bordo live (margine >= 1 segmento completo su segmenti Xtream da 6-10s → niente scatti ogni 10s!)
+        // con recupero graduale impercettibile fino a 1.03x; ignorato automaticamente sui VOD (#EXT-X-ENDLIST)
         if (useHls || isDash) {
             itemBuilder.setLiveConfiguration(
                 MediaItem.LiveConfiguration.Builder()
-                    .setTargetOffsetMs(10_000L)
-                    .setMinOffsetMs(6_000L)
-                    .setMaxOffsetMs(18_000L)
+                    .setTargetOffsetMs(15_000L)
+                    .setMinOffsetMs(11_000L)
+                    .setMaxOffsetMs(24_000L)
                     .setMinPlaybackSpeed(0.98f)
-                    .setMaxPlaybackSpeed(1.04f)
+                    .setMaxPlaybackSpeed(1.03f)
                     .build()
             )
         }
@@ -3140,7 +3184,7 @@ events:{onError:function(e){Native.onError(e.data)}}});}
         mandraRescueDone = false
         fallbackQueue.clear()
         fallbackQueue.addAll(collectChannelCandidates(ch))
-        streamProxy.stopSession()
+        playerCookies.clear()
         player.stop()
         player.clearMediaItems()
         showNowPlaying(ch)
@@ -4969,7 +5013,7 @@ events:{onError:function(e){Native.onError(e.data)}}});}
     override fun onDestroy() {
         if (::screenTransition.isInitialized) screenTransition.cancelAll()
         ui.removeCallbacksAndMessages(null)
-        streamProxy.shutdown()
+        playerCookies.clear()
         player.release()
         super.onDestroy()
     }
