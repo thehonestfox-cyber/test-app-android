@@ -455,7 +455,18 @@ class MultiPlayerOverlay(
         playingUrl[i] = url
         triedHls[i] = asHls
         val item = MediaItem.Builder().setUri(url).apply {
-            if (asHls) setMimeType(MimeTypes.APPLICATION_M3U8)
+            if (asHls) {
+                setMimeType(MimeTypes.APPLICATION_M3U8)
+                setLiveConfiguration(
+                    MediaItem.LiveConfiguration.Builder()
+                        .setTargetOffsetMs(10_000L)
+                        .setMinOffsetMs(6_000L)
+                        .setMaxOffsetMs(18_000L)
+                        .setMinPlaybackSpeed(0.98f)
+                        .setMaxPlaybackSpeed(1.04f)
+                        .build()
+                )
+            }
         }.build()
         tiles[i]?.hint?.visibility = View.GONE
         p.setMediaItem(item)

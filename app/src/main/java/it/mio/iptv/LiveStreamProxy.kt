@@ -574,7 +574,8 @@ class LiveStreamProxy {
         ): MediaValidation {
             var td = 6
             var rawSeq = -1L
-            var isVod = false
+            val hasEndList = body.contains("#EXT-X-ENDLIST", ignoreCase = true)
+            var isVod = hasEndList
             val segUrls = ArrayList<String>()
             val sb = StringBuilder(body.length + 1024)
             var pendingSegMeta: StringBuilder? = null
@@ -593,6 +594,15 @@ class LiveStreamProxy {
                         sawExtM3u = true
                         prevLineWasDisc = false
                         sb.append(trimmed).append('\n')
+                    }
+                    // Su dirette live (senza #EXT-X-ENDLIST) ometti PLAYLIST-TYPE:EVENT e EXT-X-START:
+                    // altrimenti ExoPlayer parte dall'inizio della finestra (anche 1-2 minuti indietro)
+                    !hasEndList && trimmed.startsWith("#EXT-X-PLAYLIST-TYPE:", ignoreCase = true) &&
+                        trimmed.contains("EVENT", ignoreCase = true) -> {
+                        prevLineWasDisc = false
+                    }
+                    !hasEndList && trimmed.startsWith("#EXT-X-START:", ignoreCase = true) -> {
+                        prevLineWasDisc = false
                     }
                     trimmed.startsWith("#EXT-X-TARGETDURATION:", ignoreCase = true) -> {
                         val v = trimmed.substringAfter(':').trim().toDoubleOrNull()?.toInt()
@@ -1202,11 +1212,32 @@ class LiveStreamProxy {
                 var droppedOnReconnect = 0L
                 var droppedWaitingKf = 0L
                 if (waitKeyframe) waitKfSince = System.currentTimeMillis()
+                // All'avvio drena per max 450 ms l'eventuale burst storico del ring-buffer Xtream (10-20 s vecchi)
+                // mantenendo solo l'ultimo GOP fresco (PAT/PMT + ultimo keyframe IDR)
+                var startupDrainActive = !everDelivered
+                var firstByteAt = 0L
+                var startupBytesRead = 0L
+                var startupHasKf = false
+                val startupBuf = if (startupDrainActive) ByteArrayOutputStream(512 * 1024) else null
                 val outBuf = ByteArrayOutputStream(CHUNK_SIZE + TS_PACKET_SIZE * 4)
                 val readBuf = ByteArray(TS_PACKET_SIZE * 128)
                 val carry = ByteArray(TS_PACKET_SIZE * 4)
                 var carryLen = 0
                 var gotBytesThisConn = false
+
+                fun flushStartupBuf() {
+                    val buf = startupBuf ?: return
+                    if (buf.size() <= 0) return
+                    val arr = buf.toByteArray()
+                    buf.reset()
+                    everDelivered = true
+                    var pos = 0
+                    while (pos < arr.size && !stopped) {
+                        val end = minOf(pos + CHUNK_SIZE, arr.size)
+                        enqueueChunk(arr.copyOfRange(pos, end))
+                        pos = end
+                    }
+                }
 
                 try {
                     BufferedInputStream(resp.conn.inputStream, 64 * 1024).use { inp ->
@@ -1214,6 +1245,8 @@ class LiveStreamProxy {
                             val n = inp.read(readBuf)
                             if (n <= 0) break
                             gotBytesThisConn = true
+                            if (firstByteAt == 0L) firstByteAt = System.currentTimeMillis()
+                            startupBytesRead += n
 
                             val work: ByteArray
                             val workLen: Int
@@ -1291,6 +1324,47 @@ class LiveStreamProxy {
                                         waitKeyframe = true
                                         waitKfSince = System.currentTimeMillis()
                                         droppedWaitingKf = 0L
+                                    }
+                                }
+
+                                if (startupDrainActive && startupBuf != null) {
+                                    val elapsed = System.currentTimeMillis() - firstByteAt
+                                    val isKf = (videoPid < 0 || pid == videoPid) && isRandomAccess(work, off)
+                                    if (elapsed >= 450L || startupBuf.size() >= 3 * 1024 * 1024) {
+                                        startupDrainActive = false
+                                        if (startupHasKf) {
+                                            waitKeyframe = false
+                                            flushStartupBuf()
+                                        }
+                                    } else if (isKf) {
+                                        if (!startupHasKf || startupBytesRead >= 512L * 1024L) {
+                                            // Scarta il pre-buffer storico del burst Xtream e riparti dall'ultimo keyframe IDR fresco
+                                            startupBuf.reset()
+                                            latestPat?.let { startupBuf.write(it) }
+                                            latestPmt?.let { startupBuf.write(it) }
+                                            startupBuf.write(work, off, TS_PACKET_SIZE)
+                                            startupHasKf = true
+                                            waitKeyframe = false
+                                            if (pts >= 0L) lastMaxVideoPts = pts
+                                            off += TS_PACKET_SIZE
+                                            continue
+                                        } else {
+                                            // Flusso già a 1.0x reale (nessun burst): consegna subito senza attendere 450 ms
+                                            startupDrainActive = false
+                                            waitKeyframe = false
+                                            flushStartupBuf()
+                                        }
+                                    } else if (startupHasKf) {
+                                        startupBuf.write(work, off, TS_PACKET_SIZE)
+                                        if (pts >= 0L && (lastMaxVideoPts < 0L || ptsDiff(pts, lastMaxVideoPts) > 0L)) {
+                                            lastMaxVideoPts = pts
+                                        }
+                                        off += TS_PACKET_SIZE
+                                        continue
+                                    } else {
+                                        droppedWaitingKf += TS_PACKET_SIZE
+                                        off += TS_PACKET_SIZE
+                                        continue
                                     }
                                 }
 

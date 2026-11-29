@@ -65,6 +65,7 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.datasource.HttpDataSource
+import androidx.media3.exoplayer.DefaultLivePlaybackSpeedControl
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
@@ -1086,23 +1087,31 @@ class MainActivity : AppCompatActivity() {
             .setEnableDecoderFallback(true)
             .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON)
         // Buffer continuo per dirette HLS/TS (evita sia il tetto default 13 MB su 1080p50 FHD sia le
-        // pause di lettura TCP su ProgressiveMediaPeriod che causavano backpressure/kick e salti +2s in TS
-        // o esaurimento segmenti dopo ~1 min in HLS)
+        // pause di lettura TCP su ProgressiveMediaPeriod; la latenza live resta bassa tramite LiveConfiguration)
         val lc = DefaultLoadControl.Builder()
             .setBufferDurationsMs(
-                /* minBufferMs */ 30_000,
-                /* maxBufferMs */ 50_000,
-                /* bufferForPlaybackMs */ 2_000,
-                /* bufferForPlaybackAfterRebufferMs */ 4_000
+                /* minBufferMs */ 24_000,
+                /* maxBufferMs */ 45_000,
+                /* bufferForPlaybackMs */ 1_800,
+                /* bufferForPlaybackAfterRebufferMs */ 3_500
             )
             .setTargetBufferBytes(48 * 1024 * 1024)
             .setPrioritizeTimeOverSizeThresholds(true)
-            .setBackBuffer(2_000, false)
+            .setBackBuffer(1_500, false)
+            .build()
+        // Recupero graduale del ritardo live (fino a 1.04x, impercettibile su audio/video)
+        // con +2s automatici di margine in caso di rebuffer per evitare rotelle a catena
+        val liveSpeed = DefaultLivePlaybackSpeedControl.Builder()
+            .setFallbackMinPlaybackSpeed(0.98f)
+            .setFallbackMaxPlaybackSpeed(1.04f)
+            .setMaxLiveOffsetErrorMsForUnitSpeed(1_000L)
+            .setTargetLiveOffsetIncrementOnRebufferMs(2_000L)
             .build()
         val msf = DefaultMediaSourceFactory(dsf, extractors)
             .setLoadErrorHandlingPolicy(loadErrorPolicy)
         return ExoPlayer.Builder(this, rf)
             .setLoadControl(lc)
+            .setLivePlaybackSpeedControl(liveSpeed)
             .setMediaSourceFactory(msf)
             .setWakeMode(C.WAKE_MODE_NETWORK)
             .build()
@@ -1792,6 +1801,19 @@ class MainActivity : AppCompatActivity() {
             isDash -> itemBuilder.setMimeType(MimeTypes.APPLICATION_MPD)
             useHls -> itemBuilder.setMimeType(MimeTypes.APPLICATION_M3U8)
             forceTsMime -> itemBuilder.setMimeType(MimeTypes.VIDEO_MP2T)
+        }
+        // Riduce il ritardo delle dirette HLS/DASH rispetto al default 3x targetDuration (24-36s)
+        // e attiva il catch-up impercettibile fino a 1.04x; ignorato automaticamente sui VOD (#EXT-X-ENDLIST)
+        if (useHls || isDash) {
+            itemBuilder.setLiveConfiguration(
+                MediaItem.LiveConfiguration.Builder()
+                    .setTargetOffsetMs(10_000L)
+                    .setMinOffsetMs(6_000L)
+                    .setMaxOffsetMs(18_000L)
+                    .setMinPlaybackSpeed(0.98f)
+                    .setMaxPlaybackSpeed(1.04f)
+                    .build()
+            )
         }
         var localClearKeyJwk: ByteArray? = null
         if (drmLicense.isNotEmpty()) {
