@@ -105,22 +105,16 @@ import okhttp3.CookieJar
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.Interceptor
-import okhttp3.MediaType
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Protocol
 import okhttp3.Request
 import okhttp3.Response
-import okhttp3.ResponseBody
 import okhttp3.ResponseBody.Companion.toResponseBody
-import okio.BufferedSource
-import okio.buffer
-import okio.source
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.ByteArrayInputStream
 import java.io.IOException
-import java.io.InputStream
 import java.net.CookieHandler
 import java.net.CookieManager
 import java.net.CookiePolicy
@@ -193,7 +187,6 @@ class MainActivity : AppCompatActivity() {
     private lateinit var playBtn: ImageButton
     private lateinit var fsBtn: ImageButton
     private lateinit var pipBtn: ImageButton
-    private lateinit var formatBtn: TextView
     private lateinit var sourceBtn: TextView
     private lateinit var spinner: CircularProgressIndicator
 
@@ -1087,32 +1080,25 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    // Rinnovo silenzioso dei token 302 Xtream HLS + auto-riapertura TS su EOF:
-    // - In HLS: rinnova di nascosto il token su root sia per la playlist .m3u8 sia per i segmenti .ts
-    //   quando il server risponde 401/403/404/410/5xx (es. kick max_connections), mappando anche per
-    //   #EXT-X-MEDIA-SEQUENCE o nome file senza restituire mai BAD_HTTP_STATUS a ExoPlayer.
-    // - In TS: quando il server chiude la socket (EOF dopo ~20s), riapre in background una nuova
-    //   connessione allineata a pacchetti MPEG-TS da 188B (sync 0x47) senza mandare STATE_ENDED né
-    //   svuotare il buffer; se il kick avviene in <4s (ping-pong tra due dispositivi su account 1-conn)
-    //   lascia scattare subito il passaggio a un'altra Fonte.
+    // Rinnovo silenzioso dei token 302 Xtream HLS (solo HLS puro, zero fallback/splice TS):
+    // - Rinnova di nascosto il token su root sia per la playlist .m3u8 sia per i segmenti .ts/.aac/.m4s
+    //   quando il server risponde 401/403/404/410/5xx (es. kick max_connections).
+    // - Mappa solo sullo STESSO segmento esatto (mai hlsLatestSegmentUrl su un altro segmento, che
+    //   causava scatti/lag di PTS e crash MediaCodec dopo qualche minuto).
     @Volatile private var hlsRootUrl: String = ""
     @Volatile private var hlsInitialRedirectUrl: String = ""
     @Volatile private var hlsActiveRedirectUrl: String = ""
     @Volatile private var hlsInitialBasePrefix: String = ""
     @Volatile private var hlsActiveBasePrefix: String = ""
-    @Volatile private var tsSeamlessRootUrl: String = ""
-    @Volatile private var streamSessionToken: Int = 0
     private val hlsRenewLock = Any()
     private val hlsSegBySeq = ConcurrentHashMap<Long, String>()
     private val hlsSegByName = ConcurrentHashMap<String, String>()
     private val hlsSeqByUrl = ConcurrentHashMap<String, Long>()
-    @Volatile private var hlsLatestSegmentUrl: String = ""
 
     // Diagnostica flusso in tempo reale ("Statistiche flusso" in Impostazioni › Generali)
     @Volatile private var statsRebufCount: Int = 0
     @Volatile private var statsDropCount: Int = 0
     @Volatile private var statsTokenRenews: Int = 0
-    @Volatile private var statsTsHeals: Int = 0
     @Volatile private var statsBitrateKbps: Long = 0L
     @Volatile private var statsVideoSize: String = ""
     @Volatile private var statsLastEvent: String = "OK"
@@ -1150,7 +1136,6 @@ class MainActivity : AppCompatActivity() {
     private fun absolutizeAndIndexM3u8(body: String, baseUrl: HttpUrl): String {
         var seq = m3u8MediaSeqRe.find(body)?.groupValues?.get(1)?.toLongOrNull() ?: 0L
         val sb = StringBuilder(body.length + 256)
-        var lastSeg = ""
         for (rawLine in body.lineSequence()) {
             val line = rawLine.trimEnd('\r')
             val t = line.trim()
@@ -1177,7 +1162,6 @@ class MainActivity : AppCompatActivity() {
                         hlsSeqByUrl[abs] = seq
                         val fn = segFileName(abs)
                         if (fn.isNotEmpty()) hlsSegByName[fn] = abs
-                        lastSeg = abs
                         seq++
                     }
                     sb.append(abs)
@@ -1185,13 +1169,13 @@ class MainActivity : AppCompatActivity() {
             }
             sb.append('\n')
         }
-        if (lastSeg.isNotEmpty()) hlsLatestSegmentUrl = lastSeg
-        if (hlsSegBySeq.size > 240) {
-            val cutoff = seq - 120L
+        if (hlsSegBySeq.size > 120) {
+            val cutoff = seq - 60L
             val itSeq = hlsSegBySeq.keys.iterator()
             while (itSeq.hasNext()) if (itSeq.next() < cutoff) itSeq.remove()
-            if (hlsSeqByUrl.size > 360) hlsSeqByUrl.clear()
-            if (hlsSegByName.size > 360) hlsSegByName.clear()
+            val itUrl = hlsSeqByUrl.entries.iterator()
+            while (itUrl.hasNext()) if (itUrl.next().value < cutoff) itUrl.remove()
+            if (hlsSegByName.size > 160) hlsSegByName.clear()
         }
         return sb.toString()
     }
@@ -1282,226 +1266,13 @@ class MainActivity : AppCompatActivity() {
         if (oldPref.isNotEmpty() && newPref.isNotEmpty() && oldPref != newPref && failedUrl.startsWith(oldPref)) {
             return newPref + failedUrl.removePrefix(oldPref)
         }
-        return hlsLatestSegmentUrl.takeIf { it.isNotEmpty() && it != failedUrl }
-    }
-
-    // Stream MPEG-TS auto-riconnettente: quando il pannello Xtream chiude il tubo dopo ~20s (EOF),
-    // riapre in background la connessione allineandosi esattamente a pacchetti interi da 188B (sync 0x47)
-    // senza mai mandare mezzo pacchetto spezzato né -1 (STATE_ENDED) a ExoPlayer.
-    private inner class SeamlessTsInputStream(
-        initialResp: Response,
-        private val templateReq: Request,
-        private val rootUrl: String,
-        private val sessionToken: Int
-    ) : InputStream() {
-        private var currentResp: Response? = null
-        private var currentStream: InputStream? = null
-        private var legOpenedAt: Long = SystemClock.elapsedRealtime()
-        private var legPackets: Long = 0L
-        private var rapidKickCount: Int = 0
-        private var closed = false
-        private val oneByte = ByteArray(1)
-        private val pktBuf = ByteArray(188)
-        private var pktPos = 188
-
-        init {
-            val raw = initialResp.body?.byteStream()
-            val synced = if (raw != null) syncToTsPacket(raw) else null
-            if (synced != null) {
-                currentResp = initialResp
-                currentStream = synced
-            } else {
-                try { initialResp.close() } catch (_: Exception) {}
-            }
-        }
-
-        override fun read(): Int {
-            val n = read(oneByte, 0, 1)
-            return if (n <= 0) -1 else (oneByte[0].toInt() and 0xFF)
-        }
-
-        // Legge esattamente un pacchetto intero da 188B; se la socket muore a metà pacchetto,
-        // scarta i byte monchi così il pacchetto precedente e il successivo restano 100% integri.
-        private fun fillNextFullPacket(): Boolean {
-            val ins = currentStream ?: return false
-            var got = 0
-            while (got < 188) {
-                val r = try {
-                    ins.read(pktBuf, got, 188 - got)
-                } catch (_: IOException) {
-                    -1
-                }
-                if (r <= 0) return false
-                got += r
-            }
-            return true
-        }
-
-        override fun read(b: ByteArray, off: Int, len: Int): Int {
-            if (len == 0) return 0
-            while (!closed && sessionToken == streamSessionToken && tsSeamlessRootUrl == rootUrl) {
-                if (pktPos < 188) {
-                    val n = minOf(len, 188 - pktPos)
-                    System.arraycopy(pktBuf, pktPos, b, off, n)
-                    pktPos += n
-                    return n
-                }
-
-                // Percorso veloce: legge quanti più pacchetti interi da 188B possibile in una sola chiamata
-                val ins = currentStream
-                if (ins != null && len >= 188) {
-                    val maxPkts = len / 188
-                    var total = 0
-                    for (p in 0 until maxPkts) {
-                        if (!fillNextFullPacket()) break
-                        System.arraycopy(pktBuf, 0, b, off + total, 188)
-                        total += 188
-                        legPackets++
-                        // Se dopo il primo pacchetto non ci sono altri byte già pronti nel socket buffer, restituisce subito
-                        if (try { ins.available() } catch (_: IOException) { 0 } < 188) break
-                    }
-                    if (total > 0) return total
-                } else if (ins != null) {
-                    if (fillNextFullPacket()) {
-                        legPackets++
-                        pktPos = minOf(len, 188)
-                        System.arraycopy(pktBuf, 0, b, off, pktPos)
-                        return pktPos
-                    }
-                }
-
-                // EOF o socket troncata dal server
-                closeCurrentLeg()
-                if (closed || sessionToken != streamSessionToken || tsSeamlessRootUrl != rootUrl) return -1
-
-                val legDurationMs = SystemClock.elapsedRealtime() - legOpenedAt
-                val legBytes = legPackets * 188L
-                // Anti ping-pong: se il server taglia a raffica (<4s o <256 KB), non restare in loop infinito
-                // sullo stesso server ma lascia scattare subito il passaggio a HLS o a un'altra Fonte
-                if (legDurationMs < 4_000L || legBytes < 256 * 1024L) {
-                    rapidKickCount++
-                    if (rapidKickCount >= 2) {
-                        statsLastEvent = "Kick rapido TS: cambio fonte/HLS"
-                        return -1
-                    }
-                } else {
-                    rapidKickCount = 0
-                }
-
-                if (!openNextSyncedLeg()) {
-                    return -1
-                }
-            }
-            return -1
-        }
-
-        private fun openNextSyncedLeg(): Boolean {
-            for (attempt in 1..3) {
-                if (closed || sessionToken != streamSessionToken || tsSeamlessRootUrl != rootUrl) return false
-                if (attempt > 1) {
-                    try { Thread.sleep(250L * (attempt - 1)) } catch (_: InterruptedException) { return false }
-                }
-                val resp = try {
-                    rawPlayerOkHttp.newCall(templateReq.newBuilder().url(rootUrl).removeHeader("Range").build()).execute()
-                } catch (_: IOException) {
-                    null
-                } ?: continue
-
-                if (!resp.isSuccessful) {
-                    val code = resp.code
-                    resp.close()
-                    statsLastEvent = "Riapertura TS HTTP $code"
-                    continue
-                }
-                val raw = resp.body?.byteStream()
-                if (raw == null) {
-                    resp.close()
-                    continue
-                }
-                val synced = syncToTsPacket(raw)
-                if (synced == null) {
-                    resp.close()
-                    continue
-                }
-                currentResp = resp
-                currentStream = synced
-                legOpenedAt = SystemClock.elapsedRealtime()
-                legPackets = 0L
-                pktPos = 188
-                statsTsHeals++
-                statsLastEvent = "TS riagganciato #${statsTsHeals}"
-                return true
-            }
-            return false
-        }
-
-        // Trova il primo vero sync byte 0x47 confermato a +188 e +376 byte; rifiuta risposte HTML/testo non-TS
-        private fun syncToTsPacket(raw: InputStream): InputStream? {
-            val probe = ByteArray(188 * 6)
-            var filled = 0
-            while (filled < probe.size) {
-                val r = try { raw.read(probe, filled, probe.size - filled) } catch (_: IOException) { -1 }
-                if (r <= 0) break
-                filled += r
-            }
-            if (filled < 188 * 3) return null
-            var syncIdx = -1
-            val maxStart = filled - 188 * 2 - 1
-            for (i in 0..maxStart) {
-                if (probe[i] == 0x47.toByte() &&
-                    probe[i + 188] == 0x47.toByte() &&
-                    probe[i + 376] == 0x47.toByte()
-                ) {
-                    syncIdx = i
-                    break
-                }
-            }
-            if (syncIdx < 0) return null
-            // Trattiene in leftover solo multipli esatti di 188B e rimette gli eventuali byte spuri in testa a raw
-            val remLen = filled - syncIdx
-            val leftover = probe.copyOfRange(syncIdx, syncIdx + remLen)
-            return java.io.SequenceInputStream(ByteArrayInputStream(leftover), raw)
-        }
-
-        private fun closeCurrentLeg() {
-            try { currentStream?.close() } catch (_: Exception) {}
-            try { currentResp?.close() } catch (_: Exception) {}
-            currentStream = null
-            currentResp = null
-        }
-
-        override fun close() {
-            closed = true
-            closeCurrentLeg()
-        }
-    }
-
-    private class StreamingResponseBody(
-        private val contentTypeMedia: MediaType?,
-        private val sourceStream: BufferedSource
-    ) : ResponseBody() {
-        override fun contentType(): MediaType? = contentTypeMedia
-        override fun contentLength(): Long = -1L
-        override fun source(): BufferedSource = sourceStream
+        // Mai restituire un segmento diverso (es. l'ultimo della playlist): causerebbe salti PTS e scatti/crash!
+        return null
     }
 
     private val xtreamStreamInterceptor = Interceptor { chain ->
         val req = chain.request()
         val reqUrl = req.url.toString()
-
-        // Modalità TS continuo: avvolge lo stream in SeamlessTsInputStream per assorbire gli EOF ogni ~20s
-        val tsRoot = tsSeamlessRootUrl
-        if (tsRoot.isNotEmpty() && reqUrl == tsRoot) {
-            val tok = streamSessionToken
-            val resp = chain.proceed(req.newBuilder().removeHeader("Range").build())
-            if (!resp.isSuccessful || resp.body == null) return@Interceptor resp
-            val ct = resp.body?.contentType() ?: "video/mp2t".toMediaType()
-            val seamless = SeamlessTsInputStream(resp, req, tsRoot, tok)
-            return@Interceptor resp.newBuilder()
-                .removeHeader("Content-Length")
-                .body(StreamingResponseBody(ct, seamless.source().buffer()))
-                .build()
-        }
 
         val root = hlsRootUrl
         if (root.isEmpty()) return@Interceptor chain.proceed(req)
@@ -1694,12 +1465,9 @@ class MainActivity : AppCompatActivity() {
         hlsActiveRedirectUrl = ""
         hlsInitialBasePrefix = ""
         hlsActiveBasePrefix = ""
-        tsSeamlessRootUrl = ""
-        streamSessionToken++
         hlsSegBySeq.clear()
         hlsSegByName.clear()
         hlsSeqByUrl.clear()
-        hlsLatestSegmentUrl = ""
     }
 
     private fun resetStreamStats() {
@@ -1707,7 +1475,6 @@ class MainActivity : AppCompatActivity() {
         statsRebufCount = 0
         statsDropCount = 0
         statsTokenRenews = 0
-        statsTsHeals = 0
         statsBitrateKbps = 0L
         statsVideoSize = ""
         statsLastEvent = "OK"
@@ -1738,11 +1505,12 @@ class MainActivity : AppCompatActivity() {
         val rf = DefaultRenderersFactory(this)
             .setEnableDecoderFallback(true)
             .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON)
-        // Buffer continuo per dirette HLS/TS calibrato sul profilo scelto in Impostazioni › Generali
+        // Buffer continuo per dirette HLS calibrato sul profilo scelto in Impostazioni › Generali:
+        // tetto 24 MB sicuro per Android TV / Fire Stick con poca RAM (evita OutOfMemory dopo vari minuti)
         val (minBuf, maxBuf, startBuf, rebuf) = when (liveBufferKey()) {
-            "low" -> intArrayOf(18_000, 40_000, 4_000, 6_000)
-            "high" -> intArrayOf(32_000, 60_000, 8_000, 10_000)
-            else -> intArrayOf(24_000, 50_000, 6_000, 8_000)
+            "low" -> intArrayOf(15_000, 28_000, 3_500, 5_500)
+            "high" -> intArrayOf(25_000, 40_000, 6_500, 8_500)
+            else -> intArrayOf(20_000, 34_000, 5_000, 7_000)
         }
         val lc = DefaultLoadControl.Builder()
             .setBufferDurationsMs(
@@ -1751,9 +1519,9 @@ class MainActivity : AppCompatActivity() {
                 /* bufferForPlaybackMs */ startBuf,
                 /* bufferForPlaybackAfterRebufferMs */ rebuf
             )
-            .setTargetBufferBytes(48 * 1024 * 1024)
-            .setPrioritizeTimeOverSizeThresholds(true)
-            .setBackBuffer(1_500, false)
+            .setTargetBufferBytes(24 * 1024 * 1024)
+            .setPrioritizeTimeOverSizeThresholds(false)
+            .setBackBuffer(0, false)
             .build()
         // Velocità costante 1.0x: evita che il catch-up (1.03x) divori il buffer andando a sbattere
         // contro il bordo live con rotella ciclica ogni 15-20s
@@ -1821,7 +1589,12 @@ class MainActivity : AppCompatActivity() {
                 return
             }
             statsView.visibility = View.VISIBLE
-            val fmt = if (triedHls || isXtreamHls(currentUrl)) "HLS" else "TS"
+            val lowUrl = currentUrl.substringBefore('|').substringBefore('?').lowercase(Locale.ROOT)
+            val fmt = when {
+                lowUrl.endsWith(".mpd") || ".mpd/" in lowUrl -> "DASH"
+                triedHls || isXtreamHls(toXtreamHlsOnly(currentUrl)) -> "HLS"
+                else -> "DIRECT"
+            }
             val bufSec = (player.totalBufferedDuration.coerceAtLeast(0L) / 100L) / 10.0
             val speed = if (statsBitrateKbps > 0L) String.format(Locale.US, "%.1f Mbps", statsBitrateKbps / 1000.0) else "—"
             val res = if (statsVideoSize.isNotEmpty()) " · $statsVideoSize" else ""
@@ -1937,6 +1710,7 @@ class MainActivity : AppCompatActivity() {
         playerView = PlayerView(this).apply {
             useController = false
             keepScreenOn = true
+            setKeepContentOnPlayerReset(true)
             this.player = this@MainActivity.player
         }
 
@@ -1968,7 +1742,6 @@ class MainActivity : AppCompatActivity() {
                 showControls()
             }
         }
-        formatBtn = pillBtn("HLS") { toggleXtreamFormat() }
         sourceBtn = pillBtn("↻ Fonte") { switchToNextSource() }
         val liveDot = View(this).apply {
             background = GradientDrawable().apply {
@@ -1981,12 +1754,11 @@ class MainActivity : AppCompatActivity() {
             addView(liveDot, LinearLayout.LayoutParams(dp(8), dp(8)).apply { rightMargin = dp(6) })
             addView(tv("DIRETTA", 12f, white, true).apply { includeFontPadding = false })
         }
-        // Barra in basso: "DIRETTA", pulsanti rapidi HLS/TS, Fonte e icone sulla stessa riga
+        // Barra in basso: "DIRETTA", pulsante rapido Fonte e icone sulla stessa riga (sempre HLS puro)
         val bottomBar = LinearLayout(this).apply {
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(12), 0, dp(6), dp(4))
             addView(live, LinearLayout.LayoutParams(0, dp(42), 1f))
-            addView(formatBtn, LinearLayout.LayoutParams(WRAP, WRAP).apply { rightMargin = dp(4) })
             addView(sourceBtn, LinearLayout.LayoutParams(WRAP, WRAP).apply { rightMargin = dp(2) })
             addView(pipBtn, LinearLayout.LayoutParams(dp(40), dp(40)))
             addView(fsBtn, LinearLayout.LayoutParams(dp(40), dp(40)))
@@ -2125,43 +1897,20 @@ class MainActivity : AppCompatActivity() {
     private fun isXtreamHls(url: String): Boolean =
         url.substringBefore('|').substringBefore('?').endsWith(".m3u8", ignoreCase = true)
 
-    private fun isXtreamLiveTs(url: String): Boolean {
-        val raw = url.substringBefore('|')
-        val m = xtreamLiveUrlRe.matchEntire(raw) ?: return false
-        val user = m.groupValues[3]
-        if (user.lowercase(Locale.ROOT) in xtreamNonLiveSegs) return false
-        return !m.groupValues[6].equals("m3u8", ignoreCase = true)
-    }
-
-    // Per flussi Xtream live genera la variante gemella (.ts <-> .m3u8) preservando query e intestazioni "|..."
-    private fun xtreamAlternateFormat(url: String): String? {
+    // Converte qualsiasi URL live Xtream (.ts o senza estensione) direttamente in HLS (.m3u8)
+    // preservando query e intestazioni "|...", eliminando alla radice i blocchi/EOF di MPEG-TS.
+    private fun toXtreamHlsOnly(url: String): String {
         val bar = url.indexOf('|')
         val raw = if (bar > 0) url.substring(0, bar) else url
         val pipe = if (bar > 0) url.substring(bar) else ""
-        val m = xtreamLiveUrlRe.matchEntire(raw) ?: return null
+        val m = xtreamLiveUrlRe.matchEntire(raw) ?: return url
         val user = m.groupValues[3]
-        if (user.lowercase(Locale.ROOT) in xtreamNonLiveSegs) return null
+        if (user.lowercase(Locale.ROOT) in xtreamNonLiveSegs) return url
         val base = m.groupValues[1]
         val pass = m.groupValues[4]
         val id = m.groupValues[5]
-        val ext = m.groupValues[6]
         val query = m.groupValues[7]
-        val targetExt = if (ext.equals("m3u8", ignoreCase = true)) "ts" else "m3u8"
-        return "$base/live/$user/$pass/$id.$targetExt$query$pipe"
-    }
-
-    private fun preferredXtreamFormat(): String = prefs.getString("xtream_fmt", "hls") ?: "hls"
-
-    private fun applyXtreamPreference(url: String): String {
-        val pref = preferredXtreamFormat()
-        if (pref.isEmpty()) return url
-        val twin = xtreamAlternateFormat(url) ?: return url
-        val isHls = isXtreamHls(url)
-        return when {
-            pref == "hls" && !isHls -> twin
-            pref == "ts" && isHls -> twin
-            else -> url
-        }
+        return "$base/live/$user/$pass/$id.m3u8$query$pipe"
     }
 
     private fun hostOf(url: String): String = try {
@@ -2188,7 +1937,7 @@ class MainActivity : AppCompatActivity() {
         return true
     }
 
-    // Sposta in coda gli altri URL dello stesso server (es. .ts sullo stesso host saturo) per provare subito un server diverso
+    // Sposta in coda gli altri URL dello stesso server per provare subito un server diverso
     private fun deprioritizeHost(url: String) {
         val host = hostOf(url)
         if (host.isEmpty() || fallbackQueue.size <= 1) return
@@ -2210,11 +1959,6 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun updateStreamControls() {
-        val hasTwin = currentUrl.isNotEmpty() && xtreamAlternateFormat(currentUrl) != null
-        formatBtn.visibility = if (hasTwin) View.VISIBLE else View.GONE
-        if (hasTwin) {
-            formatBtn.text = if (triedHls || isXtreamHls(currentUrl)) "HLS" else "TS"
-        }
         val ch = currentChannel
         val hasMoreSources = ch != null && (
             fallbackQueue.isNotEmpty() ||
@@ -2223,19 +1967,6 @@ class MainActivity : AppCompatActivity() {
                 vegetaAutoOn()
             )
         sourceBtn.visibility = if (hasMoreSources) View.VISIBLE else View.GONE
-    }
-
-    private fun toggleXtreamFormat() {
-        val twin = xtreamAlternateFormat(currentUrl) ?: return
-        val toHls = isXtreamHls(twin)
-        prefs.edit().putString("xtream_fmt", if (toHls) "hls" else "ts").apply()
-        fallbackQueue.remove(twin)
-        triedUrls.add(twin)
-        setError("")
-        spinner.visibility = View.VISIBLE
-        playBtn.visibility = View.INVISIBLE
-        toast("Formato: ${if (toHls) "HLS (.m3u8)" else "MPEG-TS (.ts)"}")
-        launchDirectUrl(playGen, twin)
     }
 
     private fun switchToNextSource() {
@@ -2278,17 +2009,6 @@ class MainActivity : AppCompatActivity() {
             tryNextCandidate(gen, null)
             return
         }
-        val twin = xtreamAlternateFormat(activeUrl)
-        if (twin != null && twin !in triedUrls) {
-            fallbackQueue.remove(twin)
-            triedUrls.add(twin)
-            val fmt = if (isXtreamHls(twin)) "HLS" else "TS"
-            setError("Flusso a scatti: provo formato $fmt…")
-            spinner.visibility = View.VISIBLE
-            playBtn.visibility = View.INVISIBLE
-            launchDirectUrl(gen, twin)
-            return
-        }
         val otherUntried = fallbackQueue.firstOrNull { it !in triedUrls }
         if (otherUntried != null) {
             markHostUnstable(activeUrl)
@@ -2320,7 +2040,8 @@ class MainActivity : AppCompatActivity() {
                 uiSafe {
                     if (gen != playGen || currentUrl != activeUrl) return@uiSafe
                     var added = 0
-                    for (u in extra) {
+                    for (rawU in extra) {
+                        val u = toXtreamHlsOnly(rawU)
                         if (u !in triedUrls && u !in fallbackQueue) {
                             fallbackQueue.add(u)
                             added++
@@ -2332,13 +2053,13 @@ class MainActivity : AppCompatActivity() {
                         setError("Server lento: passo a una fonte alternativa…")
                         tryNextCandidate(gen, null)
                     } else {
-                        setError("Server lento o saturo (buffering frequente): tocca TS/HLS sul video o prova un altro canale.")
+                        setError("Server lento o saturo: tocca ↻ Fonte sul video o prova un altro canale.")
                     }
                 }
             }
             return
         }
-        setError("Server lento o saturo (buffering frequente): tocca TS/HLS o ↻ Fonte sul video, oppure prova un altro canale.")
+        setError("Server lento o saturo: tocca ↻ Fonte sul video o prova un altro canale.")
     }
 
     // Gestisce chiusura pulita (STATE_ENDED), buffering bloccato o calo rete su una diretta attiva:
@@ -2372,18 +2093,9 @@ class MainActivity : AppCompatActivity() {
                 tryNextCandidate(playGen, lastErr)
                 return
             }
-            val twin = xtreamAlternateFormat(currentUrl)
-            if (twin != null && twin !in triedUrls) {
-                fallbackQueue.remove(twin)
-                triedUrls.add(twin)
-                val fmt = if (isXtreamHls(twin)) "HLS" else "TS"
-                setError("Connessione chiusa dal server: provo formato $fmt…")
-                launchDirectUrl(playGen, twin)
-                return
-            }
             if (shortDropCount >= 2) {
                 markHostUnstable(currentUrl)
-                setError("Connessione chiusa dal server: prova HLS/TS o ↻ Fonte.")
+                setError("Connessione chiusa dal server: prova ↻ Fonte.")
             }
         }
         if (sameUrlReconnects < 2) {
@@ -2437,19 +2149,17 @@ class MainActivity : AppCompatActivity() {
 
     private fun startNow(fullUrl: String, asHls: Boolean) {
         startSeq++
-        // Invalida subito eventuali SeamlessTsInputStream attivi e ferma il player senza cancellare
-        // l'ultimo fotogramma a schermo (niente clearMediaItems -> zero flash di schermo nero)
-        streamSessionToken++
-        tsSeamlessRootUrl = ""
+        // Ferma il player mantenendo l'ultimo fotogramma a schermo (zero flash nero nei cambi fonte)
         player.stop()
-        val bar = fullUrl.indexOf('|')
-        val url = if (bar > 0) fullUrl.substring(0, bar) else fullUrl
+        val normalizedFull = toXtreamHlsOnly(fullUrl)
+        val bar = normalizedFull.indexOf('|')
+        val url = if (bar > 0) normalizedFull.substring(0, bar) else normalizedFull
         val headers = LinkedHashMap<String, String>()
         var ua = "VLC/3.0.20 LibVLC/3.0.20"
         var drmScheme = ""
         var drmLicense = ""
         val drmHeaders = LinkedHashMap<String, String>()
-        if (bar > 0) fullUrl.substring(bar + 1).split('&').forEach { kv ->
+        if (bar > 0) normalizedFull.substring(bar + 1).split('&').forEach { kv ->
             val eq = kv.indexOf('=')
             if (eq > 0) {
                 val k = kv.substring(0, eq).trim()
@@ -2548,11 +2258,7 @@ class MainActivity : AppCompatActivity() {
         playerView.visibility = View.VISIBLE
         clearHlsStreamState()
         val normalizedUrl = effectiveUrl.toHttpUrlOrNull()?.toString() ?: effectiveUrl
-        val isSeamlessTsCandidate = !isDash && !useHls && drmLicense.isEmpty() && (
-            forceTsMime || isXtreamLiveTs(normalizedUrl)
-        )
         hlsRootUrl = if (useHls) normalizedUrl else ""
-        tsSeamlessRootUrl = if (isSeamlessTsCandidate) normalizedUrl else ""
         refreshStatsOverlay()
 
         if (!headers.keys.any { it.equals("Accept", ignoreCase = true) }) {
@@ -3873,43 +3579,26 @@ events:{onError:function(e){Native.onError(e.data)}}});}
     private var mandraRescueDone = false
 
     // Costruisce la coda candidati di un canale:
-    // - rispetta eventuale preferenza TS/HLS scelta dall'utente
+    // - converte sempre in HLS (.m3u8) tutte le fonti Xtream/Vegeta eliminando i duplicati .ts
     // - mette prima gli host sani rispetto a quelli risultati instabili negli ultimi 5 minuti
-    // - aggiunge in coda la variante gemella Xtream (.ts <-> .m3u8) se non già presente
     private fun collectChannelCandidates(ch: Channel): List<String> {
-        val raw = ArrayList<String>()
+        val primary = LinkedHashSet<String>()
         fun accept(u: String) {
             if (u.isNotEmpty() && "pcdn07.cssott02.com" !in u && !u.startsWith("mandra://amstaff/")) {
-                if (u !in raw) raw.add(u)
+                primary.add(toXtreamHlsOnly(u))
             }
         }
         accept(ch.url)
         ch.fallbacks.forEach { accept(it) }
 
-        val primary = LinkedHashSet<String>()
-        val twins = LinkedHashSet<String>()
-        for (u in raw) {
-            val pref = applyXtreamPreference(u)
-            primary.add(pref)
-            val alt = xtreamAlternateFormat(pref)
-            if (alt != null && alt != pref) twins.add(alt)
-        }
         val healthyPrimary = ArrayList<String>()
         val unstablePrimary = ArrayList<String>()
         for (u in primary) {
             if (isHostUnstable(u)) unstablePrimary.add(u) else healthyPrimary.add(u)
         }
-        val healthyTwins = ArrayList<String>()
-        val unstableTwins = ArrayList<String>()
-        for (u in twins) {
-            if (u in primary) continue
-            if (isHostUnstable(u)) unstableTwins.add(u) else healthyTwins.add(u)
-        }
-        val out = ArrayList<String>(primary.size + twins.size)
+        val out = ArrayList<String>(primary.size)
         out.addAll(healthyPrimary)
-        out.addAll(healthyTwins)
         out.addAll(unstablePrimary)
-        out.addAll(unstableTwins)
         return out
     }
 
@@ -3978,11 +3667,9 @@ events:{onError:function(e){Native.onError(e.data)}}});}
                     }
                     uiSafe {
                         if (gen != playGen) return@uiSafe
-                        for (u in extra) {
-                            val pref = applyXtreamPreference(u)
-                            if (pref !in triedUrls && pref !in fallbackQueue) fallbackQueue.add(pref)
-                            val alt = xtreamAlternateFormat(pref)
-                            if (alt != null && alt !in triedUrls && alt !in fallbackQueue) fallbackQueue.add(alt)
+                        for (rawU in extra) {
+                            val hlsU = toXtreamHlsOnly(rawU)
+                            if (hlsU !in triedUrls && hlsU !in fallbackQueue) fallbackQueue.add(hlsU)
                         }
                         tryNextCandidate(gen, lastErr)
                     }

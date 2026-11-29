@@ -891,9 +891,7 @@ object VegetaPlaylists {
         val group = cleanCategoryLabel(rawCategory)
         val encId = encodeSegment(streamId)
         val hlsUrl = "$livePrefix$encId.m3u8"
-        val tsUrl = "$livePrefix$encId.ts"
         return Categorizer.build(cleaned, group, icon, hlsUrl, sourceRank = SOURCE_RANK)
-            .copy(fallbacks = listOf(tsUrl))
     }
 
     // ---------- 4) Parser streaming M3U (per playlist dirette o fallback get.php) ----------

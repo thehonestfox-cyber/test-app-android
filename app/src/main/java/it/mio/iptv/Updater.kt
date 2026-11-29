@@ -42,8 +42,8 @@ object Updater {
     }
 
     private fun pickApkAsset(assets: JSONArray): Pair<String, Long>? {
-        val isArm64 = Build.SUPPORTED_ABIS.any { it.equals("arm64-v8a", ignoreCase = true) }
-        val preferredName = if (isArm64) "pez8.apk" else "pez8_armv7.apk"
+        val is64BitRuntime = android.os.Process.is64Bit()
+        val preferredName = if (is64BitRuntime) "pez8.apk" else "pez8_armv7.apk"
         var fallback: Pair<String, Long>? = null
         for (i in 0 until assets.length()) {
             val a = assets.optJSONObject(i) ?: continue
