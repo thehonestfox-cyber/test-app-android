@@ -65,17 +65,17 @@ object VegetaPlaylists {
     private const val UA_XTREAM_DIRECT = "Mozilla/5.0 (compatible; VegetaTVCache/2.0)"
     private const val UA_PLAYER = "Mozilla/5.0 (Android TV; VegetaTV/1.0)"
 
-    private const val MAX_WORKING_SERVERS = 4
-    private const val MIN_FAST_SERVERS = 2
-    private const val MAX_CONCURRENT_SERVERS = 6
+    private const val MAX_WORKING_SERVERS = 8
+    private const val MIN_FAST_SERVERS = 4
+    private const val MAX_CONCURRENT_SERVERS = 8
     private const val MAX_PARALLEL_CAT_FALLBACK = 6
     private const val MAX_CHANNELS_PER_SERVER = 3000
     private const val MAX_M3U_BYTES = 6L * 1024L * 1024L
     private const val MAX_M3U_LINES = 80_000
 
-    // Tempi stretti: avvio a freddo in ~3-7s e comunque mai oltre 14s duri
-    private const val REFRESH_BUDGET_MS = 14_000L
-    private const val FAST_EXIT_MS = 6_000L
+    // Tempi stretti: avvio a freddo rapido e fino a 8 server attivi in parallelo per smistare più dispositivi
+    private const val REFRESH_BUDGET_MS = 15_000L
+    private const val FAST_EXIT_MS = 7_500L
     private const val SINGLE_SERVER_EXIT_MS = 10_000L
     private const val SERVER_DEADLINE_MS = 8_500L
     private const val BOOT_CONNECT_MS = 4_000
