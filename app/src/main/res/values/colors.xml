@@ -29,6 +29,7 @@
     <color name="pez_outline_variant">#D5DADD</color>
     <color name="pez_menu_sheet">#F3F2F8</color>   <!-- sfondo della scheda del menu -->
     <color name="pez_menu_button">#E5E4EC</color>   <!-- pulsanti del menu -->
+    <color name="pez_menu_divider">#14000000</color> <!-- linea AppBarOutline di Echo Expressive -->
     <color name="pez_menu_accent">#E9D5E8</color>   <!-- pulsante azione rosa pastello del menu -->
     <color name="pez_menu_on_accent">#2C132D</color>
     <color name="pez_settings_card">#F2F3F7</color> <!-- contenitore arrotondato impostazioni -->

@@ -985,66 +985,12 @@ class MainActivity : AppCompatActivity() {
 
     // ---------- Menu (pulsante in alto a destra della home) ----------
 
-    // Scheda che sale dal basso a metà schermo (stile Echo Expressive); con uno swipe verso l'alto si apre a tutto schermo
-    // e con uno swipe verso il basso da tutto schermo si ferma esattamente alla stessa altezza dell'apertura.
+    // Scheda del menu Impostazioni copiata da dialog_settings.xml + EchoBottomSheetStyle di Echo Expressive 4.1.2:
+    // - MaterialButtonGroup.Connected con spacing="-4dp" e SideBarButton (animazione morph Material3Expressive al tocco!)
+    // - Apertura con peekHeight = 512dp; quando espansa a tutto schermo, lo swipe verso il basso torna sempre a 512dp senza chiudersi.
     private fun showMenu() {
         val dialog = com.google.android.material.bottomsheet.BottomSheetDialog(this)
-        val buttonColor = ContextCompat.getColor(this, R.color.pez_menu_button)
-        val sheetColor = ContextCompat.getColor(this, R.color.pez_menu_sheet)
-        val accentBtnColor = ContextCompat.getColor(this, R.color.pez_menu_accent)
-        val onAccentBtnColor = ContextCompat.getColor(this, R.color.pez_menu_on_accent)
-        val onC = c(MR.attr.colorOnSurface)
-        val subC = c(MR.attr.colorOnSurfaceVariant)
-        val side = dp(24)   // margine laterale identico a Echo Expressive (24dp)
-        val menuRoot = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-
-        // "x" per chiudere in alto a sinistra
-        menuRoot.addView(ImageButton(this).apply {
-            setImageResource(R.drawable.ic_close)
-            imageTintList = ColorStateList.valueOf(onC)
-            scaleType = ImageView.ScaleType.FIT_CENTER
-            setPadding(dp(4), dp(4), dp(4), dp(4))
-            background = selectable()
-            contentDescription = "Chiudi"
-            setOnClickListener { dialog.dismiss() }
-        }, LinearLayout.LayoutParams(dp(28), dp(28)).apply {
-            topMargin = dp(18)
-            marginStart = side - dp(5)
-        })
-
-        // Nome dell'app + sottotitolo a sinistra, icona circolare a destra
-        val headerTexts = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            addView(tv("PEZ8", 28f, onC, false))
-            addView(tv("Personal Events Zone 8", 13.5f, subC).apply {
-                setPadding(0, dp(3), 0, 0)
-            })
-        }
-        menuRoot.addView(LinearLayout(this).apply {
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(side, dp(10), side, dp(18))
-            addView(headerTexts, LinearLayout.LayoutParams(0, WRAP, 1f).apply {
-                marginEnd = dp(12)
-            })
-            addView(ImageView(context).apply {
-                setImageResource(R.mipmap.ic_launcher)
-                outlineProvider = object : ViewOutlineProvider() {
-                    override fun getOutline(view: View, outline: android.graphics.Outline) {
-                        outline.setOval(0, 0, view.width, view.height)
-                    }
-                }
-                clipToOutline = true
-            }, LinearLayout.LayoutParams(dp(56), dp(56)))
-        }, LinearLayout.LayoutParams(MATCH, WRAP))
-
-        // Linea sottile sotto l'intestazione
-        menuRoot.addView(View(this).apply { setBackgroundColor(c(MR.attr.colorOutlineVariant)) },
-            LinearLayout.LayoutParams(MATCH, dp(1)))
-
-        val list = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(0, dp(22), 0, dp(36))
-        }
+        val view = layoutInflater.inflate(R.layout.dialog_settings, null)
 
         fun openCategory(tab: Int) {
             dialog.dismiss()
@@ -1052,151 +998,87 @@ class MainActivity : AppCompatActivity() {
             showAdmin()
         }
 
-        // Gruppo 1: Impostazioni (Lettore / Aspetto e stile / Altro)
-        list.addView(tv("Impostazioni", 13.5f, onC, true).apply {
-            setPadding(side + dp(17), 0, side, dp(14))
-        }, LinearLayout.LayoutParams(MATCH, WRAP))
+        view.findViewById<View>(R.id.menuCloseButton).setOnClickListener {
+            dialog.dismiss()
+        }
 
-        val settingsGroup = listOf(
-            Triple(R.drawable.ic_play_circle, "Lettore", 0),
-            Triple(R.drawable.ic_palette, "Aspetto e stile", 1),
-            Triple(R.drawable.ic_more_horiz, "Altro", 2)
-        )
-        settingsGroup.forEachIndexed { i, (icon, label, tab) ->
-            list.addView(
-                MenuButton(this, icon, label, buttonColor, onC, i == 0, i == settingsGroup.lastIndex) {
-                    openCategory(tab)
-                },
-                LinearLayout.LayoutParams(MATCH, WRAP).apply {
-                    setMargins(side, if (i == 0) 0 else dp(4), side, 0)
+        view.findViewById<ImageView>(R.id.menuLogoImage).apply {
+            outlineProvider = object : ViewOutlineProvider() {
+                override fun getOutline(v: View, outline: android.graphics.Outline) {
+                    outline.setOval(0, 0, v.width, v.height)
                 }
-            )
+            }
+            clipToOutline = true
         }
 
-        // Righe divise stile Echo Expressive: Sezioni + ingranaggio, Playlist + pulsante "+"
-        fun addSplitRow(
-            topMarginDp: Int,
-            mainIcon: Int,
-            mainLabel: String,
-            onMain: () -> Unit,
-            actionIcon: Int,
-            actionDesc: String,
-            actionFill: Int,
-            actionTint: Int,
-            onAction: () -> Unit
-        ) {
-            val row = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                addView(
-                    SplitMenuMainButton(context, mainIcon, mainLabel, buttonColor, onC, onMain),
-                    LinearLayout.LayoutParams(0, WRAP, 1f)
-                )
-                addView(
-                    SplitMenuActionButton(context, actionIcon, actionDesc, actionFill, actionTint, onAction),
-                    LinearLayout.LayoutParams(dp(60), WRAP).apply { marginStart = dp(4) }
-                )
-            }
-            list.addView(row, LinearLayout.LayoutParams(MATCH, WRAP).apply {
-                setMargins(side, dp(topMarginDp), side, 0)
-            })
+        // Gruppo 1: Impostazioni
+        view.findViewById<View>(R.id.menuPlayer).setOnClickListener { openCategory(0) }
+        view.findViewById<View>(R.id.menuLookAndFeel).setOnClickListener { openCategory(1) }
+        view.findViewById<View>(R.id.menuOther).setOnClickListener { openCategory(2) }
+
+        // Riga divisa 1: Sezioni + ingranaggio
+        view.findViewById<View>(R.id.menuSections).setOnClickListener { openCategory(2) }
+        view.findViewById<View>(R.id.menuAddSection).setOnClickListener {
+            dialog.dismiss()
+            adminTab = 2
+            showAdmin()
+            ui.post { sectionDialog(null) }
         }
 
-        addSplitRow(
-            topMarginDp = 20,
-            mainIcon = R.drawable.ic_sec_home,
-            mainLabel = "Sezioni",
-            onMain = { openCategory(2) },
-            actionIcon = R.drawable.ic_settings,
-            actionDesc = "Nuova sezione",
-            actionFill = buttonColor,
-            actionTint = subC,
-            onAction = {
-                dialog.dismiss()
-                adminTab = 2
-                showAdmin()
-                ui.post { sectionDialog(null) }
-            }
-        )
+        // Riga divisa 2: Playlist + pulsante "+"
+        view.findViewById<View>(R.id.menuPlaylists).setOnClickListener { openCategory(3) }
+        view.findViewById<View>(R.id.menuAddPlaylist).setOnClickListener {
+            dialog.dismiss()
+            adminTab = 3
+            showAdmin()
+            ui.post { addPlaylistDialog() }
+        }
 
-        addSplitRow(
-            topMarginDp = 20,
-            mainIcon = R.drawable.ic_sec_library,
-            mainLabel = "Playlist",
-            onMain = { openCategory(3) },
-            actionIcon = R.drawable.ic_add_circle,
-            actionDesc = "Aggiungi playlist",
-            actionFill = accentBtnColor,
-            actionTint = onAccentBtnColor,
-            onAction = {
-                dialog.dismiss()
-                adminTab = 3
-                showAdmin()
-                ui.post { addPlaylistDialog() }
-            }
-        )
+        // Gruppo 2: Informazioni
+        view.findViewById<View>(R.id.menuLanguage).setOnClickListener {
+            dialog.dismiss()
+            toast("Lingua attiva: Italiano")
+        }
+        view.findViewById<View>(R.id.menuGuide).setOnClickListener {
+            dialog.dismiss()
+            showGuideDialog()
+        }
 
-        // Gruppo 2 (visibile scorrendo verso l'alto a tutto schermo): Informazioni
-        list.addView(tv("Informazioni", 13.5f, onC, true).apply {
-            setPadding(side + dp(17), dp(22), side, dp(14))
-        }, LinearLayout.LayoutParams(MATCH, WRAP))
+        val pkg = try { packageManager.getPackageInfo(packageName, 0) } catch (_: Exception) { null }
+        val verName = pkg?.versionName ?: "1.0"
+        val buildNum = pkg?.longVersionCode ?: 0L
 
-        val buildNum = try { packageManager.getPackageInfo(packageName, 0).longVersionCode } catch (_: Exception) { 0L }
-        val infoGroup = listOf<Triple<Int, String, () -> Unit>>(
-            Triple(R.drawable.ic_translate, "Lingua: Italiano") {
-                dialog.dismiss()
-                toast("Lingua attiva: Italiano")
-            },
-            Triple(R.drawable.ic_info, "Guida") {
-                dialog.dismiss()
-                showGuideDialog()
-            },
-            Triple(R.drawable.ic_refresh, if (buildNum > 0L) "Aggiornamenti · build $buildNum" else "Aggiornamenti") {
+        view.findViewById<com.google.android.material.button.MaterialButton>(R.id.menuUpdates).apply {
+            text = if (buildNum > 0L) "Aggiornamenti · build $buildNum" else "Aggiornamenti"
+            setOnClickListener {
                 dialog.dismiss()
                 toast("Controllo aggiornamenti…")
-                Updater.check(this, manual = true)
-            },
-            Triple(R.drawable.ic_person, "Informazioni app") {
-                dialog.dismiss()
-                openCategory(4)
+                Updater.check(this@MainActivity, manual = true)
             }
-        )
-        infoGroup.forEachIndexed { i, (icon, label, action) ->
-            list.addView(
-                MenuButton(this, icon, label, buttonColor, onC, i == 0, i == infoGroup.lastIndex, action),
-                LinearLayout.LayoutParams(MATCH, WRAP).apply {
-                    setMargins(side, if (i == 0) 0 else dp(4), side, 0)
-                }
-            )
+        }
+        view.findViewById<View>(R.id.menuAbout).setOnClickListener {
+            openCategory(4)
         }
 
-        menuRoot.addView(androidx.core.widget.NestedScrollView(this).apply {
-            isVerticalScrollBarEnabled = false
-            addView(list)
-        }, lp(0, 1f))
+        view.findViewById<TextView>(R.id.menuVersion).apply {
+            text = if (buildNum > 0L) "v$verName ($buildNum)" else "v$verName"
+            setOnClickListener {
+                toast("PEZ8 v$verName · build $buildNum")
+            }
+        }
 
-        dialog.setContentView(menuRoot)
+        dialog.setContentView(view)
         dialog.setOnShowListener {
             dialog.setCanceledOnTouchOutside(true)
             val sheet = dialog.findViewById<FrameLayout>(MR.id.design_bottom_sheet) ?: return@setOnShowListener
             sheet.layoutParams = sheet.layoutParams.apply { height = ViewGroup.LayoutParams.MATCH_PARENT }
-            sheet.background = GradientDrawable().apply {
-                shape = GradientDrawable.RECTANGLE
-                val r = dp(28).toFloat()
-                cornerRadii = floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f)
-                setColor(sheetColor)
-            }
-            val screenH = resources.displayMetrics.heightPixels
-            val ratio = if (isTelevision()) 0.90f else 0.675f
             dialog.behavior.apply {
-                // Due stati netti come in Echo Expressive:
-                // 1) COLLAPSED = altezza d'apertura (~67.5% dello schermo);
-                // 2) EXPANDED = tutto schermo.
-                // Inoltre, quando è a tutto schermo (EXPANDED), isHideable è disattivato così uno swipe
-                // verso il basso si ferma SEMPRE alla dimensione d'apertura invece di chiudere il menu!
+                // EchoBottomSheetStyle usa esattamente peekHeight = 512dp (e su TV 90% dello schermo).
+                // Quando è espanso a tutto schermo (STATE_EXPANDED), disattiviamo isHideable così uno swipe
+                // verso il basso riporta SEMPRE il menu alla dimensione d'apertura (512dp) senza chiuderlo.
                 isFitToContents = true
                 skipCollapsed = false
-                peekHeight = (screenH * ratio).toInt()
+                peekHeight = if (isTelevision()) (resources.displayMetrics.heightPixels * 0.90f).toInt() else dp(512)
                 isHideable = true
                 state = com.google.android.material.bottomsheet.BottomSheetBehavior.STATE_COLLAPSED
                 addBottomSheetCallback(object : com.google.android.material.bottomsheet.BottomSheetBehavior.BottomSheetCallback() {

@@ -64,7 +64,73 @@
         <item name="android:statusBarColor">@color/pez_toolbar</item>
         <item name="android:navigationBarColor">@color/pez_background</item>
 
+        <item name="bottomSheetDialogTheme">@style/EchoBottomSheetDialog</item>
+
         <item name="pezSelection">?attr/colorSecondaryContainer</item>
+    </style>
+
+    <!-- Stili esatti del menu Impostazioni copiati da Echo Expressive 4.1.2 (styles.xml) -->
+    <style name="EchoBottomSheetDialog" parent="ThemeOverlay.Material3.BottomSheetDialog">
+        <item name="bottomSheetStyle">@style/EchoBottomSheetStyle</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+    </style>
+
+    <style name="EchoBottomSheetStyle" parent="Widget.Material3.BottomSheet">
+        <item name="backgroundTint">@color/pez_menu_sheet</item>
+        <item name="behavior_peekHeight">512dp</item>
+    </style>
+
+    <style name="EchoMenuCloseButton" parent="Widget.Material3Expressive.Button.IconButton.Outlined">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="strokeWidth">0dp</item>
+        <item name="iconTint">?attr/colorOnSurface</item>
+    </style>
+
+    <style name="EchoMenuSideBarButton" parent="Widget.Material3Expressive.Button.OutlinedButton">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:gravity">start|center_vertical</item>
+        <item name="iconPadding">16dp</item>
+        <item name="android:paddingStart">20dp</item>
+        <item name="android:paddingEnd">20dp</item>
+        <item name="android:insetLeft">4dp</item>
+        <item name="android:insetRight">4dp</item>
+        <item name="android:minHeight">64dp</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:ellipsize">end</item>
+        <item name="android:layout_marginBottom">12dp</item>
+        <item name="strokeWidth">0dp</item>
+        <item name="android:textColor">?attr/colorOnSurface</item>
+        <item name="iconTint">?attr/colorOnSurface</item>
+        <item name="android:backgroundTint">@color/pez_menu_button</item>
+    </style>
+
+    <style name="EchoMenuIconButtonTonal" parent="Widget.Material3Expressive.Button.IconButton.Tonal">
+        <item name="android:maxLines">1</item>
+        <item name="android:ellipsize">end</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:textSize">14sp</item>
+        <item name="android:backgroundTint">@color/pez_menu_button</item>
+        <item name="iconTint">?attr/colorOnSurfaceVariant</item>
+    </style>
+
+    <style name="EchoMenuIconButtonAccent" parent="Widget.Material3Expressive.Button.IconButton">
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:textSize">14sp</item>
+        <item name="android:backgroundTint">@color/pez_menu_accent</item>
+        <item name="iconTint">@color/pez_menu_on_accent</item>
+    </style>
+
+    <style name="EchoAppBarOutline">
+        <item name="android:outlineProvider">none</item>
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">1dp</item>
+        <item name="android:layout_marginTop">-1dp</item>
+        <item name="android:translationZ">1dp</item>
+        <item name="android:background">@color/pez_menu_divider</item>
     </style>
 
     <!-- Nero AMOLED (tema scuro): sfondo e superfici di base a nero puro, senza toccare i colori d'accento.
