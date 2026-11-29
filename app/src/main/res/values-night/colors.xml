@@ -26,7 +26,7 @@
     <color name="pez_outline">#6B777F</color>
     <color name="pez_outline_variant">#2A3640</color>
     <color name="pez_menu_sheet">#0D0E12</color>   <!-- sfondo della scheda del menu -->
-    <color name="pez_menu_button">#1C1E23</color>   <!-- pulsanti del menu -->
+    <color name="pez_menu_button">#292A2F</color>   <!-- pulsanti del menu -->
     <color name="pez_menu_accent">#E9C4DF</color>   <!-- pulsante azione rosa pastello del menu -->
     <color name="pez_menu_on_accent">#2D122B</color>
     <color name="pez_settings_card">#0F1117</color> <!-- contenitore arrotondato impostazioni -->

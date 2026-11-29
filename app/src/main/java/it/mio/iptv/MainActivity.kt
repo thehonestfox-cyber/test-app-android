@@ -986,6 +986,7 @@ class MainActivity : AppCompatActivity() {
     // ---------- Menu (pulsante in alto a destra della home) ----------
 
     // Scheda che sale dal basso a metà schermo (stile Echo Expressive); con uno swipe verso l'alto si apre a tutto schermo
+    // e con uno swipe verso il basso da tutto schermo si ferma esattamente alla stessa altezza dell'apertura.
     private fun showMenu() {
         val dialog = com.google.android.material.bottomsheet.BottomSheetDialog(this)
         val buttonColor = ContextCompat.getColor(this, R.color.pez_menu_button)
@@ -994,7 +995,7 @@ class MainActivity : AppCompatActivity() {
         val onAccentBtnColor = ContextCompat.getColor(this, R.color.pez_menu_on_accent)
         val onC = c(MR.attr.colorOnSurface)
         val subC = c(MR.attr.colorOnSurfaceVariant)
-        val side = dp(24)   // margine laterale di tutto il menu
+        val side = dp(24)   // margine laterale identico a Echo Expressive (24dp)
         val menuRoot = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
 
         // "x" per chiudere in alto a sinistra
@@ -1006,22 +1007,22 @@ class MainActivity : AppCompatActivity() {
             background = selectable()
             contentDescription = "Chiudi"
             setOnClickListener { dialog.dismiss() }
-        }, LinearLayout.LayoutParams(dp(32), dp(32)).apply {
-            topMargin = dp(16)
-            marginStart = side - dp(6)
+        }, LinearLayout.LayoutParams(dp(28), dp(28)).apply {
+            topMargin = dp(18)
+            marginStart = side - dp(5)
         })
 
         // Nome dell'app + sottotitolo a sinistra, icona circolare a destra
         val headerTexts = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            addView(tv("PEZ8", 30f, onC, false))
-            addView(tv("Semplicemente un lettore IPTV.", 14f, subC).apply {
-                setPadding(0, dp(4), 0, 0)
+            addView(tv("PEZ8", 28f, onC, false))
+            addView(tv("Personal Events Zone 8", 13.5f, subC).apply {
+                setPadding(0, dp(3), 0, 0)
             })
         }
         menuRoot.addView(LinearLayout(this).apply {
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(side, dp(14), side, dp(22))
+            setPadding(side, dp(10), side, dp(18))
             addView(headerTexts, LinearLayout.LayoutParams(0, WRAP, 1f).apply {
                 marginEnd = dp(12)
             })
@@ -1033,7 +1034,7 @@ class MainActivity : AppCompatActivity() {
                     }
                 }
                 clipToOutline = true
-            }, LinearLayout.LayoutParams(dp(64), dp(64)))
+            }, LinearLayout.LayoutParams(dp(56), dp(56)))
         }, LinearLayout.LayoutParams(MATCH, WRAP))
 
         // Linea sottile sotto l'intestazione
@@ -1042,7 +1043,7 @@ class MainActivity : AppCompatActivity() {
 
         val list = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(0, dp(22), 0, dp(40))
+            setPadding(0, dp(22), 0, dp(36))
         }
 
         fun openCategory(tab: Int) {
@@ -1052,8 +1053,8 @@ class MainActivity : AppCompatActivity() {
         }
 
         // Gruppo 1: Impostazioni (Lettore / Aspetto e stile / Altro)
-        list.addView(tv("Impostazioni", 14f, onC, true).apply {
-            setPadding(side + dp(18), 0, side, dp(14))
+        list.addView(tv("Impostazioni", 13.5f, onC, true).apply {
+            setPadding(side + dp(17), 0, side, dp(14))
         }, LinearLayout.LayoutParams(MATCH, WRAP))
 
         val settingsGroup = listOf(
@@ -1093,7 +1094,7 @@ class MainActivity : AppCompatActivity() {
                 )
                 addView(
                     SplitMenuActionButton(context, actionIcon, actionDesc, actionFill, actionTint, onAction),
-                    LinearLayout.LayoutParams(dp(68), WRAP).apply { marginStart = dp(4) }
+                    LinearLayout.LayoutParams(dp(60), WRAP).apply { marginStart = dp(4) }
                 )
             }
             list.addView(row, LinearLayout.LayoutParams(MATCH, WRAP).apply {
@@ -1102,7 +1103,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         addSplitRow(
-            topMarginDp = 18,
+            topMarginDp = 20,
             mainIcon = R.drawable.ic_sec_home,
             mainLabel = "Sezioni",
             onMain = { openCategory(2) },
@@ -1119,7 +1120,7 @@ class MainActivity : AppCompatActivity() {
         )
 
         addSplitRow(
-            topMarginDp = 16,
+            topMarginDp = 20,
             mainIcon = R.drawable.ic_sec_library,
             mainLabel = "Playlist",
             onMain = { openCategory(3) },
@@ -1136,8 +1137,8 @@ class MainActivity : AppCompatActivity() {
         )
 
         // Gruppo 2 (visibile scorrendo verso l'alto a tutto schermo): Informazioni
-        list.addView(tv("Informazioni", 14f, onC, true).apply {
-            setPadding(side + dp(18), dp(22), side, dp(14))
+        list.addView(tv("Informazioni", 13.5f, onC, true).apply {
+            setPadding(side + dp(17), dp(22), side, dp(14))
         }, LinearLayout.LayoutParams(MATCH, WRAP))
 
         val buildNum = try { packageManager.getPackageInfo(packageName, 0).longVersionCode } catch (_: Exception) { 0L }
@@ -1176,6 +1177,7 @@ class MainActivity : AppCompatActivity() {
 
         dialog.setContentView(menuRoot)
         dialog.setOnShowListener {
+            dialog.setCanceledOnTouchOutside(true)
             val sheet = dialog.findViewById<FrameLayout>(MR.id.design_bottom_sheet) ?: return@setOnShowListener
             sheet.layoutParams = sheet.layoutParams.apply { height = ViewGroup.LayoutParams.MATCH_PARENT }
             sheet.background = GradientDrawable().apply {
@@ -1184,11 +1186,34 @@ class MainActivity : AppCompatActivity() {
                 cornerRadii = floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f)
                 setColor(sheetColor)
             }
+            val screenH = resources.displayMetrics.heightPixels
+            val ratio = if (isTelevision()) 0.90f else 0.675f
             dialog.behavior.apply {
-                isFitToContents = false
-                halfExpandedRatio = if (isTelevision()) 0.90f else 0.72f
-                skipCollapsed = true
-                state = com.google.android.material.bottomsheet.BottomSheetBehavior.STATE_HALF_EXPANDED
+                // Due stati netti come in Echo Expressive:
+                // 1) COLLAPSED = altezza d'apertura (~67.5% dello schermo);
+                // 2) EXPANDED = tutto schermo.
+                // Inoltre, quando è a tutto schermo (EXPANDED), isHideable è disattivato così uno swipe
+                // verso il basso si ferma SEMPRE alla dimensione d'apertura invece di chiudere il menu!
+                isFitToContents = true
+                skipCollapsed = false
+                peekHeight = (screenH * ratio).toInt()
+                isHideable = true
+                state = com.google.android.material.bottomsheet.BottomSheetBehavior.STATE_COLLAPSED
+                addBottomSheetCallback(object : com.google.android.material.bottomsheet.BottomSheetBehavior.BottomSheetCallback() {
+                    override fun onStateChanged(bottomSheet: View, newState: Int) {
+                        when (newState) {
+                            com.google.android.material.bottomsheet.BottomSheetBehavior.STATE_EXPANDED -> {
+                                isHideable = false
+                            }
+                            com.google.android.material.bottomsheet.BottomSheetBehavior.STATE_COLLAPSED -> {
+                                isHideable = true
+                                dialog.setCanceledOnTouchOutside(true)
+                            }
+                            else -> {}
+                        }
+                    }
+                    override fun onSlide(bottomSheet: View, slideOffset: Float) {}
+                })
             }
         }
         dialog.show()
@@ -5059,7 +5084,7 @@ events:{onError:function(e){Native.onError(e.data)}}});}
             addView(expressiveClickRow(
                 title = "PEZ8",
                 subtitle = "Versione $verName · build $buildCode",
-                note = "Lettore IPTV nativo veloce e leggero per Android e Android TV."
+                note = "Personal Events Zone 8 · Lettore IPTV nativo per Android e Android TV."
             ) {
                 toast("PEZ8 build $buildCode")
             })
