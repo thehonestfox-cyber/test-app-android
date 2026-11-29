@@ -19,7 +19,7 @@ import kotlin.concurrent.thread
 object Updater {
     private const val REPO = "thehonestfox-cyber/test-app-android"
 
-    fun check(act: Activity) {
+    fun check(act: Activity, manual: Boolean = false) {
         thread {
             try {
                 val c = URL("https://api.github.com/repos/$REPO/releases/latest")
@@ -30,13 +30,25 @@ object Updater {
                 val json = JSONObject(c.inputStream.bufferedReader().readText())
                 val remote = json.getString("tag_name").removePrefix("build-").toLongOrNull() ?: return@thread
                 val local = act.packageManager.getPackageInfo(act.packageName, 0).longVersionCode
-                if (remote <= local) return@thread
+                if (remote <= local) {
+                    if (manual) act.runOnUiThread {
+                        if (!act.isFinishing && !act.isDestroyed) {
+                            android.widget.Toast.makeText(act, "Hai già l'ultima versione (build $local)", android.widget.Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                    return@thread
+                }
                 val assets = json.getJSONArray("assets")
                 if (assets.length() == 0) return@thread
                 val (apkUrl, expectedSize) = pickApkAsset(assets) ?: return@thread
                 val notes = json.optString("body", "").trim()
                 act.runOnUiThread { if (!act.isFinishing) ask(act, remote, notes, apkUrl, expectedSize) }
             } catch (_: Exception) {
+                if (manual) act.runOnUiThread {
+                    if (!act.isFinishing && !act.isDestroyed) {
+                        android.widget.Toast.makeText(act, "Impossibile verificare aggiornamenti", android.widget.Toast.LENGTH_SHORT).show()
+                    }
+                }
             }
         }
     }
