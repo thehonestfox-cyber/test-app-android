@@ -192,7 +192,9 @@ class MainActivity : AppCompatActivity() {
     private lateinit var spinner: CircularProgressIndicator
 
     private lateinit var homeView: View
+    private lateinit var homeContent: LinearLayout
     private lateinit var homeCards: LinearLayout
+    private var lastSystemInsets: androidx.core.graphics.Insets = androidx.core.graphics.Insets.NONE
     private lateinit var completaHubView: View
     private lateinit var completaHubList: LinearLayout
     private lateinit var userView: LinearLayout
@@ -298,15 +300,11 @@ class MainActivity : AppCompatActivity() {
             }
         }
         setContentView(root)
-        ViewCompat.setOnApplyWindowInsetsListener(root) { v, insets ->
-            if (fullscreen) {
-                v.setPadding(0, 0, 0, 0)
-            } else {
-                val b = insets.getInsets(
-                    WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
-                )
-                v.setPadding(b.left, b.top, b.right, b.bottom)
-            }
+        ViewCompat.setOnApplyWindowInsetsListener(root) { _, insets ->
+            lastSystemInsets = insets.getInsets(
+                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
+            )
+            applyCurrentInsets()
             insets
         }
         syncSystemBarsChrome()
@@ -381,28 +379,58 @@ class MainActivity : AppCompatActivity() {
     private fun nightNow() = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
 
     private fun fadedNavBarOn() = prefs.getBoolean("faded_nav_bar", true)
+    private fun bgGradientOn() = prefs.getBoolean("bg_gradient", true)
     private fun customAccentOn() = prefs.getBoolean("custom_accent", false)
     private fun customAccentKey(): String = prefs.getString("accent_key", "blue") ?: "blue"
 
+    // Allinea gli inset di sistema: nella Home lo sfondo con sfumatura arriva fino in cima dietro l'orologio/status bar
+    // (esattamente come in Echo Expressive), mentre il contenuto interno rispetta status bar e navigation bar.
+    private fun applyCurrentInsets() {
+        if (!::root.isInitialized) return
+        val b = lastSystemInsets
+        val onHome = !fullscreen && ::homeView.isInitialized && currentView === homeView
+        when {
+            fullscreen -> {
+                root.setPadding(0, 0, 0, 0)
+            }
+            onHome -> {
+                root.setPadding(0, 0, 0, 0)
+                if (::homeContent.isInitialized) {
+                    homeContent.setPadding(
+                        b.left + dp(20),
+                        b.top + dp(8),
+                        b.right + dp(20),
+                        b.bottom + dp(24)
+                    )
+                }
+            }
+            else -> {
+                root.setPadding(b.left, b.top, b.right, b.bottom)
+            }
+        }
+    }
+
     // Allinea colori di finestra, status bar (orologio/icone) e navigation bar sia all'avvio sia in fullscreen:
     // - Nel tema chiaro l'orologio e le icone diventano scuri (isAppearanceLightStatusBars = true) così si leggono sempre!
+    // - Nella Home la status bar è trasparente così la sfumatura gialla (selettore TV) sale fino al bordo superiore come in Echo!
     // - Durante lo streaming fullscreen forza sfondo nero puro anche nell'area del cutout/fotocamera (zero riga bianca).
     @Suppress("DEPRECATION")
     private fun syncSystemBarsChrome() {
         val night = nightNow() == Configuration.UI_MODE_NIGHT_YES
         val bg = if (fullscreen) Color.BLACK else c(android.R.attr.colorBackground)
-        val statusBg = if (fullscreen) {
-            Color.BLACK
-        } else if (::adminView.isInitialized && currentView === adminView) {
-            bg
-        } else {
-            c(MR.attr.colorSurfaceContainerLowest)
+        val onHome = !fullscreen && ::homeView.isInitialized && currentView === homeView
+        val statusBg = when {
+            fullscreen -> Color.BLACK
+            onHome -> Color.TRANSPARENT
+            ::adminView.isInitialized && currentView === adminView -> bg
+            else -> c(MR.attr.colorSurfaceContainerLowest)
         }
         window.setBackgroundDrawable(ColorDrawable(bg))
         if (::root.isInitialized) root.setBackgroundColor(bg)
         if (::userView.isInitialized) userView.setBackgroundColor(bg)
         window.statusBarColor = statusBg
-        window.navigationBarColor = if (!fullscreen && fadedNavBarOn()) Color.TRANSPARENT else bg
+        window.navigationBarColor = if (!fullscreen && (onHome || fadedNavBarOn())) Color.TRANSPARENT else bg
+        applyCurrentInsets()
         if (Build.VERSION.SDK_INT >= 29) {
             window.isStatusBarContrastEnforced = false
             window.isNavigationBarContrastEnforced = false
@@ -670,47 +698,74 @@ class MainActivity : AppCompatActivity() {
     // ---------- Home: sezioni / Completa / Impostazioni ----------
 
     private fun buildHome() {
-        // Barra fissa in alto con il nome dell'app (fuori dalle sezioni)
-        val bar = MaterialToolbar(this).apply {
-            title = "PEZ8"
-            setBackgroundColor(c(MR.attr.colorSurfaceContainerLowest))
-            setTitleTextColor(c(MR.attr.colorOnSurface))
-            // pulsante delle impostazioni in alto a destra (cerchio con bordo sottile): apre il menu
-            addView(FrameLayout(context).apply {
-                background = GradientDrawable().apply {
-                    shape = GradientDrawable.OVAL
-                    setColor(c(MR.attr.colorSurfaceContainerHigh))
-                    setStroke(dp(1), c(MR.attr.colorOutline))
-                }
-                foreground = selectable()
-                isClickable = true
-                isFocusable = true
-                contentDescription = "Impostazioni"
-                setOnClickListener { showMenu() }
-                addView(ImageView(context).apply {
-                    setImageResource(R.drawable.ic_settings)
-                    imageTintList = ColorStateList.valueOf(c(MR.attr.colorOnSurface))
-                }, FrameLayout.LayoutParams(dp(24), dp(24), Gravity.CENTER))
-            }, androidx.appcompat.widget.Toolbar.LayoutParams(dp(44), dp(44), Gravity.END or Gravity.CENTER_VERTICAL).apply {
-                marginEnd = dp(16)
-            })
+        // Parte alta copiata da item_main_header.xml + fragment_home.xml di Echo Expressive 4.1.2:
+        // - Nome dell'app ("PEZ8") a sinistra con TextAppearance.Material3.ActionBar.Title (22sp)
+        // - Pulsante Impostazioni a destra identico a Echo (MaterialCardView 40dp, cornerRadius 24dp, contentPadding 4dp,
+        //   ImageView 32dp con ic_settings_outline_32dp)
+        // - Sfumatura superiore con grana (EchoHomeGradient.create) usando il colore del selettore del telecomando TV (pez_focus)
+        val header = layoutInflater.inflate(R.layout.item_main_header, null)
+        header.findViewById<MaterialCardView>(R.id.homeSettingsCard).apply {
+            val normalStroke = c(MR.attr.colorOutline)
+            val focusStroke = focusColor(context)
+            onFocusChangeListener = View.OnFocusChangeListener { _, hasFocus ->
+                strokeColor = if (hasFocus) focusStroke else normalStroke
+                strokeWidth = if (hasFocus) dp(3) else dp(1)
+            }
+            setOnClickListener { showMenu() }
         }
-        // rettangoli al centro, con lo stesso margine laterale (16dp) del titolo
+
         val cards = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(16), dp(8), dp(16), dp(24))
+            setPadding(0, dp(4), 0, 0)
         }
         homeCards = cards
-        homeView = LinearLayout(this).apply {
+
+        val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(c(android.R.attr.colorBackground))
-            addView(bar, LinearLayout.LayoutParams(MATCH, WRAP))
-            addView(ScrollView(context).apply {
-                scrollbar()
-                isFillViewport = true
-                addView(cards, ViewGroup.LayoutParams(MATCH, WRAP))
-            }, lp(0, 1f))
+            clipToPadding = false
+            val b = lastSystemInsets
+            setPadding(b.left + dp(20), b.top + dp(8), b.right + dp(20), b.bottom + dp(24))
+            addView(header, LinearLayout.LayoutParams(MATCH, WRAP).apply {
+                setMargins(-dp(20), 0, -dp(20), dp(8))
+            })
+            addView(cards, LinearLayout.LayoutParams(MATCH, WRAP, 1f))
+        }
+        homeContent = content
+
+        val bgColor = c(android.R.attr.colorBackground)
+        val tvFocusGlow = focusColor(this) // R.color.pez_focus (#F6FF00, colore del selettore telecomando TV)
+        val homeScroll = ScrollView(this).apply {
+            scrollbar()
+            isFillViewport = true
+            clipToPadding = false
+            addView(content, ViewGroup.LayoutParams(MATCH, WRAP))
+        }
+
+        // Linea superiore sottile che appare gradualmente solo quando si scorre verso il basso (come appBarOutline in Echo)
+        val topOutline = FrameLayout(this).apply {
+            alpha = 0f
+            setBackgroundColor(ContextCompat.getColor(context, R.color.pez_menu_sheet))
+            setPadding(0, lastSystemInsets.top, 0, 0)
+            addView(View(context).apply {
+                setBackgroundColor(c(MR.attr.colorOutlineVariant))
+            }, FrameLayout.LayoutParams(MATCH, dp(1)))
+        }
+        val fadeDist = dp(48).toFloat().coerceAtLeast(1f)
+        homeScroll.viewTreeObserver.addOnScrollChangedListener {
+            val offset = (homeScroll.scrollY.coerceAtLeast(0).toFloat() / fadeDist).coerceAtMost(1f)
+            topOutline.alpha = (offset - 0.5f).coerceAtLeast(0f)
+            topOutline.setPadding(0, lastSystemInsets.top, 0, 0)
+        }
+
+        homeView = FrameLayout(this).apply {
+            background = if (bgGradientOn()) {
+                EchoHomeGradient.create(this@MainActivity, bgColor, tvFocusGlow)
+            } else {
+                ColorDrawable(bgColor)
+            }
+            addView(homeScroll, FrameLayout.LayoutParams(MATCH, MATCH))
+            addView(topOutline, FrameLayout.LayoutParams(MATCH, WRAP, Gravity.TOP))
         }
         refreshHome()
     }
@@ -4902,6 +4957,12 @@ events:{onError:function(e){Native.onError(e.data)}}});}
                 updateAdminNavFade()
                 syncSystemBarsChrome()
             })
+
+            addView(expressiveSwitchRow(
+                title = "Sfumatura dello sfondo",
+                subtitle = "Mostra la sfumatura in alto nella schermata principale",
+                checked = bgGradientOn()
+            ) { on -> setColorPref("bg_gradient", on) })
         })
     }
 
