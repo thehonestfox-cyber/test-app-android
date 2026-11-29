@@ -27,19 +27,19 @@ import java.util.zip.GZIPInputStream
  * - Modalità HLS pass-through validante (/hls/<id>/stream.m3u8 + /hls/<id>/res/<tok>):
  *   Avvio istantaneo (< 1 ms, nessun blocco sul thread UI e nessun timeout bloccato).
  *   Mantiene intatta la struttura RFC 8216 della playlist (inclusi #EXT-X-MEDIA-SEQUENCE,
- *   #EXT-X-KEY, #EXT-X-MAP, multi-audio, fMP4, gzip), così sia ExoPlayer (HlsMediaSource)
- *   sia LibVLC lavorano col loro demuxer HLS nativo senza mai bloccarsi in buffering.
+ *   #EXT-X-KEY, #EXT-X-MAP, multi-audio, fMP4, gzip), così ExoPlayer (HlsMediaSource)
+ *   lavora col suo demuxer HLS nativo senza mai bloccarsi in buffering.
  *   In più:
  *   1) Anti-regressione sequenza: non restituisce MAI una playlist con #EXT-X-MEDIA-SEQUENCE
  *      minore della precedente (elimina i salti indietro).
  *   2) Rinnovo silenzioso route/token dall'URL originale su 401/403/404/410/429/509 o playlist
  *      ferma, con rotazione User-Agent per linee Xtream condivise (HTTP 509/403).
- *   3) Cache RAM LRU (~12 MB) per i segmenti già scaricati (nessuna connessione doppia
+ *   3) Cache RAM LRU (~20 MB) per i segmenti già scaricati (nessuna connessione doppia
  *      su account Xtream condivisi) + supporto Range/206 per fMP4/byterange.
  *   4) Scarta pagine HTML restituite con HTTP 200 al posto dei segmenti video.
  *
  * - Modalità MPEG-TS continuo (/ts/<id>/live.ts):
- *   Buffer locale in RAM (~10 MB) + riconnessione silenziosa su chiusura TCP del server
+ *   Buffer locale in RAM (~2,5 MB) + riconnessione silenziosa su chiusura TCP del server
  *   con deduplica su PTS video a 33 bit e ripartenza pulita su keyframe IDR + PAT/PMT.
  *   Fail-fast HTTP 503 se il server non invia dati entro 8 s (mai 200 OK vuoto).
  */
@@ -47,8 +47,8 @@ class LiveStreamProxy {
 
     companion object {
         private const val TS_PACKET_SIZE = 188
-        private const val TS_QUEUE_CHUNKS = 320 // ~10 MB di buffer RAM
-        private const val CHUNK_SIZE = 32 * 1024
+        private const val TS_QUEUE_CHUNKS = 160 // ~2,5 MB di buffer RAM (evita backpressure/kick TCP sul server)
+        private const val CHUNK_SIZE = 16 * 1024
         private const val PTS_CLOCK = 90_000L
         private const val PTS_MASK = 0x1FFFFFFFFL
         private const val PTS_HALF = 0x100000000L
@@ -1027,7 +1027,7 @@ class LiveStreamProxy {
                     headers = headers,
                     cookies = cookies,
                     connectMs = 6_000,
-                    readMs = 9_000,
+                    readMs = 15_000,
                     accept = "*/*",
                     acceptEncoding = "identity"
                 )

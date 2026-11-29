@@ -1,10 +1,6 @@
 # Keep app classes (including WebView @JavascriptInterface bridges & internal data models)
 -keep class it.mio.iptv.** { *; }
 
-# Keep LibVLC classes & native JNI callbacks intact
--keep class org.videolan.libvlc.** { *; }
--dontwarn org.videolan.libvlc.**
-
 # Keep WebView JavaScript interfaces
 -keepclassmembers class * {
     @android.webkit.JavascriptInterface <methods>;
@@ -15,11 +11,11 @@
     public void setWidthChangeMax(int);
 }
 
-# Keep Media3 / ExoPlayer classes (HLS, DASH, DRM, extractors, codecs)
+# Keep Media3 / ExoPlayer classes (HLS, DASH, DRM, extractors, codecs, FFmpeg audio extension)
 -keep class androidx.media3.** { *; }
 -dontwarn androidx.media3.**
 
-# Optional transitive classes referenced by Coil/OkHttp/LibVLC
+# Optional transitive classes referenced by Coil/OkHttp
 -dontwarn coil.**
 -dontwarn okhttp3.**
 -dontwarn okio.**
