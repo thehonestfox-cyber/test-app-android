@@ -105,15 +105,22 @@ import okhttp3.CookieJar
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.Interceptor
+import okhttp3.MediaType
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Protocol
+import okhttp3.Request
 import okhttp3.Response
+import okhttp3.ResponseBody
 import okhttp3.ResponseBody.Companion.toResponseBody
+import okio.BufferedSource
+import okio.buffer
+import okio.source
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.ByteArrayInputStream
 import java.io.IOException
+import java.io.InputStream
 import java.net.CookieHandler
 import java.net.CookieManager
 import java.net.CookiePolicy
@@ -1080,31 +1087,52 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    // Rinnovo silenzioso dei token 302 Xtream HLS: Media3 DefaultHlsPlaylistTracker salva l'URL finale
-    // dopo il 302 (es. /hlsr/TOKEN/...) e non torna più su /live/user/pass/id.m3u8; quando quel token
-    // scade o viene invalidato, questo interceptor lo rinnova in volo su root senza rotella né riconnessioni.
+    // Rinnovo silenzioso dei token 302 Xtream HLS + auto-riapertura TS su EOF:
+    // - In HLS: rinnova di nascosto il token su root sia per la playlist .m3u8 sia per i segmenti .ts
+    //   quando il server risponde 401/403/404/410/5xx (es. kick max_connections), mappando anche per
+    //   #EXT-X-MEDIA-SEQUENCE o nome file senza restituire mai BAD_HTTP_STATUS a ExoPlayer.
+    // - In TS: quando il server chiude la socket (EOF dopo ~20s), riapre in background una nuova
+    //   connessione allineata a pacchetti MPEG-TS da 188B (sync 0x47) senza mandare STATE_ENDED né
+    //   svuotare il buffer; se il kick avviene in <4s (ping-pong tra due dispositivi su account 1-conn)
+    //   lascia scattare subito il passaggio a un'altra Fonte.
     @Volatile private var hlsRootUrl: String = ""
     @Volatile private var hlsInitialRedirectUrl: String = ""
     @Volatile private var hlsActiveRedirectUrl: String = ""
     @Volatile private var hlsInitialBasePrefix: String = ""
     @Volatile private var hlsActiveBasePrefix: String = ""
+    @Volatile private var tsSeamlessRootUrl: String = ""
+    @Volatile private var streamSessionToken: Int = 0
+    private val hlsRenewLock = Any()
+    private val hlsSegBySeq = ConcurrentHashMap<Long, String>()
+    private val hlsSegByName = ConcurrentHashMap<String, String>()
+    private val hlsSeqByUrl = ConcurrentHashMap<String, Long>()
+    @Volatile private var hlsLatestSegmentUrl: String = ""
 
     // Diagnostica flusso in tempo reale ("Statistiche flusso" in Impostazioni › Generali)
     @Volatile private var statsRebufCount: Int = 0
     @Volatile private var statsDropCount: Int = 0
     @Volatile private var statsTokenRenews: Int = 0
+    @Volatile private var statsTsHeals: Int = 0
     @Volatile private var statsBitrateKbps: Long = 0L
     @Volatile private var statsVideoSize: String = ""
     @Volatile private var statsLastEvent: String = "OK"
     private lateinit var statsView: TextView
 
     private val m3u8UriAttrRe = Regex("""URI="([^"]+)"""")
+    private val m3u8MediaSeqRe = Regex("""#EXT-X-MEDIA-SEQUENCE:(\d+)""")
+    private val trailingDigitsRe = Regex("""(\d+)(?=\.[A-Za-z0-9]+$)""")
 
     private fun dirPrefix(u: HttpUrl): String {
         val s = u.newBuilder().query(null).fragment(null).build().toString()
         val slash = s.lastIndexOf('/')
         return if (slash > 8) s.substring(0, slash + 1) else "$s/"
     }
+
+    private fun segFileName(urlStr: String): String =
+        urlStr.substringBefore('?').substringBefore('#').substringAfterLast('/')
+
+    private fun segTailNumber(urlStr: String): Long? =
+        trailingDigitsRe.find(segFileName(urlStr))?.groupValues?.get(1)?.toLongOrNull()
 
     private fun readM3u8Text(resp: Response): String {
         val bytes = resp.body?.bytes() ?: return ""
@@ -1119,8 +1147,10 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun absolutizeM3u8(body: String, baseUrl: HttpUrl): String {
+    private fun absolutizeAndIndexM3u8(body: String, baseUrl: HttpUrl): String {
+        var seq = m3u8MediaSeqRe.find(body)?.groupValues?.get(1)?.toLongOrNull() ?: 0L
         val sb = StringBuilder(body.length + 256)
+        var lastSeg = ""
         for (rawLine in body.lineSequence()) {
             val line = rawLine.trimEnd('\r')
             val t = line.trim()
@@ -1140,10 +1170,28 @@ class MainActivity : AppCompatActivity() {
                     }
                 }
                 else -> {
-                    sb.append(baseUrl.resolve(t)?.toString() ?: t)
+                    val abs = baseUrl.resolve(t)?.toString() ?: t
+                    val low = abs.substringBefore('?').lowercase(Locale.ROOT)
+                    if (!low.endsWith(".m3u8")) {
+                        hlsSegBySeq[seq] = abs
+                        hlsSeqByUrl[abs] = seq
+                        val fn = segFileName(abs)
+                        if (fn.isNotEmpty()) hlsSegByName[fn] = abs
+                        lastSeg = abs
+                        seq++
+                    }
+                    sb.append(abs)
                 }
             }
             sb.append('\n')
+        }
+        if (lastSeg.isNotEmpty()) hlsLatestSegmentUrl = lastSeg
+        if (hlsSegBySeq.size > 240) {
+            val cutoff = seq - 120L
+            val itSeq = hlsSegBySeq.keys.iterator()
+            while (itSeq.hasNext()) if (itSeq.next() < cutoff) itSeq.remove()
+            if (hlsSeqByUrl.size > 360) hlsSeqByUrl.clear()
+            if (hlsSegByName.size > 360) hlsSegByName.clear()
         }
         return sb.toString()
     }
@@ -1155,93 +1203,413 @@ class MainActivity : AppCompatActivity() {
             .body(rewritten.toResponseBody("application/vnd.apple.mpegurl; charset=utf-8".toMediaType()))
             .build()
 
-    private val xtreamHlsTokenInterceptor = Interceptor { chain ->
+    private fun isRecoverableHttpStatus(code: Int): Boolean =
+        code == 401 || code == 403 || code == 404 || code == 410 ||
+            code == 429 || code == 500 || code == 502 || code == 503 || code == 504
+
+    // Rinnova il token sulla root HLS usando un client gemello senza interceptor (evita ricorsione)
+    private fun renewHlsSessionSync(templateReq: Request, root: String, triggerReason: String): String? {
+        synchronized(hlsRenewLock) {
+            val reqRoot = templateReq.newBuilder()
+                .url(root)
+                .removeHeader("Range")
+                .build()
+            val fresh = try {
+                rawPlayerOkHttp.newCall(reqRoot).execute()
+            } catch (_: IOException) {
+                return null
+            }
+            fresh.use { r ->
+                if (!r.isSuccessful) {
+                    statsLastEvent = "Rinnovo fallito HTTP ${r.code}"
+                    return null
+                }
+                val text = readM3u8Text(r)
+                if (!text.contains("#EXTM3U")) {
+                    statsLastEvent = "Rinnovo non M3U8"
+                    return null
+                }
+                val freshUrl = r.request.url
+                // Se riautenticando su root siamo su una master playlist, seguiamo anche la prima variante
+                val lines = text.lineSequence().map { it.trim() }.filter { it.isNotEmpty() && !it.startsWith("#") }.toList()
+                if (lines.isNotEmpty() && lines.first().substringBefore('?').lowercase(Locale.ROOT).endsWith(".m3u8")) {
+                    val variantUrl = freshUrl.resolve(lines.first())?.toString()
+                    if (variantUrl != null) {
+                        rawPlayerOkHttp.newCall(reqRoot.newBuilder().url(variantUrl).build()).execute().use { vr ->
+                            if (vr.isSuccessful) {
+                                val vText = readM3u8Text(vr)
+                                if (vText.contains("#EXTM3U")) {
+                                    val vFinal = vr.request.url
+                                    hlsActiveRedirectUrl = vFinal.toString()
+                                    hlsActiveBasePrefix = dirPrefix(vFinal)
+                                    val out = absolutizeAndIndexM3u8(vText, vFinal)
+                                    statsTokenRenews++
+                                    statsLastEvent = triggerReason
+                                    return out
+                                }
+                            }
+                        }
+                    }
+                }
+                hlsActiveRedirectUrl = freshUrl.toString()
+                hlsActiveBasePrefix = dirPrefix(freshUrl)
+                val out = absolutizeAndIndexM3u8(text, freshUrl)
+                statsTokenRenews++
+                statsLastEvent = triggerReason
+                return out
+            }
+        }
+    }
+
+    private fun resolveRenewedSegmentUrl(failedUrl: String): String? {
+        val knownSeq = hlsSeqByUrl[failedUrl]
+        if (knownSeq != null) {
+            hlsSegBySeq[knownSeq]?.let { if (it != failedUrl) return it }
+        }
+        val fn = segFileName(failedUrl)
+        if (fn.isNotEmpty()) {
+            hlsSegByName[fn]?.let { if (it != failedUrl) return it }
+        }
+        val num = segTailNumber(failedUrl)
+        if (num != null) {
+            hlsSegBySeq[num]?.let { if (it != failedUrl) return it }
+            for ((k, v) in hlsSegByName) {
+                if (segTailNumber(k) == num && v != failedUrl) return v
+            }
+        }
+        val oldPref = hlsInitialBasePrefix
+        val newPref = hlsActiveBasePrefix
+        if (oldPref.isNotEmpty() && newPref.isNotEmpty() && oldPref != newPref && failedUrl.startsWith(oldPref)) {
+            return newPref + failedUrl.removePrefix(oldPref)
+        }
+        return hlsLatestSegmentUrl.takeIf { it.isNotEmpty() && it != failedUrl }
+    }
+
+    // Stream MPEG-TS auto-riconnettente: quando il pannello Xtream chiude il tubo dopo ~20s (EOF),
+    // riapre in background la connessione allineandosi al confine di pacchetto 188B (0x47) senza
+    // mai mandare -1 (STATE_ENDED) né svuotare i 6-10s di buffer già caricati in ExoPlayer.
+    private inner class SeamlessTsInputStream(
+        initialResp: Response,
+        private val templateReq: Request,
+        private val rootUrl: String,
+        private val sessionToken: Int
+    ) : InputStream() {
+        private var currentResp: Response? = initialResp
+        private var currentStream: InputStream? = initialResp.body?.byteStream()
+        private var legOpenedAt: Long = SystemClock.elapsedRealtime()
+        private var legBytes: Long = 0L
+        private var partialPacketRem: Int = 0
+        private var rapidKickCount: Int = 0
+        private var closed = false
+        private val oneByte = ByteArray(1)
+        private val padBuf = ByteArray(188)
+
+        init {
+            // Pacchetto TS nullo standard (PID 0x1FFF = padding ignorato da qualsiasi demuxer MPEG-TS)
+            padBuf[0] = 0x47
+            padBuf[1] = 0x1F
+            padBuf[2] = 0xFF.toByte()
+            padBuf[3] = 0x10
+            for (i in 4 until 188) padBuf[i] = 0xFF.toByte()
+        }
+
+        override fun read(): Int {
+            val n = read(oneByte, 0, 1)
+            return if (n <= 0) -1 else (oneByte[0].toInt() and 0xFF)
+        }
+
+        override fun read(b: ByteArray, off: Int, len: Int): Int {
+            if (len == 0) return 0
+            while (!closed && sessionToken == streamSessionToken && tsSeamlessRootUrl == rootUrl) {
+                // Se la connessione precedente si è troncata a metà di un pacchetto da 188B,
+                // completa il pacchetto corrente prima di incollare il nuovo stream sincronizzato a 0x47
+                if (partialPacketRem > 0) {
+                    val nPad = minOf(len, partialPacketRem)
+                    val padOff = 188 - partialPacketRem
+                    System.arraycopy(padBuf, padOff, b, off, nPad)
+                    partialPacketRem -= nPad
+                    return nPad
+                }
+
+                val ins = currentStream
+                if (ins != null) {
+                    val n = try {
+                        ins.read(b, off, len)
+                    } catch (_: IOException) {
+                        -1
+                    }
+                    if (n > 0) {
+                        legBytes += n
+                        return n
+                    }
+                }
+
+                // EOF o socket troncata dal server
+                closeCurrentLeg()
+                if (closed || sessionToken != streamSessionToken || tsSeamlessRootUrl != rootUrl) return -1
+
+                val legDurationMs = SystemClock.elapsedRealtime() - legOpenedAt
+                // Anti ping-pong: se due dispositivi usano lo stesso account 1-connessione in TS,
+                // il server taglia in <4s; non insistiamo sullo stesso server così handleLiveStreamDrop cambia Fonte
+                if (legDurationMs < 4_000L && legBytes < 512 * 1024L) {
+                    rapidKickCount++
+                    if (rapidKickCount >= 2) {
+                        statsLastEvent = "Kick rapido TS (<4s): cambio fonte"
+                        return -1
+                    }
+                } else {
+                    rapidKickCount = 0
+                }
+
+                val remInPacket = (legBytes % 188L).toInt()
+                if (remInPacket != 0) {
+                    partialPacketRem = 188 - remInPacket
+                }
+
+                if (!openNextSyncedLeg()) {
+                    return -1
+                }
+            }
+            return -1
+        }
+
+        private fun openNextSyncedLeg(): Boolean {
+            for (attempt in 1..2) {
+                if (closed || sessionToken != streamSessionToken || tsSeamlessRootUrl != rootUrl) return false
+                if (attempt == 2) {
+                    try { Thread.sleep(250L) } catch (_: InterruptedException) { return false }
+                }
+                val resp = try {
+                    rawPlayerOkHttp.newCall(templateReq.newBuilder().url(rootUrl).removeHeader("Range").build()).execute()
+                } catch (_: IOException) {
+                    null
+                } ?: continue
+
+                if (!resp.isSuccessful) {
+                    val code = resp.code
+                    resp.close()
+                    statsLastEvent = "Riapertura TS HTTP $code"
+                    continue
+                }
+                val raw = resp.body?.byteStream()
+                if (raw == null) {
+                    resp.close()
+                    continue
+                }
+                val synced = syncToTsPacket(raw)
+                if (synced == null) {
+                    resp.close()
+                    continue
+                }
+                currentResp = resp
+                currentStream = synced
+                legOpenedAt = SystemClock.elapsedRealtime()
+                legBytes = 0L
+                statsTsHeals++
+                statsLastEvent = "TS riagganciato #${statsTsHeals}"
+                return true
+            }
+            return false
+        }
+
+        // Trova il primo sync byte 0x47 confermato anche a +188 e +376 byte per evitare falsi 0x47 nel payload
+        private fun syncToTsPacket(raw: InputStream): InputStream? {
+            val probe = ByteArray(188 * 4)
+            var filled = 0
+            while (filled < probe.size) {
+                val r = try { raw.read(probe, filled, probe.size - filled) } catch (_: IOException) { -1 }
+                if (r <= 0) break
+                filled += r
+            }
+            if (filled < 188 * 2) return null
+            var syncIdx = -1
+            val maxStart = filled - 188 * 2
+            for (i in 0..maxStart) {
+                if (probe[i] == 0x47.toByte() && probe[i + 188] == 0x47.toByte()) {
+                    if (i + 376 >= filled || probe[i + 376] == 0x47.toByte()) {
+                        syncIdx = i
+                        break
+                    }
+                }
+            }
+            if (syncIdx < 0) syncIdx = 0
+            val leftover = probe.copyOfRange(syncIdx, filled)
+            return java.io.SequenceInputStream(ByteArrayInputStream(leftover), raw)
+        }
+
+        private fun closeCurrentLeg() {
+            try { currentStream?.close() } catch (_: Exception) {}
+            try { currentResp?.close() } catch (_: Exception) {}
+            currentStream = null
+            currentResp = null
+        }
+
+        override fun close() {
+            closed = true
+            closeCurrentLeg()
+        }
+    }
+
+    private class StreamingResponseBody(
+        private val contentTypeMedia: MediaType?,
+        private val sourceStream: BufferedSource
+    ) : ResponseBody() {
+        override fun contentType(): MediaType? = contentTypeMedia
+        override fun contentLength(): Long = -1L
+        override fun source(): BufferedSource = sourceStream
+    }
+
+    private val xtreamStreamInterceptor = Interceptor { chain ->
         val req = chain.request()
-        val root = hlsRootUrl
-        if (root.isEmpty()) return@Interceptor chain.proceed(req)
         val reqUrl = req.url.toString()
 
-        // 1) Richiesta iniziale verso la root HLS: cattura l'eventuale URL finale dopo redirect 302
+        // Modalità TS continuo: avvolge lo stream in SeamlessTsInputStream per assorbire gli EOF ogni ~20s
+        val tsRoot = tsSeamlessRootUrl
+        if (tsRoot.isNotEmpty() && reqUrl == tsRoot) {
+            val tok = streamSessionToken
+            val resp = chain.proceed(req.newBuilder().removeHeader("Range").build())
+            if (!resp.isSuccessful || resp.body == null) return@Interceptor resp
+            val ct = resp.body?.contentType() ?: "video/mp2t".toMediaType()
+            val seamless = SeamlessTsInputStream(resp, req, tsRoot, tok)
+            return@Interceptor resp.newBuilder()
+                .removeHeader("Content-Length")
+                .body(StreamingResponseBody(ct, seamless.source().buffer()))
+                .build()
+        }
+
+        val root = hlsRootUrl
+        if (root.isEmpty()) return@Interceptor chain.proceed(req)
+
+        // 1) Richiesta iniziale verso la root HLS: indicizza subito numeri di sequenza e prefisso post-302
         if (reqUrl == root) {
             val resp = chain.proceed(req)
             if (resp.isSuccessful) {
                 val finalUrl = resp.request.url
                 val finalStr = finalUrl.toString()
-                if (finalStr != root) {
-                    hlsInitialRedirectUrl = finalStr
-                    hlsActiveRedirectUrl = finalStr
-                    hlsInitialBasePrefix = dirPrefix(finalUrl)
-                    hlsActiveBasePrefix = hlsInitialBasePrefix
+                val text = readM3u8Text(resp)
+                if (text.contains("#EXTM3U")) {
+                    if (finalStr != root) {
+                        hlsInitialRedirectUrl = finalStr
+                        hlsActiveRedirectUrl = finalStr
+                        hlsInitialBasePrefix = dirPrefix(finalUrl)
+                        hlsActiveBasePrefix = hlsInitialBasePrefix
+                    } else {
+                        hlsInitialBasePrefix = dirPrefix(finalUrl)
+                        hlsActiveBasePrefix = hlsInitialBasePrefix
+                    }
+                    return@Interceptor buildM3u8Response(resp, absolutizeAndIndexM3u8(text, finalUrl))
                 }
+                return@Interceptor buildM3u8Response(resp, text)
             }
             return@Interceptor resp
         }
 
-        // 2) Refresh periodico della playlist HLS sull'URL del 302 iniziale
+        val cleanLow = reqUrl.substringBefore('?').lowercase(Locale.ROOT)
         val initRedir = hlsInitialRedirectUrl
-        if (initRedir.isNotEmpty() && reqUrl == initRedir) {
-            val active = hlsActiveRedirectUrl.ifEmpty { reqUrl }
-            val forwarded = if (active != reqUrl) req.newBuilder().url(active).build() else req
-            val resp = chain.proceed(forwarded)
-            val isErrorStatus = resp.code == 401 || resp.code == 403 || resp.code == 404 ||
-                resp.code == 410 || resp.code == 502 || resp.code == 503
-            if (!isErrorStatus && resp.isSuccessful) {
-                if (active != reqUrl) {
-                    val body = readM3u8Text(resp)
-                    if (body.contains("#EXTM3U")) {
-                        return@Interceptor buildM3u8Response(resp, absolutizeM3u8(body, resp.request.url))
-                    }
-                    // 200 OK vuoto/non-M3U8 su token rinnovato -> rinnova di nuovo su root
-                    resp.close()
-                } else {
-                    val peek = try {
-                        if (resp.header("Content-Encoding").equals("gzip", ignoreCase = true)) "#EXTM3U"
-                        else resp.peekBody(512).string()
-                    } catch (_: Exception) { "#EXTM3U" }
-                    if (peek.contains("#EXTM3U")) return@Interceptor resp
-                    resp.close()
-                }
-            } else if (!isErrorStatus) {
-                return@Interceptor resp
+        val isPlaylistPoll = cleanLow.endsWith(".m3u8") || (initRedir.isNotEmpty() && reqUrl == initRedir)
+
+        // 2) Refresh periodico della playlist HLS (.m3u8)
+        if (isPlaylistPoll) {
+            val active = if (initRedir.isNotEmpty() && reqUrl == initRedir) {
+                hlsActiveRedirectUrl.ifEmpty { reqUrl }
             } else {
-                resp.close()
+                val oldP = hlsInitialBasePrefix
+                val newP = hlsActiveBasePrefix
+                if (oldP.isNotEmpty() && newP.isNotEmpty() && oldP != newP && reqUrl.startsWith(oldP)) {
+                    newP + reqUrl.removePrefix(oldP)
+                } else reqUrl
             }
-
-            // Rinnovo trasparente del token 302 chiedendo di nuovo la root HLS
-            val prevCode = resp.code
-            val fresh = chain.proceed(req.newBuilder().url(root).build())
-            if (fresh.isSuccessful) {
-                val text = readM3u8Text(fresh)
-                if (text.contains("#EXTM3U")) {
-                    val freshUrl = fresh.request.url
-                    hlsActiveRedirectUrl = freshUrl.toString()
-                    hlsActiveBasePrefix = dirPrefix(freshUrl)
-                    statsTokenRenews++
-                    statsLastEvent = "Token 302 rinnovato (HTTP $prevCode)"
-                    return@Interceptor buildM3u8Response(fresh, absolutizeM3u8(text, freshUrl))
+            val forwarded = if (active != reqUrl) req.newBuilder().url(active).build() else req
+            val resp = try {
+                chain.proceed(forwarded)
+            } catch (ioe: IOException) {
+                val renewed = renewHlsSessionSync(req, root, "Token HLS rinnovato (rete)")
+                if (renewed != null) {
+                    return@Interceptor Response.Builder()
+                        .request(req)
+                        .protocol(Protocol.HTTP_1_1)
+                        .code(200)
+                        .message("OK")
+                        .body(renewed.toResponseBody("application/vnd.apple.mpegurl; charset=utf-8".toMediaType()))
+                        .build()
                 }
-                statsLastEvent = "Rinnovo token non valido (HTTP ${fresh.code})"
-                return@Interceptor buildM3u8Response(fresh, text)
+                throw ioe
             }
-            statsLastEvent = "Rinnovo token fallito (HTTP ${fresh.code})"
-            return@Interceptor fresh
+            if (!isRecoverableHttpStatus(resp.code) && resp.isSuccessful) {
+                val body = readM3u8Text(resp)
+                if (body.contains("#EXTM3U")) {
+                    val fUrl = resp.request.url
+                    if (hlsInitialRedirectUrl.isEmpty() && fUrl.toString() != root) {
+                        hlsInitialRedirectUrl = fUrl.toString()
+                        hlsActiveRedirectUrl = fUrl.toString()
+                        hlsInitialBasePrefix = dirPrefix(fUrl)
+                        hlsActiveBasePrefix = hlsInitialBasePrefix
+                    }
+                    return@Interceptor buildM3u8Response(resp, absolutizeAndIndexM3u8(body, fUrl))
+                }
+            }
+            val prevCode = resp.code
+            resp.close()
+            val renewed = renewHlsSessionSync(req, root, "Token 302 rinnovato (HTTP $prevCode)")
+            if (renewed != null) {
+                return@Interceptor Response.Builder()
+                    .request(req)
+                    .protocol(Protocol.HTTP_1_1)
+                    .code(200)
+                    .message("OK")
+                    .body(renewed.toResponseBody("application/vnd.apple.mpegurl; charset=utf-8".toMediaType()))
+                    .build()
+            }
+            return@Interceptor chain.proceed(req.newBuilder().url(root).build())
         }
 
-        // 3) Segmenti .ts ancora richiesti col vecchio prefisso dopo un rinnovo token
-        val oldPref = hlsInitialBasePrefix
-        val newPref = hlsActiveBasePrefix
-        if (oldPref.isNotEmpty() && newPref.isNotEmpty() && oldPref != newPref && reqUrl.startsWith(oldPref)) {
-            val rewrittenUrl = newPref + reqUrl.removePrefix(oldPref)
-            return@Interceptor chain.proceed(req.newBuilder().url(rewrittenUrl).build())
+        // 3) Download dei segmenti video HLS (.ts / .aac / .m4s):
+        // se un altro utente invalida il token a metà visione e il segmento dà 401/403/404/5xx
+        // (ERROR_CODE_IO_BAD_HTTP_STATUS), rinnova di nascosto il token su root e scarica il
+        // segmento corrispondente col nuovo token senza mai far andare in errore ExoPlayer!
+        val mappedInitial = run {
+            val oldPref = hlsInitialBasePrefix
+            val newPref = hlsActiveBasePrefix
+            if (oldPref.isNotEmpty() && newPref.isNotEmpty() && oldPref != newPref && reqUrl.startsWith(oldPref)) {
+                newPref + reqUrl.removePrefix(oldPref)
+            } else reqUrl
+        }
+        val segReq = if (mappedInitial != reqUrl) req.newBuilder().url(mappedInitial).build() else req
+        val segResp = try {
+            chain.proceed(segReq)
+        } catch (ioe: IOException) {
+            val renewed = renewHlsSessionSync(req, root, "Segmento HLS recuperato (rete)")
+            if (renewed != null) {
+                val retrySegUrl = resolveRenewedSegmentUrl(reqUrl)
+                if (retrySegUrl != null) {
+                    return@Interceptor chain.proceed(req.newBuilder().url(retrySegUrl).build())
+                }
+            }
+            throw ioe
         }
 
-        chain.proceed(req)
+        if (isRecoverableHttpStatus(segResp.code)) {
+            val badCode = segResp.code
+            segResp.close()
+            val renewed = renewHlsSessionSync(req, root, "Segmento HLS rinnovato (HTTP $badCode)")
+            if (renewed != null) {
+                val retrySegUrl = resolveRenewedSegmentUrl(reqUrl) ?: resolveRenewedSegmentUrl(mappedInitial)
+                if (retrySegUrl != null) {
+                    val healedResp = chain.proceed(req.newBuilder().url(retrySegUrl).build())
+                    if (healedResp.isSuccessful) return@Interceptor healedResp
+                    healedResp.close()
+                }
+            }
+            // Ultima chance sul segmento originale se il rinnovo ha aggiornato solo i cookie di sessione
+            return@Interceptor chain.proceed(req)
+        }
+
+        segResp
     }
 
-    // Client OkHttp diretto stile TiviMate: HTTP/2 + Keep-Alive reale + redirect cross-protocol nativi
-    private val playerOkHttp: OkHttpClient by lazy {
+    // Client base condiviso (stesso pool TCP e stessi cookie) usato dall'interceptor per rinnovi interni
+    private val rawPlayerOkHttp: OkHttpClient by lazy {
         OkHttpClient.Builder()
-            .addInterceptor(xtreamHlsTokenInterceptor)
             .followRedirects(true)
             .followSslRedirects(true)
             .retryOnConnectionFailure(true)
@@ -1251,6 +1619,13 @@ class MainActivity : AppCompatActivity() {
             .readTimeout(18, TimeUnit.SECONDS)
             .writeTimeout(10, TimeUnit.SECONDS)
             .cookieJar(playerCookieJar)
+            .build()
+    }
+
+    // Client OkHttp diretto con auto-rinnovo trasparente token HLS + cucitura continua TS
+    private val playerOkHttp: OkHttpClient by lazy {
+        rawPlayerOkHttp.newBuilder()
+            .addInterceptor(xtreamStreamInterceptor)
             .build()
     }
 
@@ -1287,15 +1662,26 @@ class MainActivity : AppCompatActivity() {
     private fun isActivePlayWanted(): Boolean = player.playWhenReady
     private fun isActiveBuffering(): Boolean = player.playbackState == Player.STATE_BUFFERING
 
-    private fun resetStreamStats() {
+    private fun clearHlsStreamState() {
         hlsRootUrl = ""
         hlsInitialRedirectUrl = ""
         hlsActiveRedirectUrl = ""
         hlsInitialBasePrefix = ""
         hlsActiveBasePrefix = ""
+        tsSeamlessRootUrl = ""
+        streamSessionToken++
+        hlsSegBySeq.clear()
+        hlsSegByName.clear()
+        hlsSeqByUrl.clear()
+        hlsLatestSegmentUrl = ""
+    }
+
+    private fun resetStreamStats() {
+        clearHlsStreamState()
         statsRebufCount = 0
         statsDropCount = 0
         statsTokenRenews = 0
+        statsTsHeals = 0
         statsBitrateKbps = 0L
         statsVideoSize = ""
         statsLastEvent = "OK"
@@ -1713,6 +2099,14 @@ class MainActivity : AppCompatActivity() {
     private fun isXtreamHls(url: String): Boolean =
         url.substringBefore('|').substringBefore('?').endsWith(".m3u8", ignoreCase = true)
 
+    private fun isXtreamLiveTs(url: String): Boolean {
+        val raw = url.substringBefore('|')
+        val m = xtreamLiveUrlRe.matchEntire(raw) ?: return false
+        val user = m.groupValues[3]
+        if (user.lowercase(Locale.ROOT) in xtreamNonLiveSegs) return false
+        return !m.groupValues[6].equals("m3u8", ignoreCase = true)
+    }
+
     // Per flussi Xtream live genera la variante gemella (.ts <-> .m3u8) preservando query e intestazioni "|..."
     private fun xtreamAlternateFormat(url: String): String? {
         val bar = url.indexOf('|')
@@ -2017,9 +2411,11 @@ class MainActivity : AppCompatActivity() {
 
     private fun startNow(fullUrl: String, asHls: Boolean) {
         startSeq++
-        // Ferma sempre il player PRIMA di cambiare sessione proxy (evita socket/buffer bloccati)
+        // Invalida subito eventuali SeamlessTsInputStream attivi e ferma il player senza cancellare
+        // l'ultimo fotogramma a schermo (niente clearMediaItems -> zero flash di schermo nero)
+        streamSessionToken++
+        tsSeamlessRootUrl = ""
         player.stop()
-        player.clearMediaItems()
         val bar = fullUrl.indexOf('|')
         val url = if (bar > 0) fullUrl.substring(0, bar) else fullUrl
         val headers = LinkedHashMap<String, String>()
@@ -2124,11 +2520,13 @@ class MainActivity : AppCompatActivity() {
         drmHeaders: Map<String, String> = emptyMap()
     ) {
         playerView.visibility = View.VISIBLE
-        hlsRootUrl = if (useHls) (effectiveUrl.toHttpUrlOrNull()?.toString() ?: effectiveUrl) else ""
-        hlsInitialRedirectUrl = ""
-        hlsActiveRedirectUrl = ""
-        hlsInitialBasePrefix = ""
-        hlsActiveBasePrefix = ""
+        clearHlsStreamState()
+        val normalizedUrl = effectiveUrl.toHttpUrlOrNull()?.toString() ?: effectiveUrl
+        val isSeamlessTsCandidate = !isDash && !useHls && drmLicense.isEmpty() && (
+            forceTsMime || isXtreamLiveTs(normalizedUrl)
+        )
+        hlsRootUrl = if (useHls) normalizedUrl else ""
+        tsSeamlessRootUrl = if (isSeamlessTsCandidate) normalizedUrl else ""
         refreshStatsOverlay()
 
         if (!headers.keys.any { it.equals("Accept", ignoreCase = true) }) {
