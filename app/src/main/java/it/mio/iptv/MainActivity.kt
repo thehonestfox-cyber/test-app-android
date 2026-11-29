@@ -68,6 +68,10 @@ import androidx.media3.datasource.HttpDataSource
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.dash.DashMediaSource
+import androidx.media3.exoplayer.drm.DefaultDrmSessionManager
+import androidx.media3.exoplayer.drm.FrameworkMediaDrm
+import androidx.media3.exoplayer.drm.LocalMediaDrmCallback
 import androidx.media3.exoplayer.hls.HlsMediaSource
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
@@ -802,6 +806,7 @@ class MainActivity : AppCompatActivity() {
     // Un nuovo ExoPlayer con le impostazioni di rete dell'app
     // Factory HTTP unica: intestazioni e User-Agent si cambiano per ogni canale (vedi start)
     private val httpFactory = DefaultHttpDataSource.Factory()
+    private lateinit var dsFactory: DefaultDataSource.Factory
     private lateinit var hlsFactory: HlsMediaSource.Factory
 
     private val loadErrorPolicy = object : DefaultLoadErrorHandlingPolicy(3) {
@@ -844,6 +849,7 @@ class MainActivity : AppCompatActivity() {
             .setConnectTimeoutMs(12_000)
             .setReadTimeoutMs(20_000)
         val dsf = DefaultDataSource.Factory(this, http)
+        dsFactory = dsf
         // Estrattori standard (niente flag forzati che alterano il riordino dei frame H.264 su flussi SAT/HLS)
         val extractors = DefaultExtractorsFactory()
         hlsFactory = HlsMediaSource.Factory(dsf)
@@ -1543,13 +1549,25 @@ class MainActivity : AppCompatActivity() {
         val url = if (bar > 0) fullUrl.substring(0, bar) else fullUrl
         val headers = LinkedHashMap<String, String>()
         var ua = "VLC/3.0.20 LibVLC/3.0.20"
+        var drmScheme = ""
+        var drmLicense = ""
+        val drmHeaders = LinkedHashMap<String, String>()
         if (bar > 0) fullUrl.substring(bar + 1).split('&').forEach { kv ->
             val eq = kv.indexOf('=')
             if (eq > 0) {
                 val k = kv.substring(0, eq).trim()
                 val raw = kv.substring(eq + 1)
                 val v = try { java.net.URLDecoder.decode(raw, "UTF-8") } catch (_: Exception) { raw }
-                if (k.equals("user-agent", ignoreCase = true)) ua = v else headers[k] = v
+                when {
+                    k.equals("user-agent", ignoreCase = true) -> ua = v
+                    k.equals("drm_scheme", ignoreCase = true) -> drmScheme = v.lowercase(Locale.ROOT)
+                    k.equals("drm_license", ignoreCase = true) -> drmLicense = v
+                    k.startsWith("drm_h_", ignoreCase = true) -> {
+                        val hk = k.substring(6).trim()
+                        if (hk.isNotEmpty() && v.isNotEmpty()) drmHeaders[hk] = v
+                    }
+                    else -> headers[k] = v
+                }
             }
         }
         // "http://utente:password@host/...": il sistema ignora le credenziali nell'URL (e il server risponde 401),
@@ -1566,16 +1584,17 @@ class MainActivity : AppCompatActivity() {
         } catch (_: Exception) {
         }
         val cleanPath = playUrl.substringBefore('?')
-        val isDash = cleanPath.endsWith(".mpd", ignoreCase = true)
+        val hasDrm = drmLicense.isNotEmpty()
+        val isDash = cleanPath.endsWith(".mpd", ignoreCase = true) || ".mpd/" in cleanPath.lowercase(Locale.ROOT)
         val useHls = !isDash && (asHls || cleanPath.endsWith(".m3u8", ignoreCase = true))
         val referer = headers.entries.firstOrNull { it.key.equals("Referer", ignoreCase = true) }?.value
         val onlyBasicHeaders = headers.keys.all { it.equals("Referer", ignoreCase = true) }
-        val wantVlc = vlcEngineOn() && !isDash && onlyBasicHeaders
+        val wantVlc = vlcEngineOn() && !isDash && !hasDrm && onlyBasicHeaders
 
         // Avvio istantaneo (< 1 ms) tramite proxy locale validante su 127.0.0.1:
         // - HLS: playlist RFC 8216 pass-through anti-regressione + rinnovo token 302 + rotazione UA + prefetch RAM
         // - TS: buffer RAM 10 MB + riconnessione silenziosa allineata a PTS e keyframe IDR
-        val proxiedUrl = if (!isDash && LiveStreamProxy.shouldProxy(playUrl, useHls)) {
+        val proxiedUrl = if (!isDash && !hasDrm && LiveStreamProxy.shouldProxy(playUrl, useHls)) {
             streamProxy.startSession(playUrl, useHls, ua, headers)
         } else {
             streamProxy.stopSession()
@@ -1590,8 +1609,44 @@ class MainActivity : AppCompatActivity() {
             wantVlc = wantVlc,
             ua = ua,
             referer = referer,
-            headers = headers
+            headers = headers,
+            drmScheme = drmScheme,
+            drmLicense = drmLicense,
+            drmHeaders = drmHeaders
         )
+    }
+
+    private fun hexToBase64Url(hex: String): String? {
+        val clean = hex.replace("-", "").trim()
+        if (clean.length != 32) return null
+        val bytes = ByteArray(16)
+        for (i in 0 until 16) {
+            val v = clean.substring(i * 2, i * 2 + 2).toIntOrNull(16) ?: return null
+            bytes[i] = v.toByte()
+        }
+        return android.util.Base64.encodeToString(
+            bytes,
+            android.util.Base64.URL_SAFE or android.util.Base64.NO_PADDING or android.util.Base64.NO_WRAP
+        )
+    }
+
+    private fun buildClearKeyJwk(license: String): ByteArray? {
+        val t = license.trim()
+        if (t.startsWith("{")) return t.toByteArray(Charsets.UTF_8)
+        val keysArr = JSONArray()
+        for (pair in t.split(',', ';')) {
+            val parts = pair.trim().split(':')
+            if (parts.size != 2) continue
+            val kid = hexToBase64Url(parts[0]) ?: continue
+            val k = hexToBase64Url(parts[1]) ?: continue
+            keysArr.put(org.json.JSONObject().put("kty", "oct").put("k", k).put("kid", kid))
+        }
+        if (keysArr.length() == 0) return null
+        return org.json.JSONObject()
+            .put("keys", keysArr)
+            .put("type", "temporary")
+            .toString()
+            .toByteArray(Charsets.UTF_8)
     }
 
     private fun launchPlaybackUrl(
@@ -1602,7 +1657,10 @@ class MainActivity : AppCompatActivity() {
         wantVlc: Boolean,
         ua: String,
         referer: String?,
-        headers: LinkedHashMap<String, String>
+        headers: LinkedHashMap<String, String>,
+        drmScheme: String = "",
+        drmLicense: String = "",
+        drmHeaders: Map<String, String> = emptyMap()
     ) {
         if (wantVlc) {
             player.stop()
@@ -1643,11 +1701,40 @@ class MainActivity : AppCompatActivity() {
             useHls -> itemBuilder.setMimeType(MimeTypes.APPLICATION_M3U8)
             forceTsMime -> itemBuilder.setMimeType(MimeTypes.VIDEO_MP2T)
         }
+        var localClearKeyJwk: ByteArray? = null
+        if (drmLicense.isNotEmpty()) {
+            if ((drmScheme == "clearkey" || drmScheme.isEmpty()) && !drmLicense.startsWith("http", ignoreCase = true)) {
+                localClearKeyJwk = buildClearKeyJwk(drmLicense)
+            } else {
+                val uuid = if (drmScheme == "clearkey") C.CLEARKEY_UUID else C.WIDEVINE_UUID
+                val drmCfg = MediaItem.DrmConfiguration.Builder(uuid)
+                    .setLicenseUri(drmLicense)
+                    .apply { if (drmHeaders.isNotEmpty()) setLicenseRequestHeaders(drmHeaders) }
+                    .build()
+                itemBuilder.setDrmConfiguration(drmCfg)
+            }
+        }
         val item = itemBuilder.build()
-        if (useHls) {
-            player.setMediaSource(hlsFactory.createMediaSource(item))
-        } else {
-            player.setMediaItem(item)
+        when {
+            localClearKeyJwk != null -> {
+                val drmMgr = DefaultDrmSessionManager.Builder()
+                    .setUuidAndExoMediaDrmProvider(C.CLEARKEY_UUID, FrameworkMediaDrm.DEFAULT_PROVIDER)
+                    .build(LocalMediaDrmCallback(localClearKeyJwk))
+                val src = if (isDash) {
+                    DashMediaSource.Factory(dsFactory)
+                        .setLoadErrorHandlingPolicy(loadErrorPolicy)
+                        .setDrmSessionManagerProvider { drmMgr }
+                        .createMediaSource(item)
+                } else {
+                    DefaultMediaSourceFactory(dsFactory)
+                        .setLoadErrorHandlingPolicy(loadErrorPolicy)
+                        .setDrmSessionManagerProvider { drmMgr }
+                        .createMediaSource(item)
+                }
+                player.setMediaSource(src)
+            }
+            useHls -> player.setMediaSource(hlsFactory.createMediaSource(item))
+            else -> player.setMediaItem(item)
         }
         player.prepare()
         player.playWhenReady = true
