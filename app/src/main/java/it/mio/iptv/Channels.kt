@@ -20,6 +20,44 @@ data class Channel(
     val sourceRank: Int = 1  // priorità della fonte (0 = DTT ufficiale, 1 = playlist utente, 2 = Mandra auto, 3 = playlist default)
 )
 
+/**
+ * Converte qualsiasi URL live Xtream (con `.ts`, senza estensione o senza `/live/`) direttamente in HLS (`.m3u8`),
+ * preservando query e intestazioni `|...`. Così nessun flusso Xtream passa mai in MPEG-TS!
+ */
+object XtreamHls {
+    private val liveUrlRe = Regex(
+        """^(https?://[^/]+(?:/[^/?#]+)*?)/(live/)?([^/?#]+)/([^/?#]+)/([A-Za-z0-9_-]+)(?:\.(ts|m3u8))?(\?[^#]*)?$""",
+        RegexOption.IGNORE_CASE
+    )
+    private val nonLiveSegs = setOf(
+        "movie", "series", "timeshift", "live", "hls", "vod", "play",
+        "vavoo-iptv", "live2", "channel", "channels", "stream", "streams"
+    )
+
+    fun normalize(url: String): String {
+        val bar = url.indexOf('|')
+        val raw = if (bar > 0) url.substring(0, bar) else url
+        val pipe = if (bar > 0) url.substring(bar) else ""
+        val m = liveUrlRe.matchEntire(raw) ?: return url
+        val base = m.groupValues[1]
+        val hasLiveSeg = m.groupValues[2].isNotEmpty()
+        val user = m.groupValues[3]
+        val pass = m.groupValues[4]
+        val id = m.groupValues[5]
+        val ext = m.groupValues[6]
+        if (user.lowercase() in nonLiveSegs || pass.lowercase() in nonLiveSegs) return url
+        // Se non c'è "/live/", converti solo quando la base è l'host radice e l'ID è numerico
+        // (evita di riscrivere CDN normali come https://cdn.../content/ch01/master.m3u8!)
+        val isRootHost = base.indexOf('/', startIndex = 8) < 0
+        if (!hasLiveSeg && (!isRootHost || !id.all { it.isDigit() })) return url
+        val query = m.groupValues[7]
+        return "$base/live/$user/$pass/$id.m3u8$query$pipe"
+    }
+
+    fun isExplicitTs(url: String): Boolean =
+        url.substringBefore('|').substringBefore('?').endsWith(".ts", ignoreCase = true)
+}
+
 /** Legge una playlist M3U e crea i Channel (con categoria e logo automatici). */
 object M3U {
     private val groupRe = Regex("group-title=\"([^\"]*)\"", RegexOption.IGNORE_CASE)
@@ -61,7 +99,11 @@ object M3U {
                     }
                 }
             } else if (!l.startsWith("#")) {
-                var u = l
+                var u = XtreamHls.normalize(l)
+                if (XtreamHls.isExplicitTs(u)) {
+                    ua = ""; ref = ""; origin = ""; name = ""; group = ""; logo = ""
+                    continue
+                }
                 if ((ua.isNotEmpty() || ref.isNotEmpty() || origin.isNotEmpty()) && !u.contains('|')) {
                     val parts = mutableListOf<String>()
                     if (ua.isNotEmpty()) parts += "User-Agent=" + java.net.URLEncoder.encode(ua, "UTF-8")

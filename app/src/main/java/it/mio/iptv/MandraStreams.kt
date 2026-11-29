@@ -608,22 +608,8 @@ object MandraStreams {
         }
     }
 
-    private fun resolveVavooTsFallback(playUrl: String): String? {
-        if (playUrl.length <= 12 || !playUrl.contains("vavoo-iptv")) return null
-        val form = "vec=" + URLEncoder.encode(LOKKE_VEC, "UTF-8")
-        val resp = httpPostForm(URL_LOKKE_PING, form, mapOf("User-Agent" to "MediaHubMX/2"), 7_000) ?: return null
-        val signed = try {
-            JSONObject(resp).optJSONObject("response")?.optString("signed", "")?.trim()
-        } catch (_: Exception) {
-            null
-        }
-        if (signed.isNullOrEmpty()) return null
-        val base = playUrl.replace("vavoo-iptv", "live2").dropLast(12)
-        return withHeaders("$base.ts?n=1&b=5&vavoo_auth=$signed", "User-Agent" to "VAVOO/2.6")
-    }
-
     private fun resolveVavoo(playUrl: String): List<String> {
-        val out = ArrayList<String>(4)
+        val out = ArrayList<String>(3)
         var resolved: String? = null
         val sig = getVavooSignature(force = false)
         if (!sig.isNullOrEmpty()) {
@@ -635,7 +621,7 @@ object MandraStreams {
                 }
             }
         }
-        if (resolved != null) {
+        if (resolved != null && !XtreamHls.isExplicitTs(resolved)) {
             out.add(
                 withHeaders(
                     resolved,
@@ -654,7 +640,6 @@ object MandraStreams {
             )
             out.add(resolved)
         }
-        resolveVavooTsFallback(playUrl)?.let { out.add(it) }
         return out.distinct()
     }
 

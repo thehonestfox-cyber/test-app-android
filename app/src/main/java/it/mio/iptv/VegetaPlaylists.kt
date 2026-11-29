@@ -48,9 +48,13 @@ object VegetaPlaylists {
     private const val SOURCE_RANK = 2
 
     private const val BOOTSTRAP_BASE = "http://vegetatvoficial.duckdns.org"
-    private const val BOOTSTRAP_URL = "$BOOTSTRAP_BASE/bootstrap.php"
-    private const val XTREAM_CACHE_URL = "$BOOTSTRAP_BASE/xtream_cache.php"
-    private const val DEFAULT_VERSION_CODE = 27 // Vegeta TV v11.7
+    private val BOOTSTRAP_BASES = listOf(
+        "http://vegetatvoficial.duckdns.org",
+        "https://vegetatvoficial.duckdns.org"
+    )
+    private const val DEFAULT_VERSION_CODE = 30 // Vegeta TV v11.8+ (versionCode 28+, accetta versioni superiori)
+    @Volatile private var activeBootstrapBase = BOOTSTRAP_BASE
+    @Volatile private var activeVersionCode = DEFAULT_VERSION_CODE
 
     private const val UA_ANDROID = "VegetaTV-Android/1.0"
     private const val UA_XTREAM_DIRECT = "Mozilla/5.0 (compatible; VegetaTVCache/2.0)"
@@ -364,47 +368,96 @@ object VegetaPlaylists {
         }
     }
 
-    // ---------- 1) Bootstrap Vegeta TV (replica fedele di Lf52) ----------
+    // ---------- 1) Bootstrap Vegeta TV (replica fedele di Lf52, compatibile con HTTP 426 / force_update) ----------
 
     private fun fetchBootstrap(): BootstrapPayload? {
-        val first = fetchBootstrapOnce(DEFAULT_VERSION_CODE) ?: return null
-        val text = first.optString("servers_text", "")
-        val url = first.optString("servers_url", "").trim()
-        val version = first.optString("servers_version", "").trim()
-        if (text.isNotBlank()) return BootstrapPayload(text, version)
-        if (url.isNotBlank()) {
-            fetchServersUrl(url, DEFAULT_VERSION_CODE)?.let { return BootstrapPayload(it, version) }
-        }
-        // Se Vegeta TV ha alzato il versionCode minimo, riprova una volta con la versione dichiarata dal server
-        val bumped = maxOf(
-            first.optInt("latest_version_code", 0),
-            first.optInt("minimum_version_code", 0)
-        )
-        if (bumped > DEFAULT_VERSION_CODE) {
-            val second = fetchBootstrapOnce(bumped) ?: return null
-            val t2 = second.optString("servers_text", "")
-            val u2 = second.optString("servers_url", "").trim()
-            val v2 = second.optString("servers_version", "").trim()
-            if (t2.isNotBlank()) return BootstrapPayload(t2, v2)
-            if (u2.isNotBlank()) {
-                fetchServersUrl(u2, bumped)?.let { return BootstrapPayload(it, v2) }
+        for (base in BOOTSTRAP_BASES) {
+            fetchBootstrapFromBase(base)?.let {
+                activeBootstrapBase = base
+                return it
             }
         }
         return null
     }
 
-    private fun fetchBootstrapOnce(versionCode: Int): JSONObject? {
-        val url = "$BOOTSTRAP_URL?v=${System.currentTimeMillis()}"
-        val headers = mapOf(
-            "X-Vegeta-Version-Code" to versionCode.toString(),
-            "X-Vegeta-Servers-Direct" to "1",
-            "Accept" to "application/json",
-            "Accept-Encoding" to "gzip",
-            "Cache-Control" to "no-cache, no-store",
-            "Pragma" to "no-cache",
-            "User-Agent" to UA_ANDROID
+    private fun fetchBootstrapFromBase(base: String): BootstrapPayload? {
+        val startVer = maxOf(activeVersionCode, DEFAULT_VERSION_CODE)
+        val first = fetchBootstrapOnce(base, startVer) ?: return null
+        val bumped = maxOf(
+            first.optInt("latest_version_code", 0),
+            first.optInt("minimum_version_code", 0)
         )
-        val body = httpGetText(url, headers, BOOT_CONNECT_MS, BOOT_READ_MS) ?: return null
+        if (bumped > activeVersionCode) activeVersionCode = bumped
+
+        extractBootstrapServers(base, first, maxOf(startVer, bumped))?.let { return it }
+
+        // Se Vegeta TV (es. aggiornamento 11.7 -> 11.8+) ha risposto HTTP 426 Upgrade Required o
+        // force_update senza servers_text perché richiede un versionCode minimo superiore, riprova subito
+        // col nuovo versionCode dichiarato dal server (o con un salto cautelativo se non valorizzato).
+        val retryVer = if (bumped > startVer) bumped else startVer + 5
+        activeVersionCode = retryVer
+        val second = fetchBootstrapOnce(base, retryVer) ?: return null
+        val bumped2 = maxOf(
+            retryVer,
+            second.optInt("latest_version_code", 0),
+            second.optInt("minimum_version_code", 0)
+        )
+        if (bumped2 > activeVersionCode) activeVersionCode = bumped2
+        return extractBootstrapServers(base, second, bumped2)
+    }
+
+    private fun extractBootstrapServers(base: String, json: JSONObject, versionCode: Int): BootstrapPayload? {
+        val version = json.optString("servers_version", "").trim()
+        val text = json.optString("servers_text", "")
+        if (text.isNotBlank()) return BootstrapPayload(text, version)
+        val url = json.optString("servers_url", "").trim()
+        if (url.isNotBlank()) {
+            fetchServersUrl(base, url, versionCode)?.let { return BootstrapPayload(it, version) }
+        }
+        return null
+    }
+
+    /**
+     * Replica fedele di `Lf52.v`: legge SIA `inputStream` (200..299) SIA `errorStream` (es. HTTP 426
+     * Upgrade Required quando Vegeta TV rilascia una nuova versione come la 11.8!), così possiamo
+     * leggere `minimum_version_code` / `latest_version_code` e rinegoziare istantaneamente.
+     */
+    private fun fetchBootstrapOnce(base: String, versionCode: Int): JSONObject? {
+        val url = "$base/bootstrap.php?v=${System.currentTimeMillis()}"
+        var conn: HttpURLConnection? = null
+        val body = try {
+            conn = (URL(url).openConnection() as HttpURLConnection).apply {
+                requestMethod = "GET"
+                connectTimeout = BOOT_CONNECT_MS
+                readTimeout = BOOT_READ_MS
+                useCaches = false
+                instanceFollowRedirects = true
+                setRequestProperty("X-Vegeta-Version-Code", versionCode.toString())
+                setRequestProperty("X-Vegeta-Servers-Direct", "1")
+                setRequestProperty("Accept", "application/json")
+                setRequestProperty("Accept-Encoding", "gzip")
+                setRequestProperty("Cache-Control", "no-cache, no-store")
+                setRequestProperty("Pragma", "no-cache")
+                setRequestProperty("User-Agent", UA_ANDROID)
+            }
+            activeConns.add(conn)
+            val code = conn.responseCode
+            val raw = if (code in 200..299) conn.inputStream else conn.errorStream
+            if (raw == null) null
+            else {
+                val enc = conn.contentEncoding ?: ""
+                val decoded = if (enc.contains("gzip", ignoreCase = true)) GZIPInputStream(raw) else raw
+                BufferedReader(InputStreamReader(decoded, Charsets.UTF_8), 8192).use { it.readText() }
+            }
+        } catch (_: Exception) {
+            null
+        } finally {
+            conn?.let {
+                activeConns.remove(it)
+                try { it.disconnect() } catch (_: Exception) {}
+            }
+        } ?: return null
+
         return try {
             JSONObject(body.removePrefix("\uFEFF").trim())
         } catch (_: Exception) {
@@ -412,10 +465,10 @@ object VegetaPlaylists {
         }
     }
 
-    private fun fetchServersUrl(serversUrl: String, versionCode: Int): String? {
+    private fun fetchServersUrl(base: String, serversUrl: String, versionCode: Int): String? {
         val resolved = try {
             if (serversUrl.startsWith("http://", true) || serversUrl.startsWith("https://", true)) serversUrl
-            else URI("$BOOTSTRAP_BASE/").resolve(serversUrl).toString()
+            else URI("$base/").resolve(serversUrl).toString()
         } catch (_: Exception) {
             serversUrl
         }
@@ -985,7 +1038,8 @@ object VegetaPlaylists {
                     if (isIt && explicitOut.size >= MAX_CHANNELS_PER_SERVER) continue
                     if (!isIt && genericOut.size >= MAX_CHANNELS_PER_SERVER) continue
 
-                    var playUrl = rawUrl
+                    var playUrl = XtreamHls.normalize(rawUrl)
+                    if (XtreamHls.isExplicitTs(playUrl)) continue
                     if ((curUa.isNotEmpty() || curRef.isNotEmpty() || curOrigin.isNotEmpty()) && !playUrl.contains('|')) {
                         val parts = ArrayList<String>(3)
                         if (curUa.isNotEmpty()) parts.add("User-Agent=" + URLEncoder.encode(curUa, "UTF-8"))
@@ -1115,6 +1169,8 @@ object VegetaPlaylists {
         if (!f.exists()) return
         try {
             val root = JSONObject(f.readText(Charsets.UTF_8))
+            val savedVer = root.optInt("versionCode", 0)
+            if (savedVer > activeVersionCode) activeVersionCode = savedVer
             val sArr = root.optJSONArray("servers") ?: JSONArray()
             val servers = ArrayList<ServerInfo>(sArr.length())
             for (i in 0 until sArr.length()) {
@@ -1199,6 +1255,7 @@ object VegetaPlaylists {
             val root = JSONObject()
                 .put("fetchedAt", System.currentTimeMillis())
                 .put("serversVersion", version)
+                .put("versionCode", activeVersionCode)
                 .put("servers", sArr)
                 .put("channels", cArr)
             File(cacheDir, CACHE_FILE).writeText(root.toString(), Charsets.UTF_8)
@@ -1339,13 +1396,14 @@ object VegetaPlaylists {
                 if (v.isNotBlank()) payload.put(k, v)
             }
             val bytes = payload.toString().toByteArray(Charsets.UTF_8)
-            conn = (URL(XTREAM_CACHE_URL).openConnection() as HttpURLConnection).apply {
+            conn = (URL("$activeBootstrapBase/xtream_cache.php").openConnection() as HttpURLConnection).apply {
                 requestMethod = "POST"
                 connectTimeout = effConnect
                 readTimeout = effRead
                 useCaches = false
                 instanceFollowRedirects = true
                 doOutput = true
+                setRequestProperty("X-Vegeta-Version-Code", activeVersionCode.toString())
                 setRequestProperty("Accept", "application/json,text/plain,*/*")
                 setRequestProperty("Accept-Encoding", "gzip")
                 setRequestProperty("Content-Type", "application/json; charset=UTF-8")
