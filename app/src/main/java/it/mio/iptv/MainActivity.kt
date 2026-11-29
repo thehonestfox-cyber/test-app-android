@@ -1132,10 +1132,28 @@ class MainActivity : AppCompatActivity() {
     @Volatile private var hlsActiveRedirectUrl: String = ""
     @Volatile private var hlsInitialBasePrefix: String = ""
     @Volatile private var hlsActiveBasePrefix: String = ""
+    @Volatile private var hlsActiveEdgeAuthority: String = ""
+    @Volatile private var hlsMaxSeenMediaSeq: Long = -1L
+    @Volatile private var hlsLastValidM3u8: String = ""
+    @Volatile private var hlsPendingDiscontinuitySeq: Long = -1L
     private val hlsRenewLock = Any()
     private val hlsSegBySeq = ConcurrentHashMap<Long, String>()
     private val hlsSegByName = ConcurrentHashMap<String, String>()
     private val hlsSeqByUrl = ConcurrentHashMap<String, Long>()
+    private val hlsDeliveredSegNames: MutableSet<String> =
+        Collections.synchronizedSet(object : LinkedHashSet<String>() {
+            override fun add(element: String): Boolean {
+                val added = super.add(element)
+                while (size > 96) {
+                    val it = iterator()
+                    if (it.hasNext()) {
+                        it.next()
+                        it.remove()
+                    } else break
+                }
+                return added
+            }
+        })
 
     // Diagnostica flusso in tempo reale ("Statistiche flusso" in Impostazioni › Generali)
     @Volatile private var statsRebufCount: Int = 0
@@ -1175,51 +1193,165 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun absolutizeAndIndexM3u8(body: String, baseUrl: HttpUrl): String {
-        var seq = m3u8MediaSeqRe.find(body)?.groupValues?.get(1)?.toLongOrNull() ?: 0L
-        val sb = StringBuilder(body.length + 256)
+    private fun edgeAuthority(u: HttpUrl): String = "${u.host.lowercase(Locale.ROOT)}:${u.port}"
+
+    private fun isPerSegmentMetaTag(trimmed: String): Boolean =
+        trimmed.startsWith("#EXTINF", ignoreCase = true) ||
+            trimmed.startsWith("#EXT-X-BYTERANGE", ignoreCase = true) ||
+            trimmed.startsWith("#EXT-X-PROGRAM-DATE-TIME", ignoreCase = true) ||
+            trimmed.startsWith("#EXT-X-DISCONTINUITY", ignoreCase = true)
+
+    /**
+     * Assolutizza gli URL relativi e protegge la continuità temporale sui pannelli Xtream multi-nodo:
+     * - Se un rinnovo 302 atterra su un nodo sfasato indietro di 1-2 segmenti (stessi segmenti già scaricati),
+     *   taglia in testa i segmenti già consegnati a ExoPlayer (zero replay degli stessi 5 secondi!) oppure,
+     *   se l'intera finestra del nuovo nodo è ancora dietro, restituisce l'ultima playlist valida finché
+     *   il nuovo nodo non raggiunge il punto corrente (assorbito dai 16-22s di buffer in RAM).
+     * - Se il rinnovo cambia nodo edge (host:port diverso), inserisce lo standard `#EXT-X-DISCONTINUITY`
+     *   sul primo nuovo segmento così il decoder riallinea i timestamp PTS senza scatti né salti.
+     */
+    private fun absolutizeAndIndexM3u8(body: String, baseUrl: HttpUrl, switchedEdgeNode: Boolean = false): String {
+        val mediaSeqMatch = m3u8MediaSeqRe.find(body)
+        val baseMediaSeq = mediaSeqMatch?.groupValues?.get(1)?.toLongOrNull() ?: 0L
+        val isMediaPlaylist = body.contains("#EXTINF", ignoreCase = true)
+        if (!isMediaPlaylist) {
+            val sb = StringBuilder(body.length + 128)
+            for (rawLine in body.lineSequence()) {
+                val line = rawLine.trimEnd('\r')
+                val t = line.trim()
+                when {
+                    t.isEmpty() -> {}
+                    t.startsWith("#") -> {
+                        if (t.contains("URI=\"")) {
+                            sb.append(
+                                m3u8UriAttrRe.replace(line) { m ->
+                                    val rel = m.groupValues[1]
+                                    val abs = baseUrl.resolve(rel)?.toString() ?: rel
+                                    "URI=\"$abs\""
+                                }
+                            )
+                        } else sb.append(line)
+                    }
+                    else -> sb.append(baseUrl.resolve(t)?.toString() ?: t)
+                }
+                sb.append('\n')
+            }
+            return sb.toString()
+        }
+
+        class SegEntry(val seq: Long, val metaLines: List<String>, val absUrl: String, val fileName: String)
+
+        val headerLines = ArrayList<String>()
+        val footerLines = ArrayList<String>()
+        val pendingMeta = ArrayList<String>()
+        val entries = ArrayList<SegEntry>()
+        var curSeq = baseMediaSeq
+
         for (rawLine in body.lineSequence()) {
             val line = rawLine.trimEnd('\r')
             val t = line.trim()
-            when {
-                t.isEmpty() -> {}
-                t.startsWith("#") -> {
-                    if (t.contains("URI=\"")) {
-                        sb.append(
-                            m3u8UriAttrRe.replace(line) { m ->
-                                val rel = m.groupValues[1]
-                                val abs = baseUrl.resolve(rel)?.toString() ?: rel
-                                "URI=\"$abs\""
-                            }
-                        )
-                    } else {
-                        sb.append(line)
+            if (t.isEmpty()) continue
+            if (t.startsWith("#")) {
+                val rewritten = if (t.contains("URI=\"")) {
+                    m3u8UriAttrRe.replace(line) { m ->
+                        val rel = m.groupValues[1]
+                        val abs = baseUrl.resolve(rel)?.toString() ?: rel
+                        "URI=\"$abs\""
                     }
+                } else line
+                when {
+                    t.startsWith("#EXT-X-MEDIA-SEQUENCE", ignoreCase = true) -> {} // scritto con valore aggiornato
+                    isPerSegmentMetaTag(t) -> pendingMeta.add(rewritten)
+                    entries.isEmpty() && pendingMeta.isEmpty() -> headerLines.add(rewritten)
+                    t.startsWith("#EXT-X-ENDLIST", ignoreCase = true) -> footerLines.add(rewritten)
+                    else -> pendingMeta.add(rewritten)
                 }
-                else -> {
-                    val abs = baseUrl.resolve(t)?.toString() ?: t
-                    val low = abs.substringBefore('?').lowercase(Locale.ROOT)
-                    if (!low.endsWith(".m3u8")) {
-                        hlsSegBySeq[seq] = abs
-                        hlsSeqByUrl[abs] = seq
-                        val fn = segFileName(abs)
-                        if (fn.isNotEmpty()) hlsSegByName[fn] = abs
-                        seq++
-                    }
-                    sb.append(abs)
-                }
+            } else {
+                val abs = baseUrl.resolve(t)?.toString() ?: t
+                val fn = segFileName(abs)
+                entries.add(SegEntry(curSeq, ArrayList(pendingMeta), abs, fn))
+                pendingMeta.clear()
+                curSeq++
             }
-            sb.append('\n')
+        }
+        footerLines.addAll(pendingMeta)
+
+        // Indicizza sempre tutti i segmenti del nuovo token (serve anche a resolveRenewedSegmentUrl)
+        for (e in entries) {
+            hlsSegBySeq[e.seq] = e.absUrl
+            hlsSeqByUrl[e.absUrl] = e.seq
+            if (e.fileName.isNotEmpty()) hlsSegByName[e.fileName] = e.absUrl
         }
         if (hlsSegBySeq.size > 120) {
-            val cutoff = seq - 60L
+            val cutoff = curSeq - 60L
             val itSeq = hlsSegBySeq.keys.iterator()
             while (itSeq.hasNext()) if (itSeq.next() < cutoff) itSeq.remove()
             val itUrl = hlsSeqByUrl.entries.iterator()
             while (itUrl.hasNext()) if (itUrl.next().value < cutoff) itUrl.remove()
             if (hlsSegByName.size > 160) hlsSegByName.clear()
         }
-        return sb.toString()
+
+        if (entries.isEmpty()) return body
+
+        // Se un rinnovo ci ha spostato su un nodo leggermente indietro:
+        // 1) se TUTTA la playlist è dietro all'ultima sequenza già vista (entro 8 segmenti, non un riavvio encoder),
+        //    mantieni in attesa l'ultima playlist valida così ExoPlayer non fa né replay né BEHIND_LIVE_WINDOW
+        val prevMaxSeq = hlsMaxSeenMediaSeq
+        val lastEntrySeq = entries.last().seq
+        val smallBackwardStep = prevMaxSeq >= 0L && lastEntrySeq < prevMaxSeq && (prevMaxSeq - lastEntrySeq) <= 8L
+        val allAlreadyDelivered = entries.all { it.fileName.isNotEmpty() && it.fileName in hlsDeliveredSegNames }
+        if ((smallBackwardStep || allAlreadyDelivered) && hlsLastValidM3u8.isNotEmpty()) {
+            return hlsLastValidM3u8
+        }
+
+        // 2) se solo i primi segmenti dopo un cambio nodo sono duplicati già scaricati col vecchio nodo,
+        //    tagliali dalla testa (lasciando almeno 1 segmento nuovo) e aggiorna #EXT-X-MEDIA-SEQUENCE
+        var startIdx = 0
+        if (switchedEdgeNode) {
+            while (startIdx < entries.size - 1) {
+                val fn = entries[startIdx].fileName
+                if (fn.isNotEmpty() && fn in hlsDeliveredSegNames) startIdx++ else break
+            }
+            val discTargetSeq = entries[startIdx].seq
+            hlsPendingDiscontinuitySeq = discTargetSeq
+        }
+
+        val kept = if (startIdx > 0) entries.subList(startIdx, entries.size) else entries
+        val effectiveMediaSeq = kept.first().seq
+        if (kept.last().seq > hlsMaxSeenMediaSeq || (prevMaxSeq - kept.last().seq) > 8L) {
+            hlsMaxSeenMediaSeq = kept.last().seq
+        }
+
+        val discSeq = hlsPendingDiscontinuitySeq
+        val sb = StringBuilder(body.length + 256)
+        var mediaSeqEmitted = false
+        for (h in headerLines) {
+            sb.append(h).append('\n')
+            if (h.startsWith("#EXT-X-TARGETDURATION", ignoreCase = true) && !mediaSeqEmitted) {
+                sb.append("#EXT-X-MEDIA-SEQUENCE:").append(effectiveMediaSeq).append('\n')
+                mediaSeqEmitted = true
+            }
+        }
+        if (!mediaSeqEmitted) {
+            sb.append("#EXT-X-MEDIA-SEQUENCE:").append(effectiveMediaSeq).append('\n')
+        }
+        var discPresentInWindow = false
+        for (e in kept) {
+            val hasDisc = e.metaLines.any { it.trim().startsWith("#EXT-X-DISCONTINUITY", ignoreCase = true) }
+            if (e.seq == discSeq) {
+                discPresentInWindow = true
+                if (!hasDisc) sb.append("#EXT-X-DISCONTINUITY\n")
+            }
+            for (m in e.metaLines) sb.append(m).append('\n')
+            sb.append(e.absUrl).append('\n')
+        }
+        if (discSeq >= 0L && !discPresentInWindow && effectiveMediaSeq > discSeq) {
+            hlsPendingDiscontinuitySeq = -1L
+        }
+        for (f in footerLines) sb.append(f).append('\n')
+        val out = sb.toString()
+        hlsLastValidM3u8 = out
+        return out
     }
 
     private fun buildM3u8Response(orig: Response, rewritten: String): Response =
@@ -1266,22 +1398,30 @@ class MainActivity : AppCompatActivity() {
                                 val vText = readM3u8Text(vr)
                                 if (vText.contains("#EXTM3U")) {
                                     val vFinal = vr.request.url
+                                    val newEdge = edgeAuthority(vFinal)
+                                    val prevEdge = hlsActiveEdgeAuthority
+                                    val switched = prevEdge.isNotEmpty() && prevEdge != newEdge
+                                    hlsActiveEdgeAuthority = newEdge
                                     hlsActiveRedirectUrl = vFinal.toString()
                                     hlsActiveBasePrefix = dirPrefix(vFinal)
-                                    val out = absolutizeAndIndexM3u8(vText, vFinal)
+                                    val out = absolutizeAndIndexM3u8(vText, vFinal, switchedEdgeNode = switched)
                                     statsTokenRenews++
-                                    statsLastEvent = triggerReason
+                                    statsLastEvent = triggerReason + (if (switched) " [nodo]" else "")
                                     return out
                                 }
                             }
                         }
                     }
                 }
+                val newEdge = edgeAuthority(freshUrl)
+                val prevEdge = hlsActiveEdgeAuthority
+                val switched = prevEdge.isNotEmpty() && prevEdge != newEdge
+                hlsActiveEdgeAuthority = newEdge
                 hlsActiveRedirectUrl = freshUrl.toString()
                 hlsActiveBasePrefix = dirPrefix(freshUrl)
-                val out = absolutizeAndIndexM3u8(text, freshUrl)
+                val out = absolutizeAndIndexM3u8(text, freshUrl, switchedEdgeNode = switched)
                 statsTokenRenews++
-                statsLastEvent = triggerReason
+                statsLastEvent = triggerReason + (if (switched) " [nodo]" else "")
                 return out
             }
         }
@@ -1327,6 +1467,7 @@ class MainActivity : AppCompatActivity() {
                 val finalStr = finalUrl.toString()
                 val text = readM3u8Text(resp)
                 if (text.contains("#EXTM3U")) {
+                    hlsActiveEdgeAuthority = edgeAuthority(finalUrl)
                     if (finalStr != root) {
                         hlsInitialRedirectUrl = finalStr
                         hlsActiveRedirectUrl = finalStr
@@ -1378,13 +1519,17 @@ class MainActivity : AppCompatActivity() {
                 val body = readM3u8Text(resp)
                 if (body.contains("#EXTM3U")) {
                     val fUrl = resp.request.url
+                    val newEdge = edgeAuthority(fUrl)
+                    val prevEdge = hlsActiveEdgeAuthority
+                    val switched = prevEdge.isNotEmpty() && prevEdge != newEdge
+                    hlsActiveEdgeAuthority = newEdge
                     if (hlsInitialRedirectUrl.isEmpty() && fUrl.toString() != root) {
                         hlsInitialRedirectUrl = fUrl.toString()
                         hlsActiveRedirectUrl = fUrl.toString()
                         hlsInitialBasePrefix = dirPrefix(fUrl)
                         hlsActiveBasePrefix = hlsInitialBasePrefix
                     }
-                    return@Interceptor buildM3u8Response(resp, absolutizeAndIndexM3u8(body, fUrl))
+                    return@Interceptor buildM3u8Response(resp, absolutizeAndIndexM3u8(body, fUrl, switchedEdgeNode = switched))
                 }
             }
             val prevCode = resp.code
@@ -1421,7 +1566,12 @@ class MainActivity : AppCompatActivity() {
             if (renewed != null) {
                 val retrySegUrl = resolveRenewedSegmentUrl(reqUrl)
                 if (retrySegUrl != null) {
-                    return@Interceptor chain.proceed(req.newBuilder().url(retrySegUrl).build())
+                    val rResp = chain.proceed(req.newBuilder().url(retrySegUrl).build())
+                    if (rResp.isSuccessful) {
+                        val fn = segFileName(retrySegUrl)
+                        if (fn.isNotEmpty()) hlsDeliveredSegNames.add(fn)
+                    }
+                    return@Interceptor rResp
                 }
             }
             throw ioe
@@ -1435,14 +1585,27 @@ class MainActivity : AppCompatActivity() {
                 val retrySegUrl = resolveRenewedSegmentUrl(reqUrl) ?: resolveRenewedSegmentUrl(mappedInitial)
                 if (retrySegUrl != null) {
                     val healedResp = chain.proceed(req.newBuilder().url(retrySegUrl).build())
-                    if (healedResp.isSuccessful) return@Interceptor healedResp
+                    if (healedResp.isSuccessful) {
+                        val fn = segFileName(retrySegUrl)
+                        if (fn.isNotEmpty()) hlsDeliveredSegNames.add(fn)
+                        return@Interceptor healedResp
+                    }
                     healedResp.close()
                 }
             }
             // Ultima chance sul segmento originale se il rinnovo ha aggiornato solo i cookie di sessione
-            return@Interceptor chain.proceed(req)
+            val fbResp = chain.proceed(req)
+            if (fbResp.isSuccessful) {
+                val fn = segFileName(reqUrl)
+                if (fn.isNotEmpty()) hlsDeliveredSegNames.add(fn)
+            }
+            return@Interceptor fbResp
         }
 
+        if (segResp.isSuccessful) {
+            val fn = segFileName(segResp.request.url.toString())
+            if (fn.isNotEmpty()) hlsDeliveredSegNames.add(fn)
+        }
         segResp
     }
 
@@ -1507,9 +1670,14 @@ class MainActivity : AppCompatActivity() {
         hlsActiveRedirectUrl = ""
         hlsInitialBasePrefix = ""
         hlsActiveBasePrefix = ""
+        hlsActiveEdgeAuthority = ""
+        hlsMaxSeenMediaSeq = -1L
+        hlsLastValidM3u8 = ""
+        hlsPendingDiscontinuitySeq = -1L
         hlsSegBySeq.clear()
         hlsSegByName.clear()
         hlsSeqByUrl.clear()
+        hlsDeliveredSegNames.clear()
     }
 
     private fun resetStreamStats() {
@@ -2510,7 +2678,18 @@ class MainActivity : AppCompatActivity() {
         if (inPip) {
             ui.removeCallbacks(hideRun)
             controls.visibility = View.GONE
-        } else showControls()
+        } else {
+            // Se l'utente chiude la finestrella PiP con la X mentre era in un'altra app, l'activity
+            // passa direttamente in background (CREATED/STOPPED): ferma subito lo stream così non resta audio fantasma
+            if (!lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)) {
+                val playing = currentUrl.isNotEmpty() && isActivePlayWanted()
+                cancelStreamRecovery()
+                resumeAfterStop = playing && !isFinishing
+                stopActivePlayer()
+                return
+            }
+            showControls()
+        }
         applyUserLayout()
     }
 
@@ -5527,6 +5706,10 @@ events:{onError:function(e){Native.onError(e.data)}}});}
 
     override fun onStop() {
         super.onStop()
+        // In Picture-in-Picture Android mantiene l'activity in stato PAUSED (non STARTED), ma su diverse ROM
+        // (Samsung One UI, Xiaomi, transizioni tastiera/split) può invocare onStop transitori mentre la finestra
+        // PiP è ancora attiva: non fermare né riavviare mai il player finché il PiP è aperto (evita salti di 5s!).
+        if (inPip || isInPictureInPictureMode) return
         val playing = currentUrl.isNotEmpty() && isActivePlayWanted()
         cancelStreamRecovery()
         resumeAfterStop = playing && !isFinishing
