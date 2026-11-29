@@ -54,6 +54,7 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.media3.common.C
@@ -284,14 +285,28 @@ class MainActivity : AppCompatActivity() {
 
         root = FrameLayout(this).apply { setBackgroundColor(c(android.R.attr.colorBackground)) }
         screenTransition = ScreenTransition(root)
+        // Edge-to-edge reale: root gestisce gli inset manualmente, così a schermo intero lo sfondo diventa
+        // nero puro ovunque (anche nella striscia del foro fotocamera/cutout laterale) senza bande bianche!
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        if (Build.VERSION.SDK_INT >= 28) {
+            window.attributes = window.attributes.apply {
+                layoutInDisplayCutoutMode =
+                    WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+            }
+        }
         setContentView(root)
         ViewCompat.setOnApplyWindowInsetsListener(root) { v, insets ->
-            val b = insets.getInsets(
-                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
-            )
-            v.setPadding(b.left, b.top, b.right, b.bottom)
+            if (fullscreen) {
+                v.setPadding(0, 0, 0, 0)
+            } else {
+                val b = insets.getInsets(
+                    WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
+                )
+                v.setPadding(b.left, b.top, b.right, b.bottom)
+            }
             insets
         }
+        syncSystemBarsChrome()
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
                 when {
@@ -362,6 +377,37 @@ class MainActivity : AppCompatActivity() {
 
     private fun nightNow() = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
 
+    // Allinea colori di finestra, status bar (orologio/icone) e navigation bar sia all'avvio sia in fullscreen:
+    // - Nel tema chiaro l'orologio e le icone diventano scuri (isAppearanceLightStatusBars = true) così si leggono sempre!
+    // - Durante lo streaming fullscreen forza sfondo nero puro anche nell'area del cutout/fotocamera (zero riga bianca).
+    @Suppress("DEPRECATION")
+    private fun syncSystemBarsChrome() {
+        val night = nightNow() == Configuration.UI_MODE_NIGHT_YES
+        val bg = if (fullscreen) Color.BLACK else c(android.R.attr.colorBackground)
+        val statusBg = if (fullscreen) Color.BLACK else c(MR.attr.colorSurfaceContainerLowest)
+        window.setBackgroundDrawable(ColorDrawable(bg))
+        if (::root.isInitialized) root.setBackgroundColor(bg)
+        if (::userView.isInitialized) userView.setBackgroundColor(bg)
+        window.statusBarColor = statusBg
+        window.navigationBarColor = bg
+        if (Build.VERSION.SDK_INT >= 29) {
+            window.isStatusBarContrastEnforced = false
+            window.isNavigationBarContrastEnforced = false
+        }
+        WindowInsetsControllerCompat(window, window.decorView).apply {
+            if (fullscreen) {
+                isAppearanceLightStatusBars = false
+                isAppearanceLightNavigationBars = false
+                hide(WindowInsetsCompat.Type.systemBars())
+                systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            } else {
+                show(WindowInsetsCompat.Type.systemBars())
+                isAppearanceLightStatusBars = !night
+                isAppearanceLightNavigationBars = !night
+            }
+        }
+    }
+
     /**
      * Applica il tema chiaro/scuro senza ricreare l'activity (molto più veloce):
      * riapplica lo stile, ricostruisce le schermate con i nuovi colori e tiene lo stesso player.
@@ -370,13 +416,6 @@ class MainActivity : AppCompatActivity() {
         nightApplied = nightNow()
         theme.applyStyle(R.style.Theme_IPTV, true)
         applyColorOverlays()
-        val night = nightApplied == Configuration.UI_MODE_NIGHT_YES
-        window.setBackgroundDrawable(ColorDrawable(c(android.R.attr.colorBackground)))
-        root.setBackgroundColor(c(android.R.attr.colorBackground))
-        WindowInsetsControllerCompat(window, window.decorView).apply {
-            isAppearanceLightStatusBars = !night
-            isAppearanceLightNavigationBars = !night
-        }
         // Da leggere PRIMA di ricostruire: dopo buildHome/buildUser/buildAdmin le schermate sono oggetti nuovi
         // (confrontarle dopo faceva sempre cadere nel "else" e riportava alla home).
         screenTransition.cancelAll()
@@ -392,6 +431,7 @@ class MainActivity : AppCompatActivity() {
         buildCompletaHub()
         buildUser()
         buildAdmin()
+        syncSystemBarsChrome()
         lastLand = null
         when {
             wasAdmin -> {
@@ -433,6 +473,8 @@ class MainActivity : AppCompatActivity() {
             applyThemeInPlace()
             return
         }
+        syncSystemBarsChrome()
+        ViewCompat.requestApplyInsets(root)
         if (currentView === userView) applyUserLayout()
         if (currentView === adminView) applyAdminLayout()
     }
@@ -2392,13 +2434,10 @@ class MainActivity : AppCompatActivity() {
         fsBtn.setImageResource(if (on) R.drawable.ic_fullscreen_exit else R.drawable.ic_fullscreen)
         requestedOrientation = if (on) ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
         else ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
-        val ctl = WindowInsetsControllerCompat(window, window.decorView)
-        if (on) {
-            ctl.hide(WindowInsetsCompat.Type.systemBars())
-            ctl.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-        } else {
+        syncSystemBarsChrome()
+        ViewCompat.requestApplyInsets(root)
+        if (!on) {
             val last = currentChannel?.url
-            ctl.show(WindowInsetsCompat.Type.systemBars())
             if (userLive && currentView === userView) {
                 playGen++
                 cancelStreamRecovery()
@@ -4195,9 +4234,9 @@ events:{onError:function(e){Native.onError(e.data)}}});}
     private val themeLabels = arrayOf("Chiaro", "Scuro", "Predefinito di sistema")
     private val bufferKeys = listOf("low", "balanced", "high")
     private val bufferLabels = arrayOf(
-        "Basso (minima latenza · TS ~4s / HLS ~16s)",
-        "Bilanciato (consigliato · TS ~6s / HLS ~22s)",
-        "Anti-lag (massima stabilità · TS ~8s / HLS ~30s)"
+        "Basso (minima latenza · ~16s)",
+        "Bilanciato (consigliato · ~22s)",
+        "Anti-lag (massima stabilità · ~30s)"
     )
     private fun liveBufferKey(): String = prefs.getString("live_buffer", "balanced") ?: "balanced"
 
@@ -5473,11 +5512,17 @@ events:{onError:function(e){Native.onError(e.data)}}});}
 
     override fun onStart() {
         super.onStart()
+        syncSystemBarsChrome()
         if (resumeAfterStop && currentUrl.isNotEmpty()) {
             resumeAfterStop = false
             triedHls = currentUrl.contains(".m3u8", ignoreCase = true)
             start(currentUrl, triedHls)
         }
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) syncSystemBarsChrome()
     }
 
     override fun onStop() {
