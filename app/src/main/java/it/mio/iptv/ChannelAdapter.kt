@@ -1,5 +1,7 @@
 package it.mio.iptv
 
+import android.animation.ArgbEvaluator
+import android.animation.ValueAnimator
 import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.Color
@@ -9,6 +11,8 @@ import android.text.TextUtils
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.view.animation.OvershootInterpolator
+import android.view.animation.PathInterpolator
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -246,11 +250,18 @@ class CategoryChipAdapter(
 
     data class ChipItem(val label: String, val category: String?)
 
-    class Holder(val card: MaterialCardView, val tv: TextView) : RecyclerView.ViewHolder(card)
+    class Holder(val card: MaterialCardView, val tv: TextView) : RecyclerView.ViewHolder(card) {
+        var anim: ValueAnimator? = null
+        var boundChecked: Boolean? = null
+    }
 
     private var items: List<ChipItem> = emptyList()
     private var selectedCategory: String? = null
     private var selectedPos: Int = 0
+
+    private val argb = ArgbEvaluator()
+    private val morphInterp = PathInterpolator(0.2f, 0f, 0f, 1f)
+    private val bounceInterp = OvershootInterpolator(1.6f)
 
     private fun dp(v: Int) = (v * ctx.resources.displayMetrics.density).toInt()
     private fun col(attr: Int) = MaterialColors.getColor(ctx, attr, Color.MAGENTA)
@@ -259,6 +270,8 @@ class CategoryChipAdapter(
     private val cSelFg by lazy { col(MR.attr.colorOnSecondaryContainer) }
     private val cDefBg by lazy { col(MR.attr.colorSurfaceContainerHighest) }
     private val cDefFg by lazy { col(MR.attr.colorOnSurface) }
+    private val radiusPill by lazy { dp(20).toFloat() }
+    private val radiusChecked by lazy { dp(10).toFloat() }
 
     fun submit(newItems: List<ChipItem>, selected: String?) {
         if (newItems == items && selected == selectedCategory) return
@@ -280,7 +293,7 @@ class CategoryChipAdapter(
             setPadding(dp(14), dp(8), dp(14), dp(8))
         }
         val card = MaterialCardView(ctx).apply {
-            radius = dp(20).toFloat()
+            radius = radiusPill
             cardElevation = 0f
             strokeWidth = 0
             isClickable = true
@@ -297,12 +310,69 @@ class CategoryChipAdapter(
         return Holder(card, tv)
     }
 
+    private fun applyState(holder: Holder, checked: Boolean, animate: Boolean) {
+        holder.anim?.cancel()
+        holder.anim = null
+        val targetBg = if (checked) cSelBg else cDefBg
+        val targetFg = if (checked) cSelFg else cDefFg
+        val targetRad = if (checked) radiusChecked else radiusPill
+        val prevChecked = holder.boundChecked
+        holder.boundChecked = checked
+        if (!animate || prevChecked == null || prevChecked == checked) {
+            holder.card.setCardBackgroundColor(targetBg)
+            holder.tv.setTextColor(targetFg)
+            holder.card.radius = targetRad
+            holder.card.scaleX = 1f
+            holder.card.scaleY = 1f
+            return
+        }
+        val startBg = if (prevChecked) cSelBg else cDefBg
+        val startFg = if (prevChecked) cSelFg else cDefFg
+        val startRad = if (prevChecked) radiusChecked else radiusPill
+        holder.anim = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = 240L
+            interpolator = morphInterp
+            addUpdateListener { va ->
+                val f = va.animatedValue as Float
+                holder.card.setCardBackgroundColor(argb.evaluate(f, startBg, targetBg) as Int)
+                holder.tv.setTextColor(argb.evaluate(f, startFg, targetFg) as Int)
+                holder.card.radius = startRad + (targetRad - startRad) * f
+            }
+            start()
+        }
+        holder.card.animate().cancel()
+        if (checked) {
+            holder.card.scaleX = 0.92f
+            holder.card.scaleY = 0.92f
+            holder.card.animate()
+                .scaleX(1f)
+                .scaleY(1f)
+                .setDuration(260L)
+                .setInterpolator(bounceInterp)
+                .start()
+        } else {
+            holder.card.animate()
+                .scaleX(1f)
+                .scaleY(1f)
+                .setDuration(180L)
+                .start()
+        }
+    }
+
+    override fun onBindViewHolder(holder: Holder, position: Int, payloads: MutableList<Any>) {
+        if (payloads.isNotEmpty() && payloads.contains(PAYLOAD_SEL)) {
+            val checked = items[position].category == selectedCategory
+            applyState(holder, checked, animate = true)
+            return
+        }
+        onBindViewHolder(holder, position)
+    }
+
     override fun onBindViewHolder(holder: Holder, position: Int) {
         val item = items[position]
         val checked = item.category == selectedCategory
         holder.tv.text = item.label
-        holder.card.setCardBackgroundColor(if (checked) cSelBg else cDefBg)
-        holder.tv.setTextColor(if (checked) cSelFg else cDefFg)
+        applyState(holder, checked, animate = false)
         holder.card.setOnClickListener {
             val pos = holder.bindingAdapterPosition
             if (pos == RecyclerView.NO_POSITION) return@setOnClickListener
@@ -311,10 +381,14 @@ class CategoryChipAdapter(
             val prev = selectedPos
             selectedCategory = tapped.category
             selectedPos = pos
-            if (prev in items.indices) notifyItemChanged(prev)
-            notifyItemChanged(pos)
+            if (prev in items.indices) notifyItemChanged(prev, PAYLOAD_SEL)
+            notifyItemChanged(pos, PAYLOAD_SEL)
             onSelect(tapped.category)
         }
+    }
+
+    companion object {
+        private const val PAYLOAD_SEL = "sel"
     }
 }
 
