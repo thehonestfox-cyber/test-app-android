@@ -26,11 +26,14 @@ jobs:
         env:
           BUILD_NUMBER: ${{ github.run_number }}
       - name: Prepara APK
+        id: meta
         run: |
           cp app/build/outputs/apk/release/app-release.apk pez8.apk
           cp app/build/outputs/apk/release/app-release.apk pez8_armv7.apk
           SIZES=$(ls -lh pez8.apk | awk '{print $9 ": " $5}')
           echo "::notice::APK size (universal arm64+armv7): ${SIZES}"
+          SUBJECT=$(git log -1 --pretty=%s | cut -c1-180)
+          echo "title=Build #${{ github.run_number }} — ${SUBJECT}" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v4
         with:
           name: pez8
@@ -42,7 +45,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: build-${{ github.run_number }}
-          name: "Build #${{ github.run_number }} — ${{ github.event.head_commit.message }}"
+          name: ${{ steps.meta.outputs.title }}
           files: |
             pez8.apk
             pez8_armv7.apk
