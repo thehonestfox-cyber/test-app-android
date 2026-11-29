@@ -49,7 +49,6 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
-import androidx.activity.BackEventCompat
 import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
@@ -159,7 +158,6 @@ class MainActivity : AppCompatActivity() {
 
     private lateinit var root: FrameLayout
     private lateinit var screenTransition: ScreenTransition
-    private lateinit var backCallback: OnBackPressedCallback
     private lateinit var player: ExoPlayer
     private lateinit var playerView: PlayerView
     private lateinit var vlcLayout: VLCVideoLayout
@@ -272,23 +270,7 @@ class MainActivity : AppCompatActivity() {
             v.setPadding(b.left, b.top, b.right, b.bottom)
             insets
         }
-        backCallback = object : OnBackPressedCallback(false) {
-            override fun handleOnBackStarted(backEvent: BackEventCompat) {
-                val cur = currentView ?: return
-                val target = predictiveBackTarget() ?: return
-                if (cur === userView && !userLive && currentChannel == null) hideVideoSurfaces()
-                screenTransition.beginPredictiveBack(cur, target)
-            }
-
-            override fun handleOnBackProgressed(backEvent: BackEventCompat) {
-                screenTransition.updatePredictiveBack(backEvent.progress, backEvent.swipeEdge)
-            }
-
-            override fun handleOnBackCancelled() {
-                screenTransition.cancelPredictiveBack()
-                if (currentView === userView && !userLive) restoreVideoSurfaces()
-            }
-
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
                 when {
                     fullscreen -> setFullscreen(false)
@@ -301,8 +283,7 @@ class MainActivity : AppCompatActivity() {
                     else -> finish()
                 }
             }
-        }
-        onBackPressedDispatcher.addCallback(this, backCallback)
+        })
 
         SportsDb.init(applicationContext)
         LiveFixtures.init(applicationContext)
@@ -484,12 +465,6 @@ class MainActivity : AppCompatActivity() {
             setOnClickListener { onClick() }
         }
 
-    private fun updateBackCallback() {
-        if (::backCallback.isInitialized) {
-            backCallback.isEnabled = currentView !== homeView || fullscreen
-        }
-    }
-
     private fun hideVideoSurfaces() {
         if (::playerView.isInitialized) playerView.visibility = View.INVISIBLE
         if (::vlcLayout.isInitialized) vlcLayout.visibility = View.INVISIBLE
@@ -502,26 +477,9 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun predictiveBackTarget(): View? = when {
-        fullscreen -> null
-        currentView === adminView && adminTab == 1 && adminEditing != null -> null
-        currentView === userView -> {
-            if (userSection == null && fromCompletaHub) {
-                val sources = activeCompletaSources()
-                if (sources.size >= 2) {
-                    populateCompletaHub(sources)
-                    completaHubView
-                } else homeView
-            } else homeView
-        }
-        currentView === completaHubView || currentView === adminView -> homeView
-        else -> null
-    }
-
     private fun show(v: View, dir: NavDir = NavDir.NONE) {
         val outgoing = currentView
         currentView = v
-        updateBackCallback()
         updatePip()
         val animateUserSurface = dir != NavDir.NONE && (outgoing === userView || (v === userView && currentChannel == null))
         screenTransition.transition(
@@ -932,8 +890,7 @@ class MainActivity : AppCompatActivity() {
             else showUser(null, source = null, fromHub = false, dir = dir)
             return
         }
-        // Se la vista è già preparata come anteprima Predictive Back non la ricreiamo a metà animazione
-        if (!screenTransition.isPredictiveActive) populateCompletaHub(sources)
+        populateCompletaHub(sources)
         show(completaHubView, dir)
     }
 
@@ -1062,12 +1019,10 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun goHome(dir: NavDir = NavDir.BACK) {
-        val fromAdmin = currentView === adminView
-        val predictive = screenTransition.isPredictiveActive
         stopUserSession()
         completaSource = null
         fromCompletaHub = false
-        if (!predictive || fromAdmin) refreshHome() else prefetchLive()
+        refreshHome()
         show(homeView, dir)
     }
 
@@ -2032,7 +1987,6 @@ class MainActivity : AppCompatActivity() {
     private fun setFullscreen(on: Boolean) {
         if (on == fullscreen) return
         fullscreen = on
-        updateBackCallback()
         applyUserLayout()
         if (on) playerBox.requestFocus()   // a schermo intero il telecomando comanda subito il player
         fsBtn.setImageResource(if (on) R.drawable.ic_fullscreen_exit else R.drawable.ic_fullscreen)
