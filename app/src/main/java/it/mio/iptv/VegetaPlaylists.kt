@@ -52,14 +52,14 @@ object VegetaPlaylists {
         "http://vegetatvoficial.duckdns.org",
         "https://vegetatvoficial.duckdns.org"
     )
-    // Partiamo direttamente da un versionCode molto alto (999) per passare subito al primo colpo
-    // qualsiasi futuro controllo `versionCode < minimum_version_code` di Vegeta TV (11.8, 12.x, 15.x…),
-    // ma se mai il server rifiutasse valori superiori a `latest_version_code` rinegoziamo automaticamente
-    // con l'esatto `latest_version_code` / `minimum_version_code` dichiarato dal JSON del server!
-    private const val HIGH_FUTURE_VERSION_CODE = 999
-    private const val FALLBACK_CURRENT_VERSION_CODE = 28 // Vegeta TV v11.8
+    // Usiamo esclusivamente il versionCode reale dell'ultima release ufficiale di Vegeta TV (28 = v11.8)
+    // e, quando esce una nuova release ufficiale, ci allineiamo automaticamente all'esatto
+    // `latest_version_code` dichiarato dal server (identico al 100% ad un client ufficiale aggiornato,
+    // senza mai inviare codici anomali come 999 o 9999 nei log del server).
+    private const val DEFAULT_VERSION_CODE = 28 // Vegeta TV v11.8
+    private const val MAX_SANE_VERSION_CODE = 200 // Ignora vecchie cache se contenevano 999
     @Volatile private var activeBootstrapBase = BOOTSTRAP_BASE
-    @Volatile private var activeVersionCode = HIGH_FUTURE_VERSION_CODE
+    @Volatile private var activeVersionCode = DEFAULT_VERSION_CODE
 
     private const val UA_ANDROID = "VegetaTV-Android/1.0"
     private const val UA_XTREAM_DIRECT = "Mozilla/5.0 (compatible; VegetaTVCache/2.0)"
@@ -392,35 +392,40 @@ object VegetaPlaylists {
             first.optInt("latest_version_code", 0),
             first.optInt("minimum_version_code", 0)
         )
+        if (serverLatest in (startVer + 1)..MAX_SANE_VERSION_CODE) {
+            activeVersionCode = serverLatest
+        }
 
-        extractBootstrapServers(base, first, startVer)?.let { return it }
+        extractBootstrapServers(base, first, activeVersionCode)?.let { return it }
 
-        // Caso A: il server ha un versionCode ancora più alto (> 999) oppure ha rifiutato 999 perché
-        // accetta solo fino a `latest_version_code` esatto: usa esattamente `serverLatest` dichiarato dal server!
-        // Caso B: il JSON di errore non esponeva i campi versione -> riprova con il codice reale attuale (28+) e 9999.
+        // Se Vegeta TV rilascia un nuovo aggiornamento (HTTP 426 force_update), il server ci comunica
+        // l'esatto `latest_version_code` della nuova release ufficiale: ci allineiamo a quel preciso numero
+        // (esattamente come un utente che ha appena aggiornato l'APK ufficiale). Se per qualche motivo i campi
+        // non fossero presenti, proviamo solo +1 / +2 incrementali realistici, mai numeri anomali.
         val candidates = LinkedHashSet<Int>()
-        if (serverLatest > 0 && serverLatest != startVer) candidates.add(serverLatest)
-        if (startVer != HIGH_FUTURE_VERSION_CODE) candidates.add(HIGH_FUTURE_VERSION_CODE)
-        candidates.add(9999)
-        candidates.add(FALLBACK_CURRENT_VERSION_CODE)
+        if (serverLatest in 1..MAX_SANE_VERSION_CODE && serverLatest != startVer) {
+            candidates.add(serverLatest)
+        } else {
+            candidates.add(startVer + 1)
+            candidates.add(startVer + 2)
+        }
 
         for (candVer in candidates) {
-            if (candVer == startVer) continue
             val resp = fetchBootstrapOnce(base, candVer) ?: continue
-            val respVer = maxOf(
-                candVer,
+            val respLatest = maxOf(
                 resp.optInt("latest_version_code", 0),
                 resp.optInt("minimum_version_code", 0)
             )
-            extractBootstrapServers(base, resp, candVer)?.let {
-                activeVersionCode = candVer
+            val resolvedVer = if (respLatest in (candVer + 1)..MAX_SANE_VERSION_CODE) respLatest else candVer
+            extractBootstrapServers(base, resp, resolvedVer)?.let {
+                activeVersionCode = resolvedVer
                 return it
             }
-            if (respVer > candVer && respVer !in candidates) {
-                val resp2 = fetchBootstrapOnce(base, respVer)
+            if (respLatest in (candVer + 1)..MAX_SANE_VERSION_CODE && respLatest !in candidates) {
+                val resp2 = fetchBootstrapOnce(base, respLatest)
                 if (resp2 != null) {
-                    extractBootstrapServers(base, resp2, respVer)?.let {
-                        activeVersionCode = respVer
+                    extractBootstrapServers(base, resp2, respLatest)?.let {
+                        activeVersionCode = respLatest
                         return it
                     }
                 }
@@ -1193,7 +1198,9 @@ object VegetaPlaylists {
         try {
             val root = JSONObject(f.readText(Charsets.UTF_8))
             val savedVer = root.optInt("versionCode", 0)
-            if (savedVer >= FALLBACK_CURRENT_VERSION_CODE) activeVersionCode = savedVer
+            if (savedVer in (DEFAULT_VERSION_CODE + 1)..MAX_SANE_VERSION_CODE) {
+                activeVersionCode = savedVer
+            }
             val sArr = root.optJSONArray("servers") ?: JSONArray()
             val servers = ArrayList<ServerInfo>(sArr.length())
             for (i in 0 until sArr.length()) {
