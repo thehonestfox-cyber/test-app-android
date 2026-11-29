@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- In tema scuro la pill attiva della navbar usa PrimaryContainer per massimo contrasto Expressive (come Echo) -->
+    <style name="ThemeOverlay.IPTV.NightNav" parent="">
+        <item name="navBarForeground">?attr/colorOnPrimaryContainer</item>
+        <item name="navBarBackground">?attr/colorPrimaryContainer</item>
+    </style>
+</resources>

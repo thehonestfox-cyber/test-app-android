@@ -1,30 +1,47 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Palette DAZN - tema scuro: sfondo nero, selezione grigio chiaro (il giallo è solo il bordo del focus) -->
-    <color name="pez_background">#000000</color>
-    <color name="pez_surface">#000000</color>
-    <color name="pez_toolbar">#0C161C</color>            <!-- barra del titolo (grigio scuro DAZN) -->
-    <color name="pez_card_menu">#1B262D</color>          <!-- card, menu e finestre -->
-    <color name="pez_card_match">#0C161C</color>         <!-- card delle partite -->
-    <color name="pez_tile">#2A3640</color>               <!-- rettangoli della home (colore unico) -->
-    <color name="pez_text">#FFFFFF</color>
-    <color name="pez_text_secondary">#C4CBD0</color>
-    <color name="pez_accent">#FFFFFF</color>             <!-- Primary: bianco -->
-    <color name="pez_on_accent">#000000</color>
-    <color name="pez_primary_container">#1B262D</color>
-    <color name="pez_on_primary_container">#FFFFFF</color>
-    <color name="pez_secondary">#FFFFFF</color>
-    <color name="pez_on_secondary">#000000</color>
-    <color name="pez_secondary_container">#C4CBD0</color>  <!-- selezione: grigio chiaro morbido (tema scuro) -->
-    <color name="pez_on_secondary_container">#0C161C</color>
-    <color name="pez_tertiary">#C4CBD0</color>
-    <color name="pez_on_tertiary">#0C161C</color>
-    <color name="pez_tertiary_container">#2A3640</color>
-    <color name="pez_on_tertiary_container">#FFFFFF</color>
+    <!-- Echo 4.1.2 Expressive — Palette Cyan-Blue (#22BBFF) Material 3 Expressive (Tema Scuro) -->
+    <color name="amoled_bg">#FF000000</color>
+    <color name="amoled_bg_semi">#54000000</color>
+    <color name="amoled_fg">#FFFFFFFF</color>
+    <color name="amoled_fg_semi">#1AFFFFFF</color>
+
+    <color name="pez_background">#0F1418</color>
+    <color name="pez_surface">#0F1418</color>
+    <color name="pez_surface_lowest">#0A0F12</color>
+    <color name="pez_surface_low">#171C20</color>
+    <color name="pez_surface_container">#1B2126</color>
+    <color name="pez_surface_high">#252B31</color>
+    <color name="pez_surface_highest">#30363D</color>
+
+    <color name="pez_text">#DFE3E8</color>
+    <color name="pez_text_secondary">#C1C7CE</color>
+
+    <color name="pez_accent">#7ED0FF</color>
+    <color name="pez_on_accent">#00344C</color>
+    <color name="pez_primary_container">#004C6D</color>
+    <color name="pez_on_primary_container">#C6E7FF</color>
+
+    <color name="pez_secondary">#B5C9D8</color>
+    <color name="pez_on_secondary">#1F333E</color>
+    <color name="pez_secondary_container">#364955</color>
+    <color name="pez_on_secondary_container">#D0E5F4</color>
+
+    <color name="pez_tertiary">#C8C1EA</color>
+    <color name="pez_on_tertiary">#302C4C</color>
+    <color name="pez_tertiary_container">#464264</color>
+    <color name="pez_on_tertiary_container">#E4DFFF</color>
+
     <color name="pez_error">#FFB4AB</color>
     <color name="pez_on_error">#690005</color>
-    <color name="pez_outline">#6B777F</color>
-    <color name="pez_outline_variant">#2A3640</color>
-    <color name="pez_menu_sheet">#121212</color>   <!-- sfondo della scheda del menu -->
-    <color name="pez_menu_button">#2A2A2A</color>   <!-- pulsanti del menu -->
+    <color name="pez_outline">#8B9198</color>
+    <color name="pez_outline_variant">#41484E</color>
+
+    <!-- Alias compatibili -->
+    <color name="pez_toolbar">#0F1418</color>
+    <color name="pez_card_menu">#1B2126</color>
+    <color name="pez_card_match">#171C20</color>
+    <color name="pez_tile">#252B31</color>
+    <color name="pez_menu_sheet">#1B2126</color>
+    <color name="pez_menu_button">#252B31</color>
 </resources>
