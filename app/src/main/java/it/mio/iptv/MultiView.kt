@@ -307,6 +307,8 @@ class MultiPlayerOverlay(
         }
         val spin = CircularProgressIndicator(context).apply {
             isIndeterminate = true
+            setIndicatorColor(Color.WHITE)
+            trackColor = Color.argb(64, 255, 255, 255)
             visibility = View.GONE
         }
         val vol = ImageView(context).apply {

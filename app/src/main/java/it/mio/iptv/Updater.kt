@@ -4,9 +4,11 @@ import android.app.Activity
 import android.app.ProgressDialog
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.provider.Settings
 import androidx.appcompat.app.AlertDialog
 import androidx.core.content.FileProvider
+import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.net.HttpURLConnection
@@ -31,12 +33,27 @@ object Updater {
                 if (remote <= local) return@thread
                 val assets = json.getJSONArray("assets")
                 if (assets.length() == 0) return@thread
-                val apkUrl = assets.getJSONObject(0).getString("browser_download_url")
+                val apkUrl = pickApkAsset(assets) ?: return@thread
                 val notes = json.optString("body", "").trim()
                 act.runOnUiThread { if (!act.isFinishing) ask(act, remote, notes, apkUrl) }
             } catch (_: Exception) {
             }
         }
+    }
+
+    private fun pickApkAsset(assets: JSONArray): String? {
+        val isArm64 = Build.SUPPORTED_ABIS.any { it.equals("arm64-v8a", ignoreCase = true) }
+        val preferredName = if (isArm64) "pez8.apk" else "pez8_armv7.apk"
+        var fallback: String? = null
+        for (i in 0 until assets.length()) {
+            val a = assets.optJSONObject(i) ?: continue
+            val name = a.optString("name", "")
+            val url = a.optString("browser_download_url", "")
+            if (url.isEmpty()) continue
+            if (name.equals(preferredName, ignoreCase = true)) return url
+            if (fallback == null && name.endsWith(".apk", ignoreCase = true)) fallback = url
+        }
+        return fallback ?: assets.optJSONObject(0)?.optString("browser_download_url")?.takeIf { it.isNotEmpty() }
     }
 
     private fun ask(act: Activity, build: Long, notes: String, apkUrl: String) {
