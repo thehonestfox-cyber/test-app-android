@@ -61,6 +61,7 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.VideoSize
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.HttpDataSource
@@ -69,12 +70,15 @@ import androidx.media3.exoplayer.DefaultLivePlaybackSpeedControl
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.analytics.AnalyticsListener
 import androidx.media3.exoplayer.dash.DashMediaSource
 import androidx.media3.exoplayer.drm.DefaultDrmSessionManager
 import androidx.media3.exoplayer.drm.FrameworkMediaDrm
 import androidx.media3.exoplayer.drm.LocalMediaDrmCallback
 import androidx.media3.exoplayer.hls.HlsMediaSource
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.exoplayer.source.LoadEventInfo
+import androidx.media3.exoplayer.source.MediaLoadData
 import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
 import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy
 import androidx.media3.extractor.DefaultExtractorsFactory
@@ -99,10 +103,17 @@ import okhttp3.ConnectionPool
 import okhttp3.Cookie
 import okhttp3.CookieJar
 import okhttp3.HttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import okhttp3.Interceptor
+import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Protocol
+import okhttp3.Response
+import okhttp3.ResponseBody.Companion.toResponseBody
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.ByteArrayInputStream
+import java.io.IOException
 import java.net.CookieHandler
 import java.net.CookieManager
 import java.net.CookiePolicy
@@ -113,6 +124,7 @@ import java.util.concurrent.Callable
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
+import java.util.zip.GZIPInputStream
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -1068,9 +1080,168 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    // Rinnovo silenzioso dei token 302 Xtream HLS: Media3 DefaultHlsPlaylistTracker salva l'URL finale
+    // dopo il 302 (es. /hlsr/TOKEN/...) e non torna più su /live/user/pass/id.m3u8; quando quel token
+    // scade o viene invalidato, questo interceptor lo rinnova in volo su root senza rotella né riconnessioni.
+    @Volatile private var hlsRootUrl: String = ""
+    @Volatile private var hlsInitialRedirectUrl: String = ""
+    @Volatile private var hlsActiveRedirectUrl: String = ""
+    @Volatile private var hlsInitialBasePrefix: String = ""
+    @Volatile private var hlsActiveBasePrefix: String = ""
+
+    // Diagnostica flusso in tempo reale ("Statistiche flusso" in Impostazioni › Generali)
+    @Volatile private var statsRebufCount: Int = 0
+    @Volatile private var statsDropCount: Int = 0
+    @Volatile private var statsTokenRenews: Int = 0
+    @Volatile private var statsBitrateKbps: Long = 0L
+    @Volatile private var statsVideoSize: String = ""
+    @Volatile private var statsLastEvent: String = "OK"
+    private lateinit var statsView: TextView
+
+    private val m3u8UriAttrRe = Regex("""URI="([^"]+)"""")
+
+    private fun dirPrefix(u: HttpUrl): String {
+        val s = u.newBuilder().query(null).fragment(null).build().toString()
+        val slash = s.lastIndexOf('/')
+        return if (slash > 8) s.substring(0, slash + 1) else "$s/"
+    }
+
+    private fun readM3u8Text(resp: Response): String {
+        val bytes = resp.body?.bytes() ?: return ""
+        return if (resp.header("Content-Encoding").equals("gzip", ignoreCase = true)) {
+            try {
+                GZIPInputStream(ByteArrayInputStream(bytes)).use { it.readBytes().toString(Charsets.UTF_8) }
+            } catch (_: Exception) {
+                bytes.toString(Charsets.UTF_8)
+            }
+        } else {
+            bytes.toString(Charsets.UTF_8)
+        }
+    }
+
+    private fun absolutizeM3u8(body: String, baseUrl: HttpUrl): String {
+        val sb = StringBuilder(body.length + 256)
+        for (rawLine in body.lineSequence()) {
+            val line = rawLine.trimEnd('\r')
+            val t = line.trim()
+            when {
+                t.isEmpty() -> {}
+                t.startsWith("#") -> {
+                    if (t.contains("URI=\"")) {
+                        sb.append(
+                            m3u8UriAttrRe.replace(line) { m ->
+                                val rel = m.groupValues[1]
+                                val abs = baseUrl.resolve(rel)?.toString() ?: rel
+                                "URI=\"$abs\""
+                            }
+                        )
+                    } else {
+                        sb.append(line)
+                    }
+                }
+                else -> {
+                    sb.append(baseUrl.resolve(t)?.toString() ?: t)
+                }
+            }
+            sb.append('\n')
+        }
+        return sb.toString()
+    }
+
+    private fun buildM3u8Response(orig: Response, rewritten: String): Response =
+        orig.newBuilder()
+            .removeHeader("Content-Encoding")
+            .removeHeader("Content-Length")
+            .body(rewritten.toResponseBody("application/vnd.apple.mpegurl; charset=utf-8".toMediaType()))
+            .build()
+
+    private val xtreamHlsTokenInterceptor = Interceptor { chain ->
+        val req = chain.request()
+        val root = hlsRootUrl
+        if (root.isEmpty()) return@Interceptor chain.proceed(req)
+        val reqUrl = req.url.toString()
+
+        // 1) Richiesta iniziale verso la root HLS: cattura l'eventuale URL finale dopo redirect 302
+        if (reqUrl == root) {
+            val resp = chain.proceed(req)
+            if (resp.isSuccessful) {
+                val finalUrl = resp.request.url
+                val finalStr = finalUrl.toString()
+                if (finalStr != root) {
+                    hlsInitialRedirectUrl = finalStr
+                    hlsActiveRedirectUrl = finalStr
+                    hlsInitialBasePrefix = dirPrefix(finalUrl)
+                    hlsActiveBasePrefix = hlsInitialBasePrefix
+                }
+            }
+            return@Interceptor resp
+        }
+
+        // 2) Refresh periodico della playlist HLS sull'URL del 302 iniziale
+        val initRedir = hlsInitialRedirectUrl
+        if (initRedir.isNotEmpty() && reqUrl == initRedir) {
+            val active = hlsActiveRedirectUrl.ifEmpty { reqUrl }
+            val forwarded = if (active != reqUrl) req.newBuilder().url(active).build() else req
+            val resp = chain.proceed(forwarded)
+            val isErrorStatus = resp.code == 401 || resp.code == 403 || resp.code == 404 ||
+                resp.code == 410 || resp.code == 502 || resp.code == 503
+            if (!isErrorStatus && resp.isSuccessful) {
+                if (active != reqUrl) {
+                    val body = readM3u8Text(resp)
+                    if (body.contains("#EXTM3U")) {
+                        return@Interceptor buildM3u8Response(resp, absolutizeM3u8(body, resp.request.url))
+                    }
+                    // 200 OK vuoto/non-M3U8 su token rinnovato -> rinnova di nuovo su root
+                    resp.close()
+                } else {
+                    val peek = try {
+                        if (resp.header("Content-Encoding").equals("gzip", ignoreCase = true)) "#EXTM3U"
+                        else resp.peekBody(512).string()
+                    } catch (_: Exception) { "#EXTM3U" }
+                    if (peek.contains("#EXTM3U")) return@Interceptor resp
+                    resp.close()
+                }
+            } else if (!isErrorStatus) {
+                return@Interceptor resp
+            } else {
+                resp.close()
+            }
+
+            // Rinnovo trasparente del token 302 chiedendo di nuovo la root HLS
+            val prevCode = resp.code
+            val fresh = chain.proceed(req.newBuilder().url(root).build())
+            if (fresh.isSuccessful) {
+                val text = readM3u8Text(fresh)
+                if (text.contains("#EXTM3U")) {
+                    val freshUrl = fresh.request.url
+                    hlsActiveRedirectUrl = freshUrl.toString()
+                    hlsActiveBasePrefix = dirPrefix(freshUrl)
+                    statsTokenRenews++
+                    statsLastEvent = "Token 302 rinnovato (HTTP $prevCode)"
+                    return@Interceptor buildM3u8Response(fresh, absolutizeM3u8(text, freshUrl))
+                }
+                statsLastEvent = "Rinnovo token non valido (HTTP ${fresh.code})"
+                return@Interceptor buildM3u8Response(fresh, text)
+            }
+            statsLastEvent = "Rinnovo token fallito (HTTP ${fresh.code})"
+            return@Interceptor fresh
+        }
+
+        // 3) Segmenti .ts ancora richiesti col vecchio prefisso dopo un rinnovo token
+        val oldPref = hlsInitialBasePrefix
+        val newPref = hlsActiveBasePrefix
+        if (oldPref.isNotEmpty() && newPref.isNotEmpty() && oldPref != newPref && reqUrl.startsWith(oldPref)) {
+            val rewrittenUrl = newPref + reqUrl.removePrefix(oldPref)
+            return@Interceptor chain.proceed(req.newBuilder().url(rewrittenUrl).build())
+        }
+
+        chain.proceed(req)
+    }
+
     // Client OkHttp diretto stile TiviMate: HTTP/2 + Keep-Alive reale + redirect cross-protocol nativi
     private val playerOkHttp: OkHttpClient by lazy {
         OkHttpClient.Builder()
+            .addInterceptor(xtreamHlsTokenInterceptor)
             .followRedirects(true)
             .followSslRedirects(true)
             .retryOnConnectionFailure(true)
@@ -1116,9 +1287,26 @@ class MainActivity : AppCompatActivity() {
     private fun isActivePlayWanted(): Boolean = player.playWhenReady
     private fun isActiveBuffering(): Boolean = player.playbackState == Player.STATE_BUFFERING
 
+    private fun resetStreamStats() {
+        hlsRootUrl = ""
+        hlsInitialRedirectUrl = ""
+        hlsActiveRedirectUrl = ""
+        hlsInitialBasePrefix = ""
+        hlsActiveBasePrefix = ""
+        statsRebufCount = 0
+        statsDropCount = 0
+        statsTokenRenews = 0
+        statsBitrateKbps = 0L
+        statsVideoSize = ""
+        statsLastEvent = "OK"
+    }
+
     private fun stopActivePlayer(clearMedia: Boolean = true) {
         startSeq++
         playerCookies.clear()
+        resetStreamStats()
+        ui.removeCallbacks(statsUpdateRun)
+        if (::statsView.isInitialized) statsView.visibility = View.GONE
         player.stop()
         if (clearMedia) player.clearMediaItems()
     }
@@ -1211,6 +1399,45 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun streamStatsOn(): Boolean = prefs.getBoolean("stream_stats", false)
+
+    private val statsUpdateRun = object : Runnable {
+        override fun run() {
+            if (!::statsView.isInitialized) return
+            if (!streamStatsOn() || currentUrl.isEmpty() || !::playerView.isInitialized || playerView.visibility != View.VISIBLE) {
+                statsView.visibility = View.GONE
+                return
+            }
+            statsView.visibility = View.VISIBLE
+            val fmt = if (triedHls || isXtreamHls(currentUrl)) "HLS" else "TS"
+            val bufSec = (player.totalBufferedDuration.coerceAtLeast(0L) / 100L) / 10.0
+            val speed = if (statsBitrateKbps > 0L) String.format(Locale.US, "%.1f Mbps", statsBitrateKbps / 1000.0) else "—"
+            val res = if (statsVideoSize.isNotEmpty()) " · $statsVideoSize" else ""
+            val host = hostOf(currentUrl).ifEmpty { "—" }
+            val bufProfile = when (liveBufferKey()) {
+                "low" -> "Basso"
+                "high" -> "Anti-lag"
+                else -> "Bilanciato"
+            }
+            val renew = if (statsTokenRenews > 0) " · tok:${statsTokenRenews}" else ""
+            statsView.text = "$fmt · buf ${String.format(Locale.US, "%.1fs", bufSec)} · $speed$res\n" +
+                "$host · $bufProfile · rebuf:$statsRebufCount drop:$statsDropCount$renew\n" +
+                "Ultimo: $statsLastEvent"
+            ui.postDelayed(this, 1_000L)
+        }
+    }
+
+    private fun refreshStatsOverlay() {
+        ui.removeCallbacks(statsUpdateRun)
+        if (::statsView.isInitialized) {
+            if (streamStatsOn() && currentUrl.isNotEmpty()) {
+                statsUpdateRun.run()
+            } else {
+                statsView.visibility = View.GONE
+            }
+        }
+    }
+
     private fun onEngineBufferingChanged(buffering: Boolean) {
         spinner.visibility = if (buffering) View.VISIBLE else View.GONE
         playBtn.visibility = if (buffering) View.INVISIBLE else View.VISIBLE
@@ -1220,6 +1447,11 @@ class MainActivity : AppCompatActivity() {
             ui.postDelayed(bufferingWatchdog, 12_000L)
             // Conta uno scatto solo se il buffering dura davvero almeno 2 s (mai sui micro-caricamenti HLS/TS)
             if (wasPlayingCurrentUrl) {
+                statsRebufCount++
+                val bufMs = player.totalBufferedDuration.coerceAtLeast(0L)
+                if (bufMs <= 1_500L) {
+                    statsLastEvent = "Buffer vuoto (${String.format(Locale.US, "%.1fs", bufMs / 1000.0)})"
+                }
                 ui.removeCallbacks(stutterMarkRun)
                 ui.postDelayed(stutterMarkRun, 2_000L)
             }
@@ -1246,6 +1478,42 @@ class MainActivity : AppCompatActivity() {
                 if (state == Player.STATE_ENDED && currentUrl.isNotEmpty() && player.playWhenReady) {
                     handleLiveStreamDrop(null, endedByServer = true)
                 }
+            }
+        })
+        player.addAnalyticsListener(object : AnalyticsListener {
+            override fun onBandwidthEstimate(
+                eventTime: AnalyticsListener.EventTime,
+                totalLoadTimeMs: Int,
+                totalBytesLoaded: Long,
+                bitrateEstimate: Long
+            ) {
+                if (totalLoadTimeMs > 0 && totalBytesLoaded > 0L) {
+                    statsBitrateKbps = (totalBytesLoaded * 8L) / totalLoadTimeMs
+                } else if (bitrateEstimate > 0L) {
+                    statsBitrateKbps = bitrateEstimate / 1000L
+                }
+            }
+            override fun onVideoSizeChanged(eventTime: AnalyticsListener.EventTime, videoSize: VideoSize) {
+                if (videoSize.width > 0 && videoSize.height > 0) {
+                    statsVideoSize = "${videoSize.width}x${videoSize.height}"
+                }
+            }
+            override fun onLoadError(
+                eventTime: AnalyticsListener.EventTime,
+                loadEventInfo: LoadEventInfo,
+                mediaLoadData: MediaLoadData,
+                error: IOException,
+                wasCanceled: Boolean
+            ) {
+                val http = error as? HttpDataSource.InvalidResponseCodeException
+                val kind = if (mediaLoadData.dataType == C.DATA_TYPE_MANIFEST) ".m3u8" else "media"
+                val detail = when {
+                    http != null -> "HTTP ${http.responseCode} ($kind)"
+                    error.javaClass.simpleName.contains("PlaylistStuck", ignoreCase = true) -> "Playlist ferma"
+                    error.javaClass.simpleName.contains("Timeout", ignoreCase = true) -> "Timeout ($kind)"
+                    else -> "${error.javaClass.simpleName} ($kind)"
+                }
+                statsLastEvent = detail
             }
         })
         if (::playerView.isInitialized) playerView.player = player
@@ -1323,10 +1591,26 @@ class MainActivity : AppCompatActivity() {
             trackColor = Color.argb(64, 255, 255, 255)
             visibility = View.GONE
         }
+        statsView = TextView(this).apply {
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 10f)
+            typeface = Typeface.MONOSPACE
+            setTextColor(Color.WHITE)
+            setPadding(dp(8), dp(5), dp(8), dp(5))
+            background = GradientDrawable().apply {
+                cornerRadius = dp(8).toFloat()
+                setColor(0x99000000.toInt())
+            }
+            isClickable = false
+            isFocusable = false
+            visibility = View.GONE
+        }
         playerBox = Ratio(this).apply {
             setBackgroundColor(Color.BLACK)
             addView(playerView, FrameLayout.LayoutParams(MATCH, MATCH))
             addView(controls, FrameLayout.LayoutParams(MATCH, MATCH))
+            addView(statsView, FrameLayout.LayoutParams(WRAP, WRAP, Gravity.TOP or Gravity.START).apply {
+                setMargins(dp(10), dp(10), dp(10), 0)
+            })
             addView(spinner, FrameLayout.LayoutParams(WRAP, WRAP, Gravity.CENTER))
         }
 
@@ -1643,6 +1927,12 @@ class MainActivity : AppCompatActivity() {
     private fun handleLiveStreamDrop(lastErr: PlaybackException?, endedByServer: Boolean = false) {
         if (currentUrl.isEmpty()) return
         cancelStreamRecovery()
+        statsDropCount++
+        statsLastEvent = when {
+            endedByServer -> "Server chiuso (EOF)"
+            lastErr != null -> "Errore ${lastErr.errorCodeName}"
+            else -> "Riconnessione"
+        }
         val playedMs = if (currentUrlPlayingSince > 0L) SystemClock.elapsedRealtime() - currentUrlPlayingSince else 0L
         if (playedMs >= 25_000L) {
             sameUrlReconnects = 0
@@ -1834,6 +2124,12 @@ class MainActivity : AppCompatActivity() {
         drmHeaders: Map<String, String> = emptyMap()
     ) {
         playerView.visibility = View.VISIBLE
+        hlsRootUrl = if (useHls) (effectiveUrl.toHttpUrlOrNull()?.toString() ?: effectiveUrl) else ""
+        hlsInitialRedirectUrl = ""
+        hlsActiveRedirectUrl = ""
+        hlsInitialBasePrefix = ""
+        hlsActiveBasePrefix = ""
+        refreshStatsOverlay()
 
         if (!headers.keys.any { it.equals("Accept", ignoreCase = true) }) {
             headers["Accept"] = "application/vnd.apple.mpegurl, application/x-mpegURL, */*"
@@ -3190,6 +3486,7 @@ events:{onError:function(e){Native.onError(e.data)}}});}
         behindLiveRetries = 0
         queueRecycles = 0
         shortDropCount = 0
+        resetStreamStats()
         lastRebufferMarkAt = 0L
         rebufferTimes.clear()
         hadAnyPlaybackInSession = false
@@ -3789,6 +4086,14 @@ events:{onError:function(e){Native.onError(e.data)}}});}
             "Sfondo nero puro nel tema scuro", pitchBlackOn()
         ) { on -> setColorPref("pitch_black", on) }
         rows += groupRow(R.drawable.ic_sec_rocket, "Buffer dirette", bufferLabels[b], null) { bufferDialog() }
+        rows += toggleRow(
+            R.drawable.ic_sec_idea, "Statistiche flusso",
+            "Mostra buffer, velocità ed eventuali errori del server sul video",
+            streamStatsOn()
+        ) { on ->
+            prefs.edit().putBoolean("stream_stats", on).apply()
+            refreshStatsOverlay()
+        }
         rows += toggleRow(
             R.drawable.ic_sec_library, "Playlist italiane Vegeta TV",
             "Sincronizza automaticamente le playlist italiane di Vegeta TV",
