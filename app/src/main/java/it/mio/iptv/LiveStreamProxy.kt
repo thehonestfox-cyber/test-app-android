@@ -39,15 +39,16 @@ import java.util.zip.GZIPInputStream
  *   4) Scarta pagine HTML restituite con HTTP 200 al posto dei segmenti video.
  *
  * - Modalità MPEG-TS continuo (/ts/<id>/live.ts):
- *   Buffer locale in RAM (~2,5 MB) + riconnessione silenziosa su chiusura TCP del server
+ *   Buffer locale in RAM (~6 MB) + riconnessione silenziosa su chiusura TCP del server
  *   con deduplica su PTS video a 33 bit e ripartenza pulita su keyframe IDR + PAT/PMT.
+ *   Rileva loop di kick su linee condivise (>= 4 drop in 30 s) per delegare il failover.
  *   Fail-fast HTTP 503 se il server non invia dati entro 8 s (mai 200 OK vuoto).
  */
 class LiveStreamProxy {
 
     companion object {
         private const val TS_PACKET_SIZE = 188
-        private const val TS_QUEUE_CHUNKS = 160 // ~2,5 MB di buffer RAM (evita backpressure/kick TCP sul server)
+        private const val TS_QUEUE_CHUNKS = 384 // ~6 MB di buffer RAM elastico a chunk da 16 KB
         private const val CHUNK_SIZE = 16 * 1024
         private const val PTS_CLOCK = 90_000L
         private const val PTS_MASK = 0x1FFFFFFFFL
@@ -321,6 +322,10 @@ class LiveStreamProxy {
     private class TrackState(var upstreamUrl: String, val variantIndex: Int = -1) {
         var activeUrl: String = upstreamUrl
         var lastGoodSeq: Long = -1L
+        var lastGoodEndSeq: Long = -1L
+        var seqOffset: Long = 0L
+        var discontinuitySeq: Int = 0
+        var discontinuityAtKey: String = ""
         var lastGoodLastSegKey: String = ""
         var lastGoodBody: ByteArray? = null
         var lastTargetDurationSec: Int = 6
@@ -458,16 +463,25 @@ class LiveStreamProxy {
                 acceptEncoding = "gzip"
             ) ?: return Triple(0, url, "")
             activeConns.add(resp.conn)
+            var cleanDone = false
             return try {
                 val code = resp.code
                 val finalUrl = resp.finalUrl
-                val body = if (code in 200..299) readTextBounded(resp.conn, { stopped }) else ""
+                val body = if (code in 200..299) {
+                    readTextBounded(resp.conn, { stopped })
+                } else {
+                    try { resp.conn.errorStream?.use { it.readBytes() } } catch (_: Throwable) {}
+                    ""
+                }
+                cleanDone = !stopped
                 Triple(code, finalUrl, body)
             } catch (_: Throwable) {
                 Triple(0, resp.finalUrl, "")
             } finally {
                 activeConns.remove(resp.conn)
-                try { resp.conn.disconnect() } catch (_: Throwable) {}
+                // Non chiamare disconnect() se la risposta è stata drenata pulitamente:
+                // preserva il pool TCP Keep-Alive verso il server Xtream
+                if (!cleanDone) try { resp.conn.disconnect() } catch (_: Throwable) {}
             }
         }
 
@@ -550,15 +564,26 @@ class LiveStreamProxy {
             return sb.toString().toByteArray(Charsets.UTF_8)
         }
 
-        private fun parseAndRewriteMediaPlaylist(body: String, baseUrl: String, trackKey: String): MediaValidation {
+        private fun parseAndRewriteMediaPlaylist(
+            body: String,
+            baseUrl: String,
+            trackKey: String,
+            seqOffset: Long = 0L,
+            discontinuitySeq: Int = 0,
+            discontinuityAtKey: String = ""
+        ): MediaValidation {
             var td = 6
-            var seq = -1L
+            var rawSeq = -1L
             var isVod = false
             val segUrls = ArrayList<String>()
             val sb = StringBuilder(body.length + 1024)
-            var expectSeg = false
+            var pendingSegMeta: StringBuilder? = null
             var segIndex = 0
             var sawExtM3u = false
+            var sawMediaSeq = false
+            var sawDiscSeq = false
+            var discInserted = false
+            var prevLineWasDisc = false
 
             for (rawLine in body.lineSequence()) {
                 val trimmed = rawLine.trim()
@@ -566,55 +591,95 @@ class LiveStreamProxy {
                 when {
                     trimmed.startsWith("#EXTM3U", ignoreCase = true) -> {
                         sawExtM3u = true
+                        prevLineWasDisc = false
                         sb.append(trimmed).append('\n')
                     }
                     trimmed.startsWith("#EXT-X-TARGETDURATION:", ignoreCase = true) -> {
                         val v = trimmed.substringAfter(':').trim().toDoubleOrNull()?.toInt()
                         if (v != null && v in 1..60) td = v
+                        prevLineWasDisc = false
                         sb.append(trimmed).append('\n')
                     }
                     trimmed.startsWith("#EXT-X-MEDIA-SEQUENCE:", ignoreCase = true) -> {
-                        seq = trimmed.substringAfter(':').trim().toLongOrNull() ?: seq
-                        sb.append(trimmed).append('\n')
+                        rawSeq = trimmed.substringAfter(':').trim().toLongOrNull() ?: rawSeq
+                        sawMediaSeq = true
+                        prevLineWasDisc = false
+                        val outSeq = if (rawSeq >= 0L) rawSeq + seqOffset else rawSeq
+                        if (outSeq >= 0L) {
+                            sb.append("#EXT-X-MEDIA-SEQUENCE:").append(outSeq).append('\n')
+                        } else {
+                            sb.append(trimmed).append('\n')
+                        }
+                    }
+                    trimmed.startsWith("#EXT-X-DISCONTINUITY-SEQUENCE:", ignoreCase = true) -> {
+                        sawDiscSeq = true
+                        prevLineWasDisc = false
+                        val orig = trimmed.substringAfter(':').trim().toIntOrNull() ?: 0
+                        sb.append("#EXT-X-DISCONTINUITY-SEQUENCE:").append(orig + discontinuitySeq).append('\n')
                     }
                     trimmed.startsWith("#EXT-X-ENDLIST", ignoreCase = true) -> {
                         isVod = true
+                        prevLineWasDisc = false
                         sb.append(trimmed).append('\n')
                     }
                     trimmed.startsWith("#EXT-X-KEY", ignoreCase = true) ||
                         trimmed.startsWith("#EXT-X-MAP", ignoreCase = true) -> {
-                        sb.append(rewriteUriAttrs(trimmed, baseUrl, trackKey, asPlaylist = false)).append('\n')
+                        val rewritten = rewriteUriAttrs(trimmed, baseUrl, trackKey, asPlaylist = false)
+                        if (pendingSegMeta != null) pendingSegMeta.append(rewritten).append('\n')
+                        else sb.append(rewritten).append('\n')
                     }
                     trimmed.startsWith("#EXTINF:", ignoreCase = true) -> {
-                        expectSeg = true
-                        sb.append(trimmed).append('\n')
+                        if (pendingSegMeta == null) pendingSegMeta = StringBuilder(128)
+                        pendingSegMeta.append(trimmed).append('\n')
                     }
                     trimmed.startsWith("#") -> {
-                        sb.append(trimmed).append('\n')
+                        if (trimmed.equals("#EXT-X-DISCONTINUITY", ignoreCase = true)) {
+                            prevLineWasDisc = true
+                        }
+                        if (pendingSegMeta != null) pendingSegMeta.append(trimmed).append('\n')
+                        else sb.append(trimmed).append('\n')
                     }
-                    expectSeg -> {
+                    pendingSegMeta != null -> {
+                        if (!sawDiscSeq && discontinuitySeq > 0) {
+                            sb.append("#EXT-X-DISCONTINUITY-SEQUENCE:").append(discontinuitySeq).append('\n')
+                            sawDiscSeq = true
+                        }
+                        if (!sawMediaSeq && seqOffset > 0L) {
+                            sb.append("#EXT-X-MEDIA-SEQUENCE:").append(seqOffset).append('\n')
+                            sawMediaSeq = true
+                        }
                         val abs = resolveUri(baseUrl, trimmed)
-                        val segSeq = if (seq >= 0L) seq + segIndex else -1L
+                        val effBase = if (rawSeq >= 0L) rawSeq + seqOffset else if (seqOffset > 0L) seqOffset else -1L
+                        val segSeq = if (effBase >= 0L) effBase + segIndex else -1L
                         segIndex++
                         segUrls.add(abs)
+                        if (!discInserted && !prevLineWasDisc && discontinuityAtKey.isNotEmpty() &&
+                            segFileKey(abs) == discontinuityAtKey
+                        ) {
+                            sb.append("#EXT-X-DISCONTINUITY\n")
+                            discInserted = true
+                        }
+                        prevLineWasDisc = false
+                        sb.append(pendingSegMeta)
+                        pendingSegMeta = null
                         val tok = registerResource(abs, trackKey, segSeq, isSegment = true)
                         sb.append("${basePrefix()}/res/$tok").append('\n')
-                        expectSeg = false
                     }
                 }
             }
+            if (pendingSegMeta != null) sb.append(pendingSegMeta)
             val ok = sawExtM3u && segUrls.isNotEmpty()
             return MediaValidation(
                 ok = ok,
                 isVod = isVod,
                 targetDurationSec = td,
-                mediaSequence = seq,
+                mediaSequence = rawSeq,
                 segUrls = segUrls,
                 rewrittenBytes = sb.toString().toByteArray(Charsets.UTF_8)
             )
         }
 
-        /** Aggiorna una traccia playlist (con retry/root-refresh e guardia anti-regressione). */
+        /** Aggiorna una traccia playlist (con retry/root-refresh, anti-regressione e riallineamento cambio token/edge). */
         private fun refreshTrackPlaylist(trackKey: String, forceRoot: Boolean): Pair<Int, ByteArray?> {
             val st = tracks[trackKey] ?: return 404 to null
             synchronized(st) {
@@ -663,7 +728,14 @@ class LiveStreamProxy {
                         return 200 to rewriteMasterPlaylist(body, finalUrl)
                     }
 
-                    val parsed = parseAndRewriteMediaPlaylist(body, finalUrl, trackKey)
+                    var parsed = parseAndRewriteMediaPlaylist(
+                        body = body,
+                        baseUrl = finalUrl,
+                        trackKey = trackKey,
+                        seqOffset = st.seqOffset,
+                        discontinuitySeq = st.discontinuitySeq,
+                        discontinuityAtKey = st.discontinuityAtKey
+                    )
                     if (!parsed.ok) {
                         if (!tryRoot) {
                             tryRoot = true
@@ -674,38 +746,87 @@ class LiveStreamProxy {
                     }
 
                     val now = System.currentTimeMillis()
-                    val newSeq = parsed.mediaSequence
+                    val rawSeq = parsed.mediaSequence
+                    var effSeq = if (rawSeq >= 0L) rawSeq + st.seqOffset else -1L
+                    val firstSegKey = segFileKey(parsed.segUrls.first())
                     val lastSegKey = segFileKey(parsed.segUrls.last())
+                    var needRewrite = false
 
-                    // GUARDIA ANTI-SALTI INDIETRO: mai restituire una sequenza precedente a quella già consegnata!
-                    if (!parsed.isVod && st.lastGoodSeq >= 0L && newSeq >= 0L && newSeq < st.lastGoodSeq) {
-                        val regression = st.lastGoodSeq - newSeq
-                        if (!tryRoot) {
+                    // Se il segmento su cui era marcata una discontinuità è uscito dalla finestra,
+                    // promuovi EXT-X-DISCONTINUITY-SEQUENCE (+1) per conformità RFC 8216
+                    if (st.discontinuityAtKey.isNotEmpty() &&
+                        parsed.segUrls.none { segFileKey(it) == st.discontinuityAtKey }
+                    ) {
+                        st.discontinuitySeq++
+                        st.discontinuityAtKey = ""
+                        needRewrite = true
+                    }
+
+                    // GUARDIA ANTI-SALTI INDIETRO + RIALLINEAMENTO TRASPARENTE SU CAMBIO EDGE/TOKEN (~60s)
+                    if (!parsed.isVod && st.lastGoodSeq >= 0L && rawSeq >= 0L && effSeq < st.lastGoodSeq) {
+                        val isBrandNewSegments = lastSegKey.isNotEmpty() && lastSegKey !in st.latestNameMap
+                        if (!tryRoot && !isBrandNewSegments) {
                             tryRoot = true
                             st.activeUrl = st.upstreamUrl
                             continue
                         }
-                        if (regression <= 25L && st.lastGoodBody != null && now - st.lastAdvancedAt < 16_000L) {
-                            return 200 to st.lastGoodBody
+                        if (isBrandNewSegments) {
+                            // Il server ha ruotato token/edge resettando MEDIA-SEQUENCE con segmenti nuovi:
+                            // riallinea monotonicamente la sequenza e segnala EXT-X-DISCONTINUITY (zero 503 / zero rotella!)
+                            if (st.discontinuityAtKey.isNotEmpty()) st.discontinuitySeq++
+                            val nextStart = maxOf(st.lastGoodEndSeq, st.lastGoodSeq + 1L)
+                            st.seqOffset = nextStart - rawSeq
+                            st.discontinuityAtKey = firstSegKey
+                            effSeq = nextStart
+                            needRewrite = true
+                        } else {
+                            // Vero load-balancer rimasto 1-2 segmenti indietro sugli stessi segmenti già visti
+                            val regression = st.lastGoodSeq - effSeq
+                            if (regression <= 25L && st.lastGoodBody != null && now - st.lastAdvancedAt < 14_000L) {
+                                return 200 to st.lastGoodBody
+                            }
+                            if (!tryRoot) {
+                                tryRoot = true
+                                st.activeUrl = st.upstreamUrl
+                                continue
+                            }
+                            return 503 to null
                         }
-                        return 503 to null
+                    } else if (!parsed.isVod && st.lastGoodEndSeq > 0L && effSeq > st.lastGoodEndSeq + 15L &&
+                        firstSegKey.isNotEmpty() && firstSegKey !in st.latestNameMap
+                    ) {
+                        // Cambio edge con sequenza saltata molto in avanti: inserisci EXT-X-DISCONTINUITY pulita
+                        if (st.discontinuityAtKey.isNotEmpty()) st.discontinuitySeq++
+                        st.discontinuityAtKey = firstSegKey
+                        needRewrite = true
                     }
 
-                    // Controllo playlist ferma (token scaduto / edge congelato): non disturbare segmenti lenti (< 16 s)
+                    if (needRewrite) {
+                        parsed = parseAndRewriteMediaPlaylist(
+                            body = body,
+                            baseUrl = finalUrl,
+                            trackKey = trackKey,
+                            seqOffset = st.seqOffset,
+                            discontinuitySeq = st.discontinuitySeq,
+                            discontinuityAtKey = st.discontinuityAtKey
+                        )
+                    }
+
+                    // Controllo playlist ferma (token scaduto / edge congelato): rinnova da root prima che il buffer si svuoti
                     val advanced = st.lastGoodBody == null ||
                         parsed.isVod ||
-                        (newSeq >= 0L && st.lastGoodSeq >= 0L && newSeq > st.lastGoodSeq) ||
+                        (effSeq >= 0L && st.lastGoodSeq >= 0L && effSeq > st.lastGoodSeq) ||
                         (lastSegKey.isNotEmpty() && lastSegKey != st.lastGoodLastSegKey)
 
                     if (!advanced && !parsed.isVod) {
                         val staleMs = now - st.lastAdvancedAt
-                        val staleTrigger = maxOf(16_000L, (st.lastTargetDurationSec * 2500L))
+                        val staleTrigger = maxOf(9_000L, (st.lastTargetDurationSec * 1600L)).coerceAtMost(18_000L)
                         if (staleMs >= staleTrigger && !tryRoot) {
                             tryRoot = true
                             st.activeUrl = st.upstreamUrl
                             continue
                         }
-                        if (staleMs > 32_000L) {
+                        if (staleMs > 30_000L) {
                             return 503 to null
                         }
                     } else {
@@ -716,7 +837,10 @@ class LiveStreamProxy {
                     st.activeUrl = finalUrl
                     st.isVod = parsed.isVod
                     st.lastTargetDurationSec = parsed.targetDurationSec
-                    if (newSeq > st.lastGoodSeq) st.lastGoodSeq = newSeq
+                    if (effSeq > st.lastGoodSeq) st.lastGoodSeq = effSeq
+                    if (effSeq >= 0L) {
+                        st.lastGoodEndSeq = maxOf(st.lastGoodEndSeq, effSeq + parsed.segUrls.size)
+                    }
                     if (lastSegKey.isNotEmpty()) st.lastGoodLastSegKey = lastSegKey
                     st.lastGoodBody = parsed.rewrittenBytes
 
@@ -724,7 +848,7 @@ class LiveStreamProxy {
                     val nameMap = HashMap<String, String>(parsed.segUrls.size * 2)
                     for (i in parsed.segUrls.indices) {
                         val u = parsed.segUrls[i]
-                        if (newSeq >= 0L) seqMap[newSeq + i] = u
+                        if (effSeq >= 0L) seqMap[effSeq + i] = u
                         val fn = segFileKey(u)
                         if (fn.isNotEmpty()) nameMap[fn] = u
                     }
@@ -783,9 +907,12 @@ class LiveStreamProxy {
                     return
                 }
                 activeConns.add(resp.conn)
+                var cleanDone = false
                 try {
                     val code = resp.code
                     if (code !in 200..299) {
+                        try { resp.conn.errorStream?.use { it.readBytes() } } catch (_: Throwable) {}
+                        cleanDone = !stopped
                         if (attempt == 0 && entry.isSegment &&
                             code in listOf(401, 403, 404, 410, 429, 500, 502, 503, 504, 509)
                         ) {
@@ -800,7 +927,16 @@ class LiveStreamProxy {
                                 continue
                             }
                         }
-                        writeSimple(out, if (code in 400..599) code else 502, statusMessage(code))
+                        // Se il canale era già in riproduzione e un singolo segmento è scaduto durante
+                        // il rinnovo token/playlist (~60s), rispondi 503 così HlsMediaSource ricarica la
+                        // playlist aggiornata invece di abortire la sessione
+                        val alreadyPlaying = entry.isSegment && tracks[entry.trackKey]?.lastGoodBody != null
+                        val outCode = when {
+                            alreadyPlaying && code in listOf(401, 403, 404, 410) -> 503
+                            code in 400..599 -> code
+                            else -> 502
+                        }
+                        writeSimple(out, outCode, statusMessage(outCode))
                         return
                     }
 
@@ -810,6 +946,8 @@ class LiveStreamProxy {
                     val contentLen = resp.conn.contentLengthLong
 
                     if (method.equals("HEAD", ignoreCase = true)) {
+                        try { resp.conn.inputStream?.close() } catch (_: Throwable) {}
+                        cleanDone = !stopped
                         val sb = StringBuilder(256)
                         sb.append("HTTP/1.1 ").append(code).append(' ').append(statusMessage(code)).append("\r\n")
                         sb.append("Content-Type: ").append(ct).append("\r\n")
@@ -827,6 +965,7 @@ class LiveStreamProxy {
                     resp.conn.inputStream.use { inp ->
                         val firstRead = inp.read(firstBuf)
                         if (firstRead <= 0) {
+                            cleanDone = !stopped
                             if (attempt == 0 && entry.isSegment) {
                                 try { Thread.sleep(200L) } catch (_: InterruptedException) { return }
                                 return@use
@@ -863,7 +1002,10 @@ class LiveStreamProxy {
                         val buf = ByteArray(32 * 1024)
                         while (!stopped) {
                             val n = inp.read(buf)
-                            if (n <= 0) break
+                            if (n <= 0) {
+                                cleanDone = true
+                                break
+                            }
                             out.write(buf, 0, n)
                             total += n
                             if (cacheBuf != null && !cacheOverflow) {
@@ -881,7 +1023,8 @@ class LiveStreamProxy {
                     return
                 } finally {
                     activeConns.remove(resp.conn)
-                    try { resp.conn.disconnect() } catch (_: Throwable) {}
+                    // Preserva Keep-Alive TCP su EOF completato pulitamente; disconnetti solo su errori/interruzione
+                    if (!cleanDone) try { resp.conn.disconnect() } catch (_: Throwable) {}
                 }
             }
         }
@@ -1019,6 +1162,7 @@ class LiveStreamProxy {
             var waitKfSince = System.currentTimeMillis()
             var consecutiveErrors = 0
             var everDelivered = false
+            val reconnectTimes = ArrayDeque<Long>()
 
             while (!stopped) {
                 val resp = openFollowingRedirects(
@@ -1118,7 +1262,16 @@ class LiveStreamProxy {
                                 if (afterReconnect) {
                                     if (pts >= 0L && lastMaxVideoPts >= 0L) {
                                         val diff = ptsDiff(pts, lastMaxVideoPts)
-                                        if (diff in -(60L * PTS_CLOCK)..0L && droppedOnReconnect < MAX_DROP_BYTES_ON_RECONNECT) {
+                                        val isKfHere = (videoPid < 0 || pid == videoPid) && isRandomAccess(work, off)
+                                        if (isKfHere && diff in -45_000L..(60L * PTS_CLOCK)) {
+                                            // Keyframe già allineato vicino al punto di taglio (entro 0,5 s):
+                                            // riparti subito senza buttare un intero GOP (+2 s)
+                                            afterReconnect = false
+                                            waitKeyframe = false
+                                            if (diff > 0L) lastMaxVideoPts = pts
+                                            latestPat?.let { outBuf.write(it) }
+                                            latestPmt?.let { outBuf.write(it) }
+                                        } else if (diff in -(60L * PTS_CLOCK)..0L && droppedOnReconnect < MAX_DROP_BYTES_ON_RECONNECT) {
                                             droppedOnReconnect += TS_PACKET_SIZE
                                             off += TS_PACKET_SIZE
                                             continue
@@ -1193,8 +1346,22 @@ class LiveStreamProxy {
                 }
 
                 if (stopped) break
-                if (gotBytesThisConn && lastMaxVideoPts >= 0L) {
-                    afterReconnect = true
+                if (gotBytesThisConn) {
+                    val nowMs = System.currentTimeMillis()
+                    reconnectTimes.addLast(nowMs)
+                    while (reconnectTimes.isNotEmpty() && nowMs - reconnectTimes.first() > 30_000L) {
+                        reconnectTimes.removeFirst()
+                    }
+                    // Se il server .ts chiude la connessione >= 4 volte in 30 s (linea condivisa satura),
+                    // smetti di mascherare i kick con salti +2 s e lascia a MainActivity il failover su server sano o HLS
+                    if (reconnectTimes.size >= 4) {
+                        upstreamDead = true
+                        firstDataLatch.countDown()
+                        break
+                    }
+                    if (lastMaxVideoPts >= 0L) {
+                        afterReconnect = true
+                    }
                 }
                 if (!gotBytesThisConn) {
                     consecutiveErrors++
