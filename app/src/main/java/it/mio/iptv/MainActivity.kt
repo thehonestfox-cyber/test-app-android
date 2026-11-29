@@ -314,12 +314,12 @@ class MainActivity : AppCompatActivity() {
             override fun handleOnBackPressed() {
                 when {
                     fullscreen -> setFullscreen(false)
-                    currentView === adminView && adminTab == 2 && adminEditing != null -> {
+                    ::adminView.isInitialized && currentView === adminView && adminTab == 2 && adminEditing != null -> {
                         adminEditing = null
                         refreshAdmin(keepScroll = false)
                     }
-                    currentView === userView -> leaveUser()
-                    currentView !== homeView -> goHome()
+                    ::userView.isInitialized && currentView === userView -> leaveUser()
+                    ::homeView.isInitialized && currentView !== homeView -> goHome()
                     else -> finish()
                 }
             }
@@ -354,11 +354,11 @@ class MainActivity : AppCompatActivity() {
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
-        outState.putBoolean("admin", currentView === adminView)
+        outState.putBoolean("admin", ::adminView.isInitialized && currentView === adminView)
         outState.putInt("adminTab", adminTab)
         outState.putString("adminEditing", adminEditing)
-        outState.putBoolean("completaHub", currentView === completaHubView)
-        outState.putBoolean("user", currentView === userView)
+        outState.putBoolean("completaHub", ::completaHubView.isInitialized && currentView === completaHubView)
+        outState.putBoolean("user", ::userView.isInitialized && currentView === userView)
         outState.putString("userSection", userSection)
         outState.putString("completaSourceId", completaSource?.id)
         outState.putBoolean("fromCompletaHub", fromCompletaHub)
@@ -391,7 +391,13 @@ class MainActivity : AppCompatActivity() {
     private fun syncSystemBarsChrome() {
         val night = nightNow() == Configuration.UI_MODE_NIGHT_YES
         val bg = if (fullscreen) Color.BLACK else c(android.R.attr.colorBackground)
-        val statusBg = if (fullscreen) Color.BLACK else if (currentView === adminView) bg else c(MR.attr.colorSurfaceContainerLowest)
+        val statusBg = if (fullscreen) {
+            Color.BLACK
+        } else if (::adminView.isInitialized && currentView === adminView) {
+            bg
+        } else {
+            c(MR.attr.colorSurfaceContainerLowest)
+        }
         window.setBackgroundDrawable(ColorDrawable(bg))
         if (::root.isInitialized) root.setBackgroundColor(bg)
         if (::userView.isInitialized) userView.setBackgroundColor(bg)
@@ -497,8 +503,8 @@ class MainActivity : AppCompatActivity() {
         }
         syncSystemBarsChrome()
         ViewCompat.requestApplyInsets(root)
-        if (currentView === userView) applyUserLayout()
-        if (currentView === adminView) applyAdminLayout()
+        if (::userView.isInitialized && currentView === userView) applyUserLayout()
+        if (::adminView.isInitialized && currentView === adminView) applyAdminLayout()
     }
 
     // ---------- Utility UI ----------
@@ -815,7 +821,7 @@ class MainActivity : AppCompatActivity() {
             runOnUiThread {
                 if (isFinishing || isDestroyed) return@runOnUiThread
                 refreshHome()
-                if (currentView === adminView && adminEditing == null) refreshAdmin()
+                if (::adminView.isInitialized && currentView === adminView && adminEditing == null) refreshAdmin()
             }
         }
         prefetchLive()
@@ -2858,7 +2864,7 @@ class MainActivity : AppCompatActivity() {
         // Android 12+: usa playWhenReady (non isPlaying!) così un micro-buffering non aggiorna
         // continuamente setPictureInPictureParams in loop facendo lampeggiare il tasto Play/Pause in PiP!
         if (Build.VERSION.SDK_INT >= 31) {
-            b.setAutoEnterEnabled(pipSupported() && currentView === userView && currentUrl.isNotEmpty() && isActivePlayWanted())
+            b.setAutoEnterEnabled(pipSupported() && ::userView.isInitialized && currentView === userView && currentUrl.isNotEmpty() && isActivePlayWanted())
         }
         return b.build()
     }
@@ -2867,7 +2873,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun updatePip() {
         if (!pipSupported()) return
-        val wantAuto = currentView === userView && currentUrl.isNotEmpty() && isActivePlayWanted()
+        val wantAuto = ::userView.isInitialized && currentView === userView && currentUrl.isNotEmpty() && isActivePlayWanted()
         if (inPip || lastPipAutoEnter == wantAuto) return
         lastPipAutoEnter = wantAuto
         try {
