@@ -174,7 +174,6 @@ class MainActivity : AppCompatActivity() {
     private lateinit var formatBtn: TextView
     private lateinit var sourceBtn: TextView
     private lateinit var spinner: CircularProgressIndicator
-    private lateinit var seekFlash: TextView
 
     private lateinit var homeView: View
     private lateinit var homeCards: LinearLayout
@@ -1048,7 +1047,6 @@ class MainActivity : AppCompatActivity() {
     private fun isActivePlaying(): Boolean = if (activeEngineVlc) vlcEngine.isPlayingNow else player.isPlaying
     private fun isActivePlayWanted(): Boolean = if (activeEngineVlc) vlcEngine.wantsPlay else player.playWhenReady
     private fun isActiveBuffering(): Boolean = if (activeEngineVlc) vlcEngine.isBuffering else player.playbackState == Player.STATE_BUFFERING
-    private fun isActiveSeekable(): Boolean = if (activeEngineVlc) vlcEngine.isSeekable() else player.isCurrentMediaItemSeekable
     private fun isActiveEndedOrIdle(): Boolean = if (activeEngineVlc) {
         vlcEngine.isEndedOrError || (!vlcEngine.isPlayingNow && !vlcEngine.isBuffering && !vlcEngine.isSeekable())
     } else {
@@ -1084,13 +1082,13 @@ class MainActivity : AppCompatActivity() {
         val rf = DefaultRenderersFactory(this)
             .setEnableDecoderFallback(true)
             .forceEnableMediaCodecAsynchronousQueueing()
-        // Buffer bilanciato per HLS a finestra corta e flussi MPEG-TS live
+        // Buffer bilanciato per HLS a finestra corta e flussi MPEG-TS live ad alto bitrate
         val lc = DefaultLoadControl.Builder()
             .setBufferDurationsMs(
                 /* minBufferMs */ 15_000,
-                /* maxBufferMs */ 30_000,
-                /* bufferForPlaybackMs */ 2_000,
-                /* bufferForPlaybackAfterRebufferMs */ 3_000
+                /* maxBufferMs */ 35_000,
+                /* bufferForPlaybackMs */ 2_500,
+                /* bufferForPlaybackAfterRebufferMs */ 4_000
             )
             .setBackBuffer(5_000, false)
             .build()
@@ -1136,7 +1134,7 @@ class MainActivity : AppCompatActivity() {
         while (rebufferTimes.isNotEmpty() && now - rebufferTimes.first() > 35_000L) {
             rebufferTimes.removeFirst()
         }
-        if (rebufferTimes.size >= 4) {
+        if (rebufferTimes.size >= 3) {
             rebufferTimes.clear()
             handleStreamStutter()
         }
@@ -1148,7 +1146,7 @@ class MainActivity : AppCompatActivity() {
         if (buffering && currentUrl.isNotEmpty() && isActivePlayWanted()) {
             ui.removeCallbacks(clearErrorRun)
             ui.removeCallbacks(bufferingWatchdog)
-            ui.postDelayed(bufferingWatchdog, 14_000L)
+            ui.postDelayed(bufferingWatchdog, 9_000L)
             // Conta uno scatto solo se il buffering dura davvero almeno 1,5s (mai sui micro-caricamenti HLS/VLC)
             if (wasPlayingCurrentUrl) {
                 ui.removeCallbacks(stutterMarkRun)
@@ -1293,15 +1291,9 @@ class MainActivity : AppCompatActivity() {
         }
         spinner = CircularProgressIndicator(this).apply {
             isIndeterminate = true
+            setIndicatorColor(Color.WHITE)
+            trackColor = Color.argb(64, 255, 255, 255)
             visibility = View.GONE
-        }
-        seekFlash = tv("", 18f, white, true).apply {
-            visibility = View.GONE
-            setPadding(dp(16), dp(8), dp(16), dp(8))
-            background = GradientDrawable().apply {
-                cornerRadius = dp(20).toFloat()
-                setColor(0x80000000.toInt())
-            }
         }
         playerBox = Ratio(this).apply {
             setBackgroundColor(Color.BLACK)
@@ -1309,24 +1301,19 @@ class MainActivity : AppCompatActivity() {
             addView(vlcLayout, FrameLayout.LayoutParams(MATCH, MATCH))
             addView(controls, FrameLayout.LayoutParams(MATCH, MATCH))
             addView(spinner, FrameLayout.LayoutParams(WRAP, WRAP, Gravity.CENTER))
-            addView(seekFlash, FrameLayout.LayoutParams(WRAP, WRAP, Gravity.CENTER))
         }
 
-        // Tocco singolo: mostra/nasconde i controlli. Doppio tocco: -10 s / +10 s
+        // Tocco singolo istantaneo: mostra/nasconde i controlli (nessun +10s / -10s sugli eventi)
         val gd = GestureDetector(this, object : GestureDetector.SimpleOnGestureListener() {
             override fun onDown(e: MotionEvent) = true
-            override fun onSingleTapConfirmed(e: MotionEvent): Boolean {
+            override fun onSingleTapUp(e: MotionEvent): Boolean {
                 toggleControls()
-                return true
-            }
-            override fun onDoubleTap(e: MotionEvent): Boolean {
-                seekBy(if (e.x < playerBox.width / 2f) -10000L else 10000L)
                 return true
             }
         })
         playerBox.setOnTouchListener { _, e -> gd.onTouchEvent(e) }
 
-        // Telecomando: con il focus sul player, OK = play/pausa, ◀ ▶ = -10 s / +10 s (se il video è riavvolgibile)
+        // Telecomando: con il focus sul player, OK = play/pausa
         playerBox.isFocusable = true
         playerBox.setOnKeyListener { _, code, ev ->
             if (ev.action != KeyEvent.ACTION_DOWN) return@setOnKeyListener false
@@ -1336,25 +1323,17 @@ class MainActivity : AppCompatActivity() {
                     showControls()
                     true
                 }
-                KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT ->
-                    if (isActiveSeekable()) {
-                        seekBy(if (code == KeyEvent.KEYCODE_DPAD_LEFT) -10000L else 10000L)
-                        showControls()
-                        true
-                    } else false
                 else -> false
             }
         }
     }
 
-    // Tasti multimediali del telecomando (play/pausa, avanti, indietro) funzionano ovunque
+    // Tasti multimediali del telecomando (play/pausa) funzionano ovunque
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
         if (currentChannel != null) when (keyCode) {
             KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE -> { togglePlay(); showControls(); return true }
             KeyEvent.KEYCODE_MEDIA_PLAY -> { if (!isActivePlaying()) togglePlay(); return true }
             KeyEvent.KEYCODE_MEDIA_PAUSE -> { if (isActivePlaying()) togglePlay(); return true }
-            KeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> { seekBy(10000L); return true }
-            KeyEvent.KEYCODE_MEDIA_REWIND -> { seekBy(-10000L); return true }
         }
         return super.onKeyDown(keyCode, event)
     }
@@ -1742,18 +1721,6 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         }
-    }
-
-    private fun seekBy(ms: Long) {
-        if (!isActiveSeekable()) return
-        if (activeEngineVlc) vlcEngine.seekBy(ms)
-        else player.seekTo((player.currentPosition + ms).coerceAtLeast(0))
-        seekFlash.text = if (ms < 0) "−10 s" else "+10 s"
-        seekFlash.visibility = View.VISIBLE
-        (seekFlash.layoutParams as FrameLayout.LayoutParams).gravity =
-            Gravity.CENTER_VERTICAL or (if (ms < 0) Gravity.START else Gravity.END)
-        seekFlash.requestLayout()
-        ui.postDelayed({ seekFlash.visibility = View.GONE }, 600)
     }
 
     // Alcune playlist scrivono le intestazioni dopo l'indirizzo: "http://...|User-Agent=xxx&Referer=yyy".

@@ -1,5 +1,6 @@
 package it.mio.iptv
 
+import android.os.SystemClock
 import android.util.JsonReader
 import android.util.JsonToken
 import android.util.Log
@@ -17,7 +18,11 @@ import java.net.URLEncoder
 import java.text.Normalizer
 import java.util.Locale
 import java.util.concurrent.Callable
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.ExecutorCompletionService
 import java.util.concurrent.Executors
+import java.util.concurrent.Future
+import java.util.concurrent.TimeUnit
 import java.util.zip.GZIPInputStream
 
 /**
@@ -51,12 +56,24 @@ object VegetaPlaylists {
     private const val UA_XTREAM_DIRECT = "Mozilla/5.0 (compatible; VegetaTVCache/2.0)"
     private const val UA_PLAYER = "Mozilla/5.0 (Android TV; VegetaTV/1.0)"
 
-    private const val MAX_WORKING_SERVERS = 5
-    private const val MAX_DIRECT_CAT_CALLS = 25
-    private const val MAX_CHANNELS_PER_SERVER = 3500
-    private const val MAX_M3U_BYTES = 20L * 1024L * 1024L
-    private const val MAX_M3U_LINES = 250_000
-    private const val REFRESH_BUDGET_MS = 35_000L
+    private const val MAX_WORKING_SERVERS = 4
+    private const val MIN_FAST_SERVERS = 2
+    private const val MAX_CONCURRENT_SERVERS = 6
+    private const val MAX_PARALLEL_CAT_FALLBACK = 6
+    private const val MAX_CHANNELS_PER_SERVER = 3000
+    private const val MAX_M3U_BYTES = 6L * 1024L * 1024L
+    private const val MAX_M3U_LINES = 80_000
+
+    // Tempi stretti: avvio a freddo in ~3-7s e comunque mai oltre 14s duri
+    private const val REFRESH_BUDGET_MS = 14_000L
+    private const val FAST_EXIT_MS = 6_000L
+    private const val SINGLE_SERVER_EXIT_MS = 10_000L
+    private const val SERVER_DEADLINE_MS = 8_500L
+    private const val BOOT_CONNECT_MS = 4_000
+    private const val BOOT_READ_MS = 7_000
+    private const val API_CONNECT_MS = 3_500
+    private const val API_READ_MS = 5_500
+    private const val STREAMS_READ_MS = 7_500
 
     private const val FLAG_ITALY = "\uD83C\uDDEE\uD83C\uDDF9" // 🇮🇹
     private const val RI_START = 0x1F1E6 // Regional Indicator Symbol Letter A
@@ -92,6 +109,7 @@ object VegetaPlaylists {
     )
 
     private val refreshLock = Any()
+    private val activeConns = ConcurrentHashMap.newKeySet<HttpURLConnection>()
     @Volatile private var memCatalog: List<Channel>? = null
     @Volatile private var memServers: List<ServerInfo>? = null
     @Volatile private var memFetchedAt = 0L
@@ -210,7 +228,7 @@ object VegetaPlaylists {
             if (!force) {
                 memCatalog?.let { if (now2 - memFetchedAt < REFRESH_MS) return it }
             }
-            val startedAt = System.currentTimeMillis()
+            val startedMono = SystemClock.elapsedRealtime()
             val payload = fetchBootstrap()
             if (payload == null) {
                 val prev = cached(cacheDir)
@@ -231,42 +249,87 @@ object VegetaPlaylists {
                 return prev
             }
 
-            val updatedServers = ArrayList<ServerInfo>(italianServers.size)
+            val globalDeadline = startedMono + REFRESH_BUDGET_MS
+            val resultsByIdx = HashMap<Int, List<Channel>>()
             val collected = ArrayList<Channel>()
             var workingCount = 0
 
-            // Elabora i server italiani a piccoli blocchi in parallelo finché non ne trova fino a MAX_WORKING_SERVERS attivi
-            val batchSize = 3
+            // Lancia fino a MAX_CONCURRENT_SERVERS server italiani in parallelo e raccoglie subito i più veloci
             var cursor = 0
             while (cursor < italianServers.size && workingCount < MAX_WORKING_SERVERS) {
-                if (System.currentTimeMillis() - startedAt > REFRESH_BUDGET_MS && workingCount > 0) break
-                val end = minOf(cursor + batchSize, italianServers.size)
-                val batch = italianServers.subList(cursor, end)
-                val pool = Executors.newFixedThreadPool(batch.size)
-                val futures = batch.map { srv ->
-                    pool.submit(Callable { fetchServerChannels(srv) })
+                val remGlobal = globalDeadline - SystemClock.elapsedRealtime()
+                if (remGlobal < 1_200L) break
+                val end = minOf(cursor + MAX_CONCURRENT_SERVERS, italianServers.size)
+                val wave = italianServers.subList(cursor, end)
+                cursor = end
+
+                val pool = Executors.newFixedThreadPool(wave.size)
+                val ecs = ExecutorCompletionService<Pair<Int, List<Channel>>>(pool)
+                val futures = ArrayList<Future<Pair<Int, List<Channel>>>>(wave.size)
+                val waveDeadline = minOf(globalDeadline, SystemClock.elapsedRealtime() + SERVER_DEADLINE_MS)
+                for (srv in wave) {
+                    futures.add(ecs.submit(Callable {
+                        srv.index to fetchServerChannels(srv, waveDeadline)
+                    }))
                 }
-                for (i in batch.indices) {
-                    val srv = batch[i]
-                    val chs = try { futures[i].get() } catch (_: Exception) { emptyList() }
-                    val ok = chs.isNotEmpty()
-                    if (ok) {
+
+                var completed = 0
+                while (completed < wave.size) {
+                    val elapsed = SystemClock.elapsedRealtime() - startedMono
+                    if (workingCount >= MAX_WORKING_SERVERS) break
+                    if (workingCount >= MIN_FAST_SERVERS && elapsed >= FAST_EXIT_MS) break
+                    if (workingCount >= 1 && elapsed >= SINGLE_SERVER_EXIT_MS) break
+
+                    val waitMs = minOf(
+                        globalDeadline - SystemClock.elapsedRealtime(),
+                        waveDeadline - SystemClock.elapsedRealtime(),
+                        if (workingCount >= MIN_FAST_SERVERS) (FAST_EXIT_MS - elapsed).coerceAtLeast(150L)
+                        else if (workingCount >= 1) (SINGLE_SERVER_EXIT_MS - elapsed).coerceAtLeast(150L)
+                        else 2_000L
+                    )
+                    if (waitMs <= 0L) break
+
+                    val done = try {
+                        ecs.poll(waitMs, TimeUnit.MILLISECONDS)
+                    } catch (_: InterruptedException) {
+                        break
+                    } ?: continue
+
+                    completed++
+                    val pair = try { done.get() } catch (_: Exception) { null } ?: continue
+                    val (srvIdx, chs) = pair
+                    resultsByIdx[srvIdx] = chs
+                    if (chs.isNotEmpty()) {
                         workingCount++
                         collected.addAll(chs)
+                        // Pubblicazione immediata in memoria al primo server pronto: Eventi/Completa partono subito
+                        if (workingCount == 1) {
+                            memCatalog = MandraStreams.mergeChannels(collected)
+                        }
                     }
-                    updatedServers.add(srv.copy(working = ok, channelCount = chs.size))
                 }
-                pool.shutdown()
-                cursor = end
-            }
-            // Conserva anche gli eventuali server italiani rimanenti nell'elenco visibile in Admin
-            while (cursor < italianServers.size) {
-                updatedServers.add(italianServers[cursor++])
+
+                // Interrompe subito eventuali server lenti/morti ancora in corso
+                for (f in futures) {
+                    if (!f.isDone) f.cancel(true)
+                }
+                pool.shutdownNow()
+                abortActiveConnections()
+
+                val elapsedAfterWave = SystemClock.elapsedRealtime() - startedMono
+                if (workingCount >= MIN_FAST_SERVERS && elapsedAfterWave >= FAST_EXIT_MS) break
+                if (workingCount >= 1 && elapsedAfterWave >= SINGLE_SERVER_EXIT_MS) break
             }
 
+            val updatedServers = italianServers.map { srv ->
+                val chs = resultsByIdx[srv.index]
+                if (chs != null) srv.copy(working = chs.isNotEmpty(), channelCount = chs.size) else srv
+            }
+
+            val totalMs = SystemClock.elapsedRealtime() - startedMono
             Log.d(
                 TAG,
-                "Vegeta TV: ${allServers.size} server totali, ${italianServers.size} italiani, " +
+                "Vegeta TV (${totalMs}ms): ${allServers.size} server totali, ${italianServers.size} italiani, " +
                     "$workingCount attivi, ${collected.size} canali grezzi"
             )
 
@@ -289,6 +352,15 @@ object VegetaPlaylists {
             diag = "$workingCount/${italianServers.size} playlist italiane attive · ${merged.size} canali"
             saveCache(cacheDir, merged, updatedServers, payload.serversVersion)
             return merged
+        }
+    }
+
+    private fun abortActiveConnections() {
+        val it = activeConns.iterator()
+        while (it.hasNext()) {
+            val c = it.next()
+            it.remove()
+            try { c.disconnect() } catch (_: Exception) {}
         }
     }
 
@@ -332,7 +404,7 @@ object VegetaPlaylists {
             "Pragma" to "no-cache",
             "User-Agent" to UA_ANDROID
         )
-        val body = httpGetText(url, headers, 10_000, 25_000) ?: return null
+        val body = httpGetText(url, headers, BOOT_CONNECT_MS, BOOT_READ_MS) ?: return null
         return try {
             JSONObject(body.removePrefix("\uFEFF").trim())
         } catch (_: Exception) {
@@ -355,7 +427,7 @@ object VegetaPlaylists {
             "Cache-Control" to "no-cache",
             "User-Agent" to UA_ANDROID
         )
-        return httpGetText(resolved, headers, 10_000, 25_000)?.removePrefix("\uFEFF")?.takeIf { it.isNotBlank() }
+        return httpGetText(resolved, headers, BOOT_CONNECT_MS, BOOT_READ_MS)?.removePrefix("\uFEFF")?.takeIf { it.isNotBlank() }
     }
 
     private fun parseServersText(text: String): List<ServerInfo> {
@@ -449,30 +521,25 @@ object VegetaPlaylists {
 
     // ---------- 3) Caricamento canali da un singolo server (Xtream Live API + fallback M3U streaming) ----------
 
-    private fun fetchServerChannels(server: ServerInfo): List<Channel> {
+    private fun remainingMs(deadlineMs: Long): Long = deadlineMs - SystemClock.elapsedRealtime()
+
+    private fun fetchServerChannels(server: ServerInfo, deadlineMs: Long): List<Channel> {
+        if (Thread.currentThread().isInterrupted || remainingMs(deadlineMs) < 800L) return emptyList()
         val creds = parseXtreamCreds(server.url)
         if (creds != null) {
-            val fromApi = fetchXtreamItalianLive(creds, server.dedicatedItaly)
+            val fromApi = fetchXtreamItalianLive(creds, server.dedicatedItaly, deadlineMs)
             if (fromApi.isNotEmpty()) return fromApi
-            // Se player_api.php è disabilitato/bloccato, prova lo stream M3U di get.php
-            val candidates = buildList {
-                if (server.url.contains("get.php", ignoreCase = true)) {
-                    add(withXtreamM3uFormat(server.url, "m3u_plus", "m3u8"))
-                    if (server.url !in this) add(server.url)
-                } else {
-                    add(
-                        "${creds.baseUrl}/get.php?username=${encodeQuery(creds.username)}" +
-                            "&password=${encodeQuery(creds.password)}&type=m3u_plus&output=m3u8"
-                    )
-                }
+            if (Thread.currentThread().isInterrupted || remainingMs(deadlineMs) < 1_800L) return emptyList()
+            // Se player_api.php è disabilitato/bloccato, prova un solo stream M3U di get.php
+            val m3uUrl = if (server.url.contains("get.php", ignoreCase = true)) {
+                withXtreamM3uFormat(server.url, "m3u_plus", "m3u8")
+            } else {
+                "${creds.baseUrl}/get.php?username=${encodeQuery(creds.username)}" +
+                    "&password=${encodeQuery(creds.password)}&type=m3u_plus&output=m3u8"
             }
-            for (u in candidates) {
-                val fromM3u = fetchM3uItalianLive(u, server.dedicatedItaly)
-                if (fromM3u.isNotEmpty()) return fromM3u
-            }
-            return emptyList()
+            return fetchM3uItalianLive(m3uUrl, server.dedicatedItaly, deadlineMs)
         }
-        return fetchM3uItalianLive(server.url, server.dedicatedItaly)
+        return fetchM3uItalianLive(server.url, server.dedicatedItaly, deadlineMs)
     }
 
     private fun parseXtreamCreds(rawUrl: String): XtreamCreds? {
@@ -501,62 +568,109 @@ object VegetaPlaylists {
         }
     }
 
-    private fun fetchXtreamItalianLive(creds: XtreamCreds, dedicatedItaly: Boolean): List<Channel> {
+    private fun categoryPriority(name: String): Int {
+        val n = normalizeForMatch(name)
+        return when {
+            "dazn" in n || "sport" in n || "calcio" in n || "serie a" in n || "champions" in n -> 0
+            "sky" in n || "prime" in n || "now" in n || "eurosport" in n -> 1
+            "general" in n || "nazional" in n || "rai" in n || "mediaset" in n || "digitale" in n || "dtt" in n -> 2
+            "cinema" in n || "intratten" in n || "doc" in n -> 3
+            else -> 4
+        }
+    }
+
+    private fun fetchXtreamItalianLive(creds: XtreamCreds, dedicatedItaly: Boolean, deadlineMs: Long): List<Channel> {
+        if (Thread.currentThread().isInterrupted || remainingMs(deadlineMs) < 800L) return emptyList()
         var useCacheProxy = true
-        val catsRes = fetchXtreamCategories(creds, tryProxy = true)
+        val catsRes = fetchXtreamCategories(creds, tryProxy = true, deadlineMs = deadlineMs)
         if (catsRes.second) useCacheProxy = false
         val cats = catsRes.first
         val selectedCats = selectItalianCategories(cats, dedicatedItaly)
         val catNames = selectedCats.associate { it.id to it.name }
 
-        // Se conosciamo le categorie ma nessuna è italiana (server estero), evita di scaricare canali inutili
+        // Se conosciamo le categorie ma nessuna è italiana (server estero), scarta subito il server
         if (cats.isNotEmpty() && selectedCats.isEmpty()) return emptyList()
+        if (Thread.currentThread().isInterrupted || remainingMs(deadlineMs) < 800L) return emptyList()
 
-        val out = ArrayList<Channel>()
-        if (selectedCats.isNotEmpty() && selectedCats.size <= MAX_DIRECT_CAT_CALLS) {
-            for (cat in selectedCats) {
-                if (out.size >= MAX_CHANNELS_PER_SERVER) break
-                val batch = fetchXtreamLiveStreams(
-                    creds = creds,
-                    categoryId = cat.id,
-                    allowedCatNames = catNames,
-                    dedicatedItaly = dedicatedItaly,
-                    tryProxy = useCacheProxy,
-                    onProxyFailed = { useCacheProxy = false },
-                    limit = MAX_CHANNELS_PER_SERVER - out.size
-                )
-                out.addAll(batch)
-            }
-            if (out.isNotEmpty()) return out
-        }
-
-        // Fallback streaming su tutti i live (senza category_id) filtrando in O(1) RAM per category_id / nome italiano
-        return fetchXtreamLiveStreams(
+        // 1) Fast path: 1 SOLA chiamata streaming gzip `get_live_streams` (O(1) RAM via JsonReader),
+        //    filtrando al volo per category_id italiani (evita decine di round-trip sequenziali!)
+        val allInOne = fetchXtreamLiveStreams(
             creds = creds,
             categoryId = null,
             allowedCatNames = catNames,
             dedicatedItaly = dedicatedItaly,
             tryProxy = useCacheProxy,
             onProxyFailed = { useCacheProxy = false },
-            limit = MAX_CHANNELS_PER_SERVER
+            limit = MAX_CHANNELS_PER_SERVER,
+            deadlineMs = deadlineMs
         )
+        if (allInOne.isNotEmpty()) return allInOne
+
+        // 2) Fallback: se il server blocca `get_live_streams` globale ma ha categorie italiane,
+        //    scarica fino a MAX_PARALLEL_CAT_FALLBACK categorie prioritarie IN PARALLELO entro la deadline
+        if (selectedCats.isEmpty() || Thread.currentThread().isInterrupted || remainingMs(deadlineMs) < 1_500L) {
+            return emptyList()
+        }
+        val topCats = selectedCats.sortedBy { categoryPriority(it.name) }.take(MAX_PARALLEL_CAT_FALLBACK)
+        val catPool = Executors.newFixedThreadPool(minOf(topCats.size, 4))
+        val out = ArrayList<Channel>()
+        try {
+            val futs = topCats.map { cat ->
+                catPool.submit(Callable {
+                    fetchXtreamLiveStreams(
+                        creds = creds,
+                        categoryId = cat.id,
+                        allowedCatNames = catNames,
+                        dedicatedItaly = dedicatedItaly,
+                        tryProxy = useCacheProxy,
+                        onProxyFailed = { useCacheProxy = false },
+                        limit = MAX_CHANNELS_PER_SERVER / topCats.size.coerceAtLeast(1),
+                        deadlineMs = deadlineMs
+                    )
+                })
+            }
+            for (f in futs) {
+                val rem = remainingMs(deadlineMs)
+                if (rem <= 0L) {
+                    f.cancel(true)
+                    continue
+                }
+                val batch = try { f.get(rem, TimeUnit.MILLISECONDS) } catch (_: Exception) {
+                    f.cancel(true)
+                    emptyList()
+                }
+                out.addAll(batch)
+                if (out.size >= MAX_CHANNELS_PER_SERVER) break
+            }
+        } finally {
+            catPool.shutdownNow()
+        }
+        return out
     }
 
     /** Restituisce (categorie, proxyFailed). */
-    private fun fetchXtreamCategories(creds: XtreamCreds, tryProxy: Boolean): Pair<List<XtreamCat>, Boolean> {
+    private fun fetchXtreamCategories(
+        creds: XtreamCreds,
+        tryProxy: Boolean,
+        deadlineMs: Long
+    ): Pair<List<XtreamCat>, Boolean> {
         var proxyFailed = false
-        if (tryProxy) {
-            val proxyBody = postXtreamCacheText(creds, "get_live_categories", emptyMap(), 8_000, 15_000)
+        if (tryProxy && remainingMs(deadlineMs) >= 800L) {
+            val proxyBody = postXtreamCacheText(creds, "get_live_categories", emptyMap(), API_CONNECT_MS, API_READ_MS, deadlineMs)
             val parsed = parseCategoriesJson(proxyBody)
             if (parsed.isNotEmpty()) return parsed to false
             proxyFailed = true
+        }
+        if (Thread.currentThread().isInterrupted || remainingMs(deadlineMs) < 800L) {
+            return emptyList<XtreamCat>() to proxyFailed
         }
         val directUrl = buildPlayerApiUrl(creds, "get_live_categories", emptyMap())
         val directBody = httpGetText(
             directUrl,
             mapOf("User-Agent" to UA_XTREAM_DIRECT, "Accept" to "application/json,text/plain,*/*", "Accept-Encoding" to "gzip"),
-            8_000,
-            18_000
+            API_CONNECT_MS,
+            API_READ_MS,
+            deadlineMs
         )
         return parseCategoriesJson(directBody) to proxyFailed
     }
@@ -598,17 +712,19 @@ object VegetaPlaylists {
         dedicatedItaly: Boolean,
         tryProxy: Boolean,
         onProxyFailed: () -> Unit,
-        limit: Int
+        limit: Int,
+        deadlineMs: Long
     ): List<Channel> {
-        if (limit <= 0) return emptyList()
+        if (limit <= 0 || Thread.currentThread().isInterrupted || remainingMs(deadlineMs) < 800L) return emptyList()
         val extra = if (!categoryId.isNullOrBlank()) mapOf("category_id" to categoryId) else emptyMap()
         if (tryProxy) {
-            val viaProxy = openXtreamCacheStream(creds, "get_live_streams", extra, 8_000, 20_000) { stream ->
-                parseXtreamLiveReader(stream, creds, categoryId, allowedCatNames, dedicatedItaly, limit)
+            val viaProxy = openXtreamCacheStream(creds, "get_live_streams", extra, API_CONNECT_MS, STREAMS_READ_MS, deadlineMs) { stream ->
+                parseXtreamLiveReader(stream, creds, categoryId, allowedCatNames, dedicatedItaly, limit, deadlineMs)
             }
             if (viaProxy != null && viaProxy.isNotEmpty()) return viaProxy
             if (viaProxy == null) onProxyFailed()
         }
+        if (Thread.currentThread().isInterrupted || remainingMs(deadlineMs) < 800L) return emptyList()
         val directUrl = buildPlayerApiUrl(creds, "get_live_streams", extra)
         val headers = mapOf(
             "User-Agent" to UA_XTREAM_DIRECT,
@@ -616,8 +732,8 @@ object VegetaPlaylists {
             "Accept-Encoding" to "gzip",
             "Cache-Control" to "no-cache"
         )
-        return openGetStream(directUrl, headers, 8_000, 22_000) { stream ->
-            parseXtreamLiveReader(stream, creds, categoryId, allowedCatNames, dedicatedItaly, limit)
+        return openGetStream(directUrl, headers, API_CONNECT_MS, STREAMS_READ_MS, deadlineMs) { stream ->
+            parseXtreamLiveReader(stream, creds, categoryId, allowedCatNames, dedicatedItaly, limit, deadlineMs)
         } ?: emptyList()
     }
 
@@ -627,7 +743,8 @@ object VegetaPlaylists {
         forcedCategoryId: String?,
         allowedCatNames: Map<String, String>,
         dedicatedItaly: Boolean,
-        limit: Int
+        limit: Int,
+        deadlineMs: Long
     ): List<Channel> {
         val br = BufferedReader(InputStreamReader(input, Charsets.UTF_8), 16 * 1024)
         br.mark(2)
@@ -650,18 +767,22 @@ object VegetaPlaylists {
                 JsonToken.BEGIN_ARRAY -> {
                     readLiveArray(
                         reader, livePrefix, forcedCategoryId, allowedCatNames, dedicatedItaly,
-                        limit, explicitMatches, genericMatches
+                        limit, deadlineMs, explicitMatches, genericMatches
                     ) { sawForeign = true }
                 }
                 JsonToken.BEGIN_OBJECT -> {
                     reader.beginObject()
                     var stoppedEarly = false
                     while (reader.hasNext()) {
+                        if (Thread.currentThread().isInterrupted || SystemClock.elapsedRealtime() > deadlineMs) {
+                            stoppedEarly = true
+                            break
+                        }
                         val key = reader.nextName()
                         if (key in jsonArrayWrapperKeys && reader.peek() == JsonToken.BEGIN_ARRAY) {
                             stoppedEarly = readLiveArray(
                                 reader, livePrefix, forcedCategoryId, allowedCatNames, dedicatedItaly,
-                                limit, explicitMatches, genericMatches
+                                limit, deadlineMs, explicitMatches, genericMatches
                             ) { sawForeign = true }
                             if (stoppedEarly) break
                         } else {
@@ -691,12 +812,17 @@ object VegetaPlaylists {
         allowedCatNames: Map<String, String>,
         dedicatedItaly: Boolean,
         limit: Int,
+        deadlineMs: Long,
         explicitOut: MutableList<Channel>,
         genericOut: MutableList<Channel>,
         onForeign: () -> Unit
     ): Boolean {
         reader.beginArray()
+        var itemsSeen = 0
         while (reader.hasNext()) {
+            if ((++itemsSeen and 127) == 0 && (Thread.currentThread().isInterrupted || SystemClock.elapsedRealtime() > deadlineMs)) {
+                return true
+            }
             if (reader.peek() != JsonToken.BEGIN_OBJECT) {
                 reader.skipValue()
                 continue
@@ -772,19 +898,20 @@ object VegetaPlaylists {
 
     // ---------- 4) Parser streaming M3U (per playlist dirette o fallback get.php) ----------
 
-    private fun fetchM3uItalianLive(url: String, dedicatedItaly: Boolean): List<Channel> {
+    private fun fetchM3uItalianLive(url: String, dedicatedItaly: Boolean, deadlineMs: Long): List<Channel> {
+        if (Thread.currentThread().isInterrupted || remainingMs(deadlineMs) < 1_000L) return emptyList()
         val headers = mapOf(
             "User-Agent" to UA_PLAYER,
             "Accept" to "*/*",
             "Accept-Encoding" to "gzip",
             "Cache-Control" to "no-cache"
         )
-        return openGetStream(url, headers, 10_000, 25_000) { rawStream ->
-            parseM3uStream(LimitedInputStream(rawStream, MAX_M3U_BYTES), dedicatedItaly)
+        return openGetStream(url, headers, API_CONNECT_MS, STREAMS_READ_MS, deadlineMs) { rawStream ->
+            parseM3uStream(LimitedInputStream(rawStream, MAX_M3U_BYTES), dedicatedItaly, deadlineMs)
         } ?: emptyList()
     }
 
-    private fun parseM3uStream(input: InputStream, dedicatedItaly: Boolean): List<Channel> {
+    private fun parseM3uStream(input: InputStream, dedicatedItaly: Boolean, deadlineMs: Long): List<Channel> {
         val explicitOut = ArrayList<Channel>()
         val genericOut = ArrayList<Channel>()
         var sawForeign = false
@@ -799,6 +926,9 @@ object VegetaPlaylists {
 
         BufferedReader(InputStreamReader(input, Charsets.UTF_8), 16 * 1024).use { br ->
             while (linesRead < MAX_M3U_LINES) {
+                if ((linesRead and 255) == 0 && (Thread.currentThread().isInterrupted || SystemClock.elapsedRealtime() > deadlineMs)) {
+                    break
+                }
                 val raw = br.readLine() ?: break
                 linesRead++
                 val l = raw.trim().removePrefix("\uFEFF")
@@ -1129,34 +1259,49 @@ object VegetaPlaylists {
         return if (enc.contains("gzip", ignoreCase = true)) GZIPInputStream(raw) else raw
     }
 
-    private fun httpGetText(url: String, headers: Map<String, String>, connectMs: Int, readMs: Int): String? =
-        openGetStream(url, headers, connectMs, readMs) { stream ->
-            BufferedReader(InputStreamReader(stream, Charsets.UTF_8), 8192).use { it.readText() }
-        }
+    private fun httpGetText(
+        url: String,
+        headers: Map<String, String>,
+        connectMs: Int,
+        readMs: Int,
+        deadlineMs: Long = Long.MAX_VALUE
+    ): String? = openGetStream(url, headers, connectMs, readMs, deadlineMs) { stream ->
+        BufferedReader(InputStreamReader(stream, Charsets.UTF_8), 8192).use { it.readText() }
+    }
 
     private fun <T> openGetStream(
         url: String,
         headers: Map<String, String>,
         connectMs: Int,
         readMs: Int,
+        deadlineMs: Long = Long.MAX_VALUE,
         consumer: (InputStream) -> T
     ): T? {
+        if (Thread.currentThread().isInterrupted) return null
+        val rem = if (deadlineMs == Long.MAX_VALUE) Long.MAX_VALUE else deadlineMs - SystemClock.elapsedRealtime()
+        if (rem < 600L) return null
+        val effConnect = minOf(connectMs.toLong(), rem).toInt().coerceAtLeast(600)
+        val effRead = minOf(readMs.toLong(), rem).toInt().coerceAtLeast(600)
         var conn: HttpURLConnection? = null
         return try {
             conn = (URL(url).openConnection() as HttpURLConnection).apply {
                 requestMethod = "GET"
-                connectTimeout = connectMs
-                readTimeout = readMs
+                connectTimeout = effConnect
+                readTimeout = effRead
                 useCaches = false
                 instanceFollowRedirects = true
                 headers.forEach { (k, v) -> setRequestProperty(k, v) }
             }
+            activeConns.add(conn)
             if (conn.responseCode !in 200..299) null
             else openDecodedStream(conn).use(consumer)
         } catch (_: Exception) {
             null
         } finally {
-            conn?.disconnect()
+            conn?.let {
+                activeConns.remove(it)
+                try { it.disconnect() } catch (_: Exception) {}
+            }
         }
     }
 
@@ -1165,8 +1310,9 @@ object VegetaPlaylists {
         action: String,
         extra: Map<String, String>,
         connectMs: Int,
-        readMs: Int
-    ): String? = openXtreamCacheStream(creds, action, extra, connectMs, readMs) { stream ->
+        readMs: Int,
+        deadlineMs: Long = Long.MAX_VALUE
+    ): String? = openXtreamCacheStream(creds, action, extra, connectMs, readMs, deadlineMs) { stream ->
         BufferedReader(InputStreamReader(stream, Charsets.UTF_8), 8192).use { it.readText() }
     }
 
@@ -1176,8 +1322,14 @@ object VegetaPlaylists {
         extra: Map<String, String>,
         connectMs: Int,
         readMs: Int,
+        deadlineMs: Long = Long.MAX_VALUE,
         consumer: (InputStream) -> T
     ): T? {
+        if (Thread.currentThread().isInterrupted) return null
+        val rem = if (deadlineMs == Long.MAX_VALUE) Long.MAX_VALUE else deadlineMs - SystemClock.elapsedRealtime()
+        if (rem < 600L) return null
+        val effConnect = minOf(connectMs.toLong(), rem).toInt().coerceAtLeast(600)
+        val effRead = minOf(readMs.toLong(), rem).toInt().coerceAtLeast(600)
         var conn: HttpURLConnection? = null
         return try {
             val payload = JSONObject()
@@ -1191,8 +1343,8 @@ object VegetaPlaylists {
             val bytes = payload.toString().toByteArray(Charsets.UTF_8)
             conn = (URL(XTREAM_CACHE_URL).openConnection() as HttpURLConnection).apply {
                 requestMethod = "POST"
-                connectTimeout = connectMs
-                readTimeout = readMs
+                connectTimeout = effConnect
+                readTimeout = effRead
                 useCaches = false
                 instanceFollowRedirects = true
                 doOutput = true
@@ -1204,13 +1356,17 @@ object VegetaPlaylists {
                 setRequestProperty("User-Agent", UA_ANDROID)
                 setFixedLengthStreamingMode(bytes.size)
             }
+            activeConns.add(conn)
             conn.outputStream.use { it.write(bytes) }
             if (conn.responseCode !in 200..299) null
             else openDecodedStream(conn).use(consumer)
         } catch (_: Exception) {
             null
         } finally {
-            conn?.disconnect()
+            conn?.let {
+                activeConns.remove(it)
+                try { it.disconnect() } catch (_: Exception) {}
+            }
         }
     }
 

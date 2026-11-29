@@ -56,9 +56,9 @@ class LiveStreamProxy {
         private const val MAX_DROP_BYTES_ON_RECONNECT = 24L * 1024L * 1024L
 
         private const val MAX_RES_MAP = 512
-        private const val MAX_SEG_CACHE_ITEMS = 6
-        private const val MAX_SEG_CACHE_BYTES = 12 * 1024 * 1024
-        private const val MAX_CACHEABLE_SEG_BYTES = 4 * 1024 * 1024
+        private const val MAX_SEG_CACHE_ITEMS = 10
+        private const val MAX_SEG_CACHE_BYTES = 20 * 1024 * 1024
+        private const val MAX_CACHEABLE_SEG_BYTES = 6 * 1024 * 1024
 
         private val VOD_EXTS = setOf(".mp4", ".mkv", ".avi", ".mov", ".webm", ".flv", ".m4v", ".mp3", ".aac", ".mpd")
         private val BYPASS_HOSTS = listOf("mediaset.net", "rai.it", "raiplay", "akamaized.net", "cloudfront.net", "sky.it")
@@ -132,12 +132,21 @@ class LiveStreamProxy {
             var p = pos + 9 + pesHdrLen
             val end = off + TS_PACKET_SIZE - 4
             while (p <= end) {
-                if (buf[p].toInt() == 0 && buf[p + 1].toInt() == 0 && buf[p + 2].toInt() == 1) {
-                    val b = buf[p + 3].toInt() and 0xFF
-                    val h264Nal = b and 0x1F
-                    val hevcNal = (b ushr 1) and 0x3F
-                    if (h264Nal == 5 || h264Nal == 7 || hevcNal in 19..21 || hevcNal == 32) return true
-                    p += 3
+                if (buf[p].toInt() == 0 && buf[p + 1].toInt() == 0) {
+                    val nalPos = when {
+                        buf[p + 2].toInt() == 1 -> p + 3
+                        p + 4 < off + TS_PACKET_SIZE && buf[p + 2].toInt() == 0 && buf[p + 3].toInt() == 1 -> p + 4
+                        else -> -1
+                    }
+                    if (nalPos > 0 && nalPos < off + TS_PACKET_SIZE) {
+                        val b = buf[nalPos].toInt() and 0xFF
+                        val h264Nal = b and 0x1F
+                        val hevcNal = (b ushr 1) and 0x3F
+                        if (h264Nal == 5 || h264Nal == 7 || hevcNal in 19..21 || hevcNal == 32 || hevcNal == 33) {
+                            return true
+                        }
+                        p = nalPos
+                    }
                 }
                 p++
             }
@@ -369,6 +378,13 @@ class LiveStreamProxy {
         private val cacheLock = Any()
         private val segCache = LinkedHashMap<String, CachedSeg>(16, 0.75f, true)
         private var segCacheBytes = 0
+        private val activeSegmentDownloads = AtomicInteger(0)
+        @Volatile private var deliveredFirstSegment = false
+        @Volatile private var prefetchConn: HttpURLConnection? = null
+        private val inFlightPrefetch = ConcurrentHashMap<String, CountDownLatch>()
+        private val prefetchExec = Executors.newSingleThreadExecutor { r ->
+            Thread(r, "pez8-hls-pf-$id").apply { isDaemon = true }
+        }
 
         override fun start() {
             tracks["root"] = TrackState(entryUrl)
@@ -376,9 +392,70 @@ class LiveStreamProxy {
 
         override fun stop() {
             stopped = true
+            try { prefetchConn?.disconnect() } catch (_: Throwable) {}
+            prefetchConn = null
+            prefetchExec.shutdownNow()
+            for (latch in inFlightPrefetch.values) latch.countDown()
+            inFlightPrefetch.clear()
             synchronized(cacheLock) {
                 segCache.clear()
                 segCacheBytes = 0
+            }
+        }
+
+        private fun schedulePrefetch(url: String) {
+            if (stopped || !deliveredFirstSegment || getCachedSeg(url) != null) return
+            if (inFlightPrefetch.containsKey(url)) return
+            try {
+                prefetchExec.execute {
+                    if (stopped || getCachedSeg(url) != null || activeSegmentDownloads.get() > 0) return@execute
+                    val latch = CountDownLatch(1)
+                    if (inFlightPrefetch.putIfAbsent(url, latch) != null) return@execute
+                    var conn: HttpURLConnection? = null
+                    try {
+                        val resp = openFollowingRedirects(
+                            startUrl = url,
+                            ua = curUa,
+                            headers = headers,
+                            cookies = cookies,
+                            connectMs = 4_000,
+                            readMs = 9_000,
+                            accept = "*/*",
+                            acceptEncoding = "identity"
+                        ) ?: return@execute
+                        conn = resp.conn
+                        prefetchConn = conn
+                        if (resp.code !in 200..299) return@execute
+                        val ct = conn.contentType ?: "video/mp2t"
+                        val baos = ByteArrayOutputStream(256 * 1024)
+                        val buf = ByteArray(32 * 1024)
+                        var firstChecked = false
+                        var total = 0
+                        conn.inputStream.use { inp ->
+                            while (!stopped) {
+                                val n = inp.read(buf)
+                                if (n <= 0) break
+                                if (!firstChecked) {
+                                    firstChecked = true
+                                    if (looksLikeHtml(buf, n)) return@execute
+                                }
+                                total += n
+                                if (total > MAX_CACHEABLE_SEG_BYTES) return@execute
+                                baos.write(buf, 0, n)
+                            }
+                        }
+                        if (!stopped && total > 0) {
+                            putCachedSeg(url, CachedSeg(baos.toByteArray(), ct))
+                        }
+                    } catch (_: Throwable) {
+                    } finally {
+                        if (prefetchConn === conn) prefetchConn = null
+                        try { conn?.disconnect() } catch (_: Throwable) {}
+                        inFlightPrefetch.remove(url, latch)
+                        latch.countDown()
+                    }
+                }
+            } catch (_: Throwable) {
             }
         }
 
@@ -682,7 +759,7 @@ class LiveStreamProxy {
 
                     if (!advanced && !parsed.isVod) {
                         val staleMs = now - st.lastAdvancedAt
-                        val staleTrigger = maxOf(7_000L, (st.lastTargetDurationSec * 1500L))
+                        val staleTrigger = maxOf(10_000L, (st.lastTargetDurationSec * 1800L))
                         if (staleMs >= staleTrigger && !tryRoot) {
                             try { cookies.cookieStore.removeAll() } catch (_: Throwable) {}
                             rotateUa()
@@ -690,7 +767,7 @@ class LiveStreamProxy {
                             st.activeUrl = st.upstreamUrl
                             continue
                         }
-                        if (staleMs > 20_000L) {
+                        if (staleMs > 24_000L) {
                             return 503 to null
                         }
                     } else {
@@ -715,6 +792,9 @@ class LiveStreamProxy {
                     }
                     st.latestSeqMap = seqMap
                     st.latestNameMap = nameMap
+                    if (!parsed.isVod && advanced && parsed.segUrls.isNotEmpty()) {
+                        schedulePrefetch(parsed.segUrls.last())
+                    }
                     return 200 to parsed.rewrittenBytes
                 }
                 return lastCode to null
@@ -737,123 +817,154 @@ class LiveStreamProxy {
 
             if (canUseCache) {
                 getCachedSeg(entry.upstreamUrl)?.let { cached ->
+                    deliveredFirstSegment = true
                     writeBinaryResponse(out, 200, cached.contentType, cached.bytes)
                     return
                 }
+                // Se il prefetch in background sta già scaricando esattamente questo segmento,
+                // attendi il completamento invece di aprire una seconda connessione verso il server.
+                inFlightPrefetch[entry.upstreamUrl]?.let { latch ->
+                    try { latch.await(6, TimeUnit.SECONDS) } catch (_: InterruptedException) {}
+                    if (stopped) return
+                    getCachedSeg(entry.upstreamUrl)?.let { cached ->
+                        deliveredFirstSegment = true
+                        writeBinaryResponse(out, 200, cached.contentType, cached.bytes)
+                        return
+                    }
+                }
             }
 
-            var targetUrl = entry.upstreamUrl
-            for (attempt in 0..1) {
-                if (stopped) return
-                val extra = if (!rangeHdr.isNullOrEmpty()) mapOf("Range" to rangeHdr) else emptyMap()
-                val resp = openFollowingRedirects(
-                    startUrl = targetUrl,
-                    ua = curUa,
-                    headers = headers,
-                    cookies = cookies,
-                    connectMs = 5_000,
-                    readMs = 10_000,
-                    accept = "*/*",
-                    acceptEncoding = "identity",
-                    extraReqHeaders = extra
-                )
-                if (resp == null) {
-                    if (attempt == 0 && entry.isSegment) {
-                        val alt = tryRecoverSegmentUrl(entry)
-                        if (alt != null) { targetUrl = alt; continue }
-                    }
-                    writeSimple(out, 502, "Bad Gateway")
-                    return
-                }
-                try {
-                    val code = resp.code
-                    if (code !in 200..299) {
-                        if (attempt == 0 && entry.isSegment && code in listOf(401, 403, 404, 410, 429, 509)) {
-                            if (code in listOf(403, 429, 509)) rotateUa()
+            if (entry.isSegment) activeSegmentDownloads.incrementAndGet()
+            try {
+                var targetUrl = entry.upstreamUrl
+                for (attempt in 0..1) {
+                    if (stopped) return
+                    val extra = if (!rangeHdr.isNullOrEmpty()) mapOf("Range" to rangeHdr) else emptyMap()
+                    val resp = openFollowingRedirects(
+                        startUrl = targetUrl,
+                        ua = curUa,
+                        headers = headers,
+                        cookies = cookies,
+                        connectMs = 5_000,
+                        readMs = 12_000,
+                        accept = "*/*",
+                        acceptEncoding = "identity",
+                        extraReqHeaders = extra
+                    )
+                    if (resp == null) {
+                        if (attempt == 0 && entry.isSegment) {
+                            rotateUa()
                             val alt = tryRecoverSegmentUrl(entry)
-                            if (alt != null) {
-                                targetUrl = alt
-                                continue
-                            }
+                            if (alt != null) targetUrl = alt
+                            try { Thread.sleep(250L) } catch (_: InterruptedException) { return }
+                            continue
                         }
-                        writeSimple(out, if (code in 400..599) code else 502, statusMessage(code))
+                        writeSimple(out, 502, "Bad Gateway")
                         return
                     }
-
-                    val ct = resp.conn.contentType ?: if (entry.isSegment) "video/mp2t" else "application/octet-stream"
-                    val contentRange = resp.conn.getHeaderField("Content-Range")
-                    val acceptRanges = resp.conn.getHeaderField("Accept-Ranges")
-                    val contentLen = resp.conn.contentLengthLong
-
-                    if (method.equals("HEAD", ignoreCase = true)) {
-                        val sb = StringBuilder(256)
-                        sb.append("HTTP/1.1 ").append(code).append(' ').append(statusMessage(code)).append("\r\n")
-                        sb.append("Content-Type: ").append(ct).append("\r\n")
-                        if (contentLen >= 0L) sb.append("Content-Length: ").append(contentLen).append("\r\n")
-                        if (!contentRange.isNullOrEmpty()) sb.append("Content-Range: ").append(contentRange).append("\r\n")
-                        if (!acceptRanges.isNullOrEmpty()) sb.append("Accept-Ranges: ").append(acceptRanges).append("\r\n")
-                        sb.append("Cache-Control: no-store\r\nConnection: close\r\n\r\n")
-                        out.write(sb.toString().toByteArray(Charsets.US_ASCII))
-                        out.flush()
-                        return
-                    }
-
-                    // Leggi il primo blocco prima di inviare HTTP 200 così possiamo respingere eventuali HTML-200
-                    val firstBuf = ByteArray(16 * 1024)
-                    resp.conn.inputStream.use { inp ->
-                        val firstRead = inp.read(firstBuf)
-                        if (firstRead <= 0) {
-                            writeSimple(out, 502, "Empty Upstream")
-                            return
-                        }
-                        if (entry.isSegment && looksLikeHtml(firstBuf, firstRead)) {
-                            if (attempt == 0) {
-                                rotateUa()
+                    try {
+                        val code = resp.code
+                        if (code !in 200..299) {
+                            if (attempt == 0 && entry.isSegment &&
+                                code in listOf(401, 403, 404, 410, 429, 500, 502, 503, 504, 509)
+                            ) {
+                                if (code in listOf(403, 429, 509)) rotateUa()
                                 val alt = tryRecoverSegmentUrl(entry)
-                                if (alt != null) { targetUrl = alt; return@use }
+                                if (alt != null) {
+                                    targetUrl = alt
+                                    continue
+                                }
+                                if (code in listOf(403, 429, 500, 502, 503, 504, 509)) {
+                                    try { Thread.sleep(250L) } catch (_: InterruptedException) { return }
+                                    continue
+                                }
                             }
-                            writeSimple(out, 502, "Invalid Segment")
+                            writeSimple(out, if (code in 400..599) code else 502, statusMessage(code))
                             return
                         }
 
-                        val sb = StringBuilder(256)
-                        sb.append("HTTP/1.1 ").append(code).append(' ').append(statusMessage(code)).append("\r\n")
-                        sb.append("Content-Type: ").append(ct).append("\r\n")
-                        if (contentLen >= 0L) sb.append("Content-Length: ").append(contentLen).append("\r\n")
-                        if (!contentRange.isNullOrEmpty()) sb.append("Content-Range: ").append(contentRange).append("\r\n")
-                        if (!acceptRanges.isNullOrEmpty()) sb.append("Accept-Ranges: ").append(acceptRanges).append("\r\n")
-                        sb.append("Cache-Control: no-store\r\nConnection: close\r\n\r\n")
-                        out.write(sb.toString().toByteArray(Charsets.US_ASCII))
-                        out.write(firstBuf, 0, firstRead)
+                        val ct = resp.conn.contentType ?: if (entry.isSegment) "video/mp2t" else "application/octet-stream"
+                        val contentRange = resp.conn.getHeaderField("Content-Range")
+                        val acceptRanges = resp.conn.getHeaderField("Accept-Ranges")
+                        val contentLen = resp.conn.contentLengthLong
 
-                        val cacheBuf = if (canUseCache) ByteArrayOutputStream(maxOf(firstRead, 128 * 1024)).apply {
-                            write(firstBuf, 0, firstRead)
-                        } else null
-                        var cacheOverflow = false
-                        var total = firstRead
+                        if (method.equals("HEAD", ignoreCase = true)) {
+                            val sb = StringBuilder(256)
+                            sb.append("HTTP/1.1 ").append(code).append(' ').append(statusMessage(code)).append("\r\n")
+                            sb.append("Content-Type: ").append(ct).append("\r\n")
+                            if (contentLen >= 0L) sb.append("Content-Length: ").append(contentLen).append("\r\n")
+                            if (!contentRange.isNullOrEmpty()) sb.append("Content-Range: ").append(contentRange).append("\r\n")
+                            if (!acceptRanges.isNullOrEmpty()) sb.append("Accept-Ranges: ").append(acceptRanges).append("\r\n")
+                            sb.append("Cache-Control: no-store\r\nConnection: close\r\n\r\n")
+                            out.write(sb.toString().toByteArray(Charsets.US_ASCII))
+                            out.flush()
+                            return
+                        }
 
-                        val buf = ByteArray(32 * 1024)
-                        while (!stopped) {
-                            val n = inp.read(buf)
-                            if (n <= 0) break
-                            out.write(buf, 0, n)
-                            total += n
-                            if (cacheBuf != null && !cacheOverflow) {
-                                if (total <= MAX_CACHEABLE_SEG_BYTES) cacheBuf.write(buf, 0, n)
-                                else cacheOverflow = true
+                        // Leggi il primo blocco prima di inviare HTTP 200 così possiamo respingere eventuali HTML-200
+                        val firstBuf = ByteArray(16 * 1024)
+                        resp.conn.inputStream.use { inp ->
+                            val firstRead = inp.read(firstBuf)
+                            if (firstRead <= 0) {
+                                if (attempt == 0 && entry.isSegment) {
+                                    try { Thread.sleep(200L) } catch (_: InterruptedException) { return }
+                                    return@use
+                                }
+                                writeSimple(out, 502, "Empty Upstream")
+                                return
                             }
+                            if (entry.isSegment && looksLikeHtml(firstBuf, firstRead)) {
+                                if (attempt == 0) {
+                                    rotateUa()
+                                    val alt = tryRecoverSegmentUrl(entry)
+                                    if (alt != null) { targetUrl = alt; return@use }
+                                }
+                                writeSimple(out, 502, "Invalid Segment")
+                                return
+                            }
+
+                            val sb = StringBuilder(256)
+                            sb.append("HTTP/1.1 ").append(code).append(' ').append(statusMessage(code)).append("\r\n")
+                            sb.append("Content-Type: ").append(ct).append("\r\n")
+                            if (contentLen >= 0L) sb.append("Content-Length: ").append(contentLen).append("\r\n")
+                            if (!contentRange.isNullOrEmpty()) sb.append("Content-Range: ").append(contentRange).append("\r\n")
+                            if (!acceptRanges.isNullOrEmpty()) sb.append("Accept-Ranges: ").append(acceptRanges).append("\r\n")
+                            sb.append("Cache-Control: no-store\r\nConnection: close\r\n\r\n")
+                            out.write(sb.toString().toByteArray(Charsets.US_ASCII))
+                            out.write(firstBuf, 0, firstRead)
+
+                            val cacheBuf = if (canUseCache) ByteArrayOutputStream(maxOf(firstRead, 128 * 1024)).apply {
+                                write(firstBuf, 0, firstRead)
+                            } else null
+                            var cacheOverflow = false
+                            var total = firstRead
+
+                            val buf = ByteArray(32 * 1024)
+                            while (!stopped) {
+                                val n = inp.read(buf)
+                                if (n <= 0) break
+                                out.write(buf, 0, n)
+                                total += n
+                                if (cacheBuf != null && !cacheOverflow) {
+                                    if (total <= MAX_CACHEABLE_SEG_BYTES) cacheBuf.write(buf, 0, n)
+                                    else cacheOverflow = true
+                                }
+                            }
+                            out.flush()
+                            if (entry.isSegment) deliveredFirstSegment = true
+                            if (cacheBuf != null && !cacheOverflow && !stopped) {
+                                putCachedSeg(entry.upstreamUrl, CachedSeg(cacheBuf.toByteArray(), ct))
+                            }
+                            return
                         }
-                        out.flush()
-                        if (cacheBuf != null && !cacheOverflow && !stopped) {
-                            putCachedSeg(entry.upstreamUrl, CachedSeg(cacheBuf.toByteArray(), ct))
-                        }
+                    } catch (_: Throwable) {
                         return
+                    } finally {
+                        try { resp.conn.disconnect() } catch (_: Throwable) {}
                     }
-                } catch (_: Throwable) {
-                    return
-                } finally {
-                    try { resp.conn.disconnect() } catch (_: Throwable) {}
                 }
+            } finally {
+                if (entry.isSegment) activeSegmentDownloads.decrementAndGet()
             }
         }
 
@@ -952,6 +1063,7 @@ class LiveStreamProxy {
         private val cookies = CookieManager(null, CookiePolicy.ACCEPT_ALL)
         private val queue = LinkedBlockingQueue<ByteArray>(TS_QUEUE_CHUNKS)
         private val firstDataLatch = CountDownLatch(1)
+        private val clientSeq = AtomicInteger(0)
 
         override fun start() {
             worker = Thread({ runReader() }, "pez8-ts-$id").apply {
@@ -963,6 +1075,7 @@ class LiveStreamProxy {
 
         override fun stop() {
             stopped = true
+            clientSeq.incrementAndGet()
             try { activeConn?.disconnect() } catch (_: Throwable) {}
             worker?.interrupt()
             queue.clear()
@@ -983,7 +1096,9 @@ class LiveStreamProxy {
             var latestPat: ByteArray? = null
             var latestPmt: ByteArray? = null
             var afterReconnect = false
-            var waitKeyframe = false
+            // Parti sempre da PAT/PMT + keyframe IDR pulito (evita macroblocchi all'avvio su ExoPlayer!)
+            var waitKeyframe = true
+            var waitKfSince = System.currentTimeMillis()
             var consecutiveErrors = 0
             var everDelivered = false
 
@@ -1024,6 +1139,7 @@ class LiveStreamProxy {
                 consecutiveErrors = 0
                 var droppedOnReconnect = 0L
                 var droppedWaitingKf = 0L
+                if (waitKeyframe) waitKfSince = System.currentTimeMillis()
                 val outBuf = ByteArrayOutputStream(CHUNK_SIZE + TS_PACKET_SIZE * 4)
                 val readBuf = ByteArray(TS_PACKET_SIZE * 128)
                 val carry = ByteArray(TS_PACKET_SIZE * 4)
@@ -1091,6 +1207,7 @@ class LiveStreamProxy {
                                         } else {
                                             afterReconnect = false
                                             waitKeyframe = true
+                                            waitKfSince = System.currentTimeMillis()
                                             droppedWaitingKf = 0L
                                             lastMaxVideoPts = pts
                                         }
@@ -1101,13 +1218,16 @@ class LiveStreamProxy {
                                     } else {
                                         afterReconnect = false
                                         waitKeyframe = true
+                                        waitKfSince = System.currentTimeMillis()
                                         droppedWaitingKf = 0L
                                     }
                                 }
 
                                 if (waitKeyframe) {
                                     val isKf = (videoPid < 0 || pid == videoPid) && isRandomAccess(work, off)
-                                    if (isKf || droppedWaitingKf >= 1_500_000L) {
+                                    val waitedTooLong = droppedWaitingKf >= 2_500_000L ||
+                                        (System.currentTimeMillis() - waitKfSince >= 2_200L && droppedWaitingKf >= 350_000L)
+                                    if (isKf || waitedTooLong) {
                                         waitKeyframe = false
                                         latestPat?.let { outBuf.write(it) }
                                         latestPmt?.let { outBuf.write(it) }
@@ -1185,9 +1305,12 @@ class LiveStreamProxy {
             out.write(hdr.toByteArray(Charsets.US_ASCII))
             out.flush()
             if (method.equals("HEAD", ignoreCase = true)) return
-            while (!stopped) {
+            // Un solo consumer attivo alla volta: evita che due socket si rubino chunk TS corrompendo il flusso
+            val myClient = clientSeq.incrementAndGet()
+            while (!stopped && clientSeq.get() == myClient) {
                 val chunk = try { queue.poll(500, TimeUnit.MILLISECONDS) } catch (_: InterruptedException) { break }
                 if (chunk != null) {
+                    if (clientSeq.get() != myClient) break
                     out.write(chunk)
                     out.flush()
                 } else if (upstreamDead) {
