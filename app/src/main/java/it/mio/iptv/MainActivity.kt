@@ -1138,26 +1138,28 @@ class MainActivity : AppCompatActivity() {
         val rf = DefaultRenderersFactory(this)
             .setEnableDecoderFallback(true)
             .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON)
-        // Buffer continuo per dirette HLS/TS dirette (cuscinetto iniziale 2,5 s, tetto 48 MB su 1080p50 FHD,
-        // nessuna pausa di lettura TCP su ProgressiveMediaPeriod)
+        // Buffer continuo per dirette HLS/TS calibrato sul profilo scelto in Impostazioni › Generali
+        val (minBuf, maxBuf, startBuf, rebuf) = when (liveBufferKey()) {
+            "low" -> intArrayOf(18_000, 40_000, 4_000, 6_000)
+            "high" -> intArrayOf(32_000, 60_000, 8_000, 10_000)
+            else -> intArrayOf(24_000, 50_000, 6_000, 8_000)
+        }
         val lc = DefaultLoadControl.Builder()
             .setBufferDurationsMs(
-                /* minBufferMs */ 20_000,
-                /* maxBufferMs */ 45_000,
-                /* bufferForPlaybackMs */ 2_500,
-                /* bufferForPlaybackAfterRebufferMs */ 4_000
+                /* minBufferMs */ minBuf,
+                /* maxBufferMs */ maxBuf,
+                /* bufferForPlaybackMs */ startBuf,
+                /* bufferForPlaybackAfterRebufferMs */ rebuf
             )
             .setTargetBufferBytes(48 * 1024 * 1024)
             .setPrioritizeTimeOverSizeThresholds(true)
             .setBackBuffer(1_500, false)
             .build()
-        // Recupero graduale del ritardo live (fino a 1.03x, impercettibile) con +2,5s di margine
-        // automatico su rebuffer così da stabilizzare i server con segmenti da 10s
+        // Velocità costante 1.0x: evita che il catch-up (1.03x) divori il buffer andando a sbattere
+        // contro il bordo live con rotella ciclica ogni 15-20s
         val liveSpeed = DefaultLivePlaybackSpeedControl.Builder()
-            .setFallbackMinPlaybackSpeed(0.98f)
-            .setFallbackMaxPlaybackSpeed(1.03f)
-            .setMaxLiveOffsetErrorMsForUnitSpeed(1_500L)
-            .setTargetLiveOffsetIncrementOnRebufferMs(2_500L)
+            .setFallbackMinPlaybackSpeed(1.0f)
+            .setFallbackMaxPlaybackSpeed(1.0f)
             .build()
         val msf = DefaultMediaSourceFactory(dsf, extractors)
             .setLoadErrorHandlingPolicy(loadErrorPolicy)
@@ -1227,7 +1229,7 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun setupPlayer() {
+    private fun attachMainPlayer() {
         player = newExo()
         player.addListener(object : Player.Listener {
             override fun onPlayerError(error: PlaybackException) {
@@ -1246,6 +1248,11 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         })
+        if (::playerView.isInitialized) playerView.player = player
+    }
+
+    private fun setupPlayer() {
+        attachMainPlayer()
 
         playerView = PlayerView(this).apply {
             useController = false
@@ -1647,7 +1654,7 @@ class MainActivity : AppCompatActivity() {
         }
         spinner.visibility = View.VISIBLE
         playBtn.visibility = View.INVISIBLE
-        if (endedByServer && playedMs < 12_000L) {
+        if (endedByServer && (playedMs < 12_000L || (playedMs < 25_000L && shortDropCount >= 2))) {
             if (hasDifferentHostWaiting()) {
                 markHostUnstable(currentUrl)
                 deprioritizeHost(currentUrl)
@@ -1671,6 +1678,7 @@ class MainActivity : AppCompatActivity() {
         }
         if (sameUrlReconnects < 2) {
             sameUrlReconnects++
+            if (endedByServer) setError("Connessione chiusa dal server: riconnessione…")
             val delayMs = if (sameUrlReconnects == 1) 500L else 1_200L
             val gen = playGen
             val retryUrl = currentUrl
@@ -1846,18 +1854,23 @@ class MainActivity : AppCompatActivity() {
             useHls -> itemBuilder.setMimeType(MimeTypes.APPLICATION_M3U8)
             forceTsMime -> itemBuilder.setMimeType(MimeTypes.VIDEO_MP2T)
         }
-        // Target 15s dal bordo live (margine >= 1 segmento completo su segmenti Xtream da 6-10s → niente scatti ogni 10s!)
-        // con recupero graduale impercettibile fino a 1.03x; ignorato automaticamente sui VOD (#EXT-X-ENDLIST)
+        // Punto di partenza live in base al profilo Buffer dirette, sempre a velocità costante 1.0x
+        // (niente 1.03x che svuota il buffer contro il bordo live); su "high" lascia il margine nativo 3x segmenti
         if (useHls || isDash) {
-            itemBuilder.setLiveConfiguration(
-                MediaItem.LiveConfiguration.Builder()
-                    .setTargetOffsetMs(15_000L)
-                    .setMinOffsetMs(11_000L)
-                    .setMaxOffsetMs(24_000L)
-                    .setMinPlaybackSpeed(0.98f)
-                    .setMaxPlaybackSpeed(1.03f)
-                    .build()
-            )
+            val targetMs = when (liveBufferKey()) {
+                "low" -> 16_000L
+                "high" -> C.TIME_UNSET
+                else -> 22_000L
+            }
+            if (targetMs != C.TIME_UNSET) {
+                itemBuilder.setLiveConfiguration(
+                    MediaItem.LiveConfiguration.Builder()
+                        .setTargetOffsetMs(targetMs)
+                        .setMinPlaybackSpeed(1.0f)
+                        .setMaxPlaybackSpeed(1.0f)
+                        .build()
+                )
+            }
         }
         var localClearKeyJwk: ByteArray? = null
         if (drmLicense.isNotEmpty()) {
@@ -3758,15 +3771,24 @@ events:{onError:function(e){Native.onError(e.data)}}});}
 
     private val themeKeys = listOf("light", "dark", "system")
     private val themeLabels = arrayOf("Chiaro", "Scuro", "Predefinito di sistema")
+    private val bufferKeys = listOf("low", "balanced", "high")
+    private val bufferLabels = arrayOf(
+        "Basso (minima latenza · TS ~4s / HLS ~16s)",
+        "Bilanciato (consigliato · TS ~6s / HLS ~22s)",
+        "Anti-lag (massima stabilità · TS ~8s / HLS ~30s)"
+    )
+    private fun liveBufferKey(): String = prefs.getString("live_buffer", "balanced") ?: "balanced"
 
     private fun refreshGeneral() {
         val i = themeKeys.indexOf(prefs.getString("theme", "system")).coerceAtLeast(0)
+        val b = bufferKeys.indexOf(liveBufferKey()).coerceAtLeast(1)
         val rows = mutableListOf<View>()
         rows += groupRow(R.drawable.ic_theme, "Tema", themeLabels[i], null) { themeDialog() }
         rows += toggleRow(
             R.drawable.ic_dark_mode, "Nero AMOLED",
             "Sfondo nero puro nel tema scuro", pitchBlackOn()
         ) { on -> setColorPref("pitch_black", on) }
+        rows += groupRow(R.drawable.ic_sec_rocket, "Buffer dirette", bufferLabels[b], null) { bufferDialog() }
         rows += toggleRow(
             R.drawable.ic_sec_library, "Playlist italiane Vegeta TV",
             "Sincronizza automaticamente le playlist italiane di Vegeta TV",
@@ -3901,6 +3923,32 @@ events:{onError:function(e){Native.onError(e.data)}}});}
             }
             .setNegativeButton("Annulla", null)
             .show()
+    }
+
+    private fun bufferDialog() {
+        val cur = bufferKeys.indexOf(liveBufferKey()).coerceAtLeast(1)
+        MaterialAlertDialogBuilder(this)
+            .setTitle("Buffer dirette")
+            .setSingleChoiceItems(bufferLabels, cur) { d, which ->
+                d.dismiss()
+                setLiveBuffer(bufferKeys[which])
+            }
+            .setNegativeButton("Annulla", null)
+            .show()
+    }
+
+    private fun setLiveBuffer(key: String) {
+        if (key == liveBufferKey()) return
+        prefs.edit().putString("live_buffer", key).apply()
+        refreshAdmin()
+        // Ricrea subito il player col nuovo profilo di buffer senza dover riavviare l'app
+        cancelStreamRecovery()
+        stopActivePlayer()
+        if (::playerView.isInitialized) playerView.player = null
+        player.release()
+        attachMainPlayer()
+        val label = bufferLabels[bufferKeys.indexOf(key).coerceAtLeast(0)].substringBefore(" (")
+        toast("Buffer dirette: $label")
     }
 
     // Risposta immediata: salvo, aggiorno subito la riga e applico il tema al frame successivo,
