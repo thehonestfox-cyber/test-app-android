@@ -77,6 +77,8 @@ import androidx.media3.exoplayer.drm.DefaultDrmSessionManager
 import androidx.media3.exoplayer.drm.FrameworkMediaDrm
 import androidx.media3.exoplayer.drm.LocalMediaDrmCallback
 import androidx.media3.exoplayer.hls.HlsMediaSource
+import androidx.media3.exoplayer.hls.playlist.DefaultHlsPlaylistParserFactory
+import androidx.media3.exoplayer.hls.playlist.DefaultHlsPlaylistTracker
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.source.LoadEventInfo
 import androidx.media3.exoplayer.source.MediaLoadData
@@ -1267,6 +1269,18 @@ class MainActivity : AppCompatActivity() {
     @Volatile private var hlsLastRenewAt: Long = 0L
     @Volatile private var hlsPendingDiscontinuitySeq: Long = -1L
     private val hlsRenewLock = Any()
+    private val hlsRecentRenewTimes = ArrayDeque<Long>()
+
+    // Identificativo casuale stabile per singolo dispositivo: smista automaticamente TV, telefono e tablet
+    // su server/account diversi dello stesso canale (evitando che tutti aprano il Server #1 insieme!).
+    private val deviceSlotSalt: Int by lazy {
+        var s = prefs.getInt("device_slot_salt", 0)
+        if (s == 0) {
+            s = (java.util.UUID.randomUUID().hashCode() and 0x7fffffff).coerceAtLeast(1)
+            prefs.edit().putInt("device_slot_salt", s).apply()
+        }
+        s
+    }
     private val hlsSegBySeq = ConcurrentHashMap<Long, String>()
     private val hlsSegByName = ConcurrentHashMap<String, String>()
     private val hlsSeqByUrl = ConcurrentHashMap<String, Long>()
@@ -1567,6 +1581,7 @@ class MainActivity : AppCompatActivity() {
                                     hlsLastValidM3u8At = SystemClock.elapsedRealtime()
                                     statsTokenRenews++
                                     statsLastEvent = triggerReason + (if (switched) " [nodo]" else "")
+                                    noteTokenRenewAndMigrateIfContested(root)
                                     return out
                                 }
                             }
@@ -1585,7 +1600,35 @@ class MainActivity : AppCompatActivity() {
                 hlsLastValidM3u8At = SystemClock.elapsedRealtime()
                 statsTokenRenews++
                 statsLastEvent = triggerReason + (if (switched) " [nodo]" else "")
+                noteTokenRenewAndMigrateIfContested(root)
                 return out
+            }
+        }
+    }
+
+    // Se in 35s avvengono >= 3 rinnovi forzati del token sullo stesso URL (tipico "ping-pong" quando un altro
+    // dispositivo è collegato allo stesso account max_connections=1), questo dispositivo cede subito quel server
+    // e migra automaticamente su un altro host/server libero senza restare a rubarsi la connessione!
+    private fun noteTokenRenewAndMigrateIfContested(root: String) {
+        val now = SystemClock.elapsedRealtime()
+        val contested = synchronized(hlsRecentRenewTimes) {
+            hlsRecentRenewTimes.addLast(now)
+            while (hlsRecentRenewTimes.isNotEmpty() && now - hlsRecentRenewTimes.first() > 35_000L) {
+                hlsRecentRenewTimes.removeFirst()
+            }
+            if (hlsRecentRenewTimes.size >= 3) {
+                hlsRecentRenewTimes.clear()
+                true
+            } else false
+        }
+        if (contested) {
+            val gen = playGen
+            ui.post {
+                if (gen != playGen || hlsRootUrl != root || currentUrl.isEmpty()) return@post
+                if (hasDifferentHostWaiting() || !mandraRescueDone) {
+                    statsLastEvent = "Linea condivisa: migrazione server"
+                    handleStreamStutter()
+                }
             }
         }
     }
@@ -1863,6 +1906,7 @@ class MainActivity : AppCompatActivity() {
         hlsLastValidM3u8At = 0L
         hlsLastRenewAt = 0L
         hlsPendingDiscontinuitySeq = -1L
+        synchronized(hlsRecentRenewTimes) { hlsRecentRenewTimes.clear() }
         hlsSegBySeq.clear()
         hlsSegByName.clear()
         hlsSeqByUrl.clear()
@@ -2343,29 +2387,29 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun markHostUnstable(url: String) {
-        val host = hostOf(url)
-        if (host.isNotEmpty()) unstableHosts[host] = SystemClock.elapsedRealtime()
+        val key = streamLineKey(url)
+        if (key.isNotEmpty()) unstableHosts[key] = SystemClock.elapsedRealtime()
     }
 
     private fun isHostUnstable(url: String): Boolean {
-        val host = hostOf(url)
-        if (host.isEmpty()) return false
-        val at = unstableHosts[host] ?: return false
+        val key = streamLineKey(url)
+        if (key.isEmpty()) return false
+        val at = unstableHosts[key] ?: return false
         if (SystemClock.elapsedRealtime() - at > 5 * 60_000L) {
-            unstableHosts.remove(host)
+            unstableHosts.remove(key)
             return false
         }
         return true
     }
 
-    // Sposta in coda gli altri URL dello stesso server per provare subito un server diverso
+    // Sposta in coda gli altri URL della stessa linea (host + account) per provare subito un server/account diverso
     private fun deprioritizeHost(url: String) {
-        val host = hostOf(url)
-        if (host.isEmpty() || fallbackQueue.size <= 1) return
+        val key = streamLineKey(url)
+        if (key.isEmpty() || fallbackQueue.size <= 1) return
         val others = ArrayList<String>(fallbackQueue.size)
         val same = ArrayList<String>()
         for (u in fallbackQueue) {
-            if (hostOf(u) == host) same.add(u) else others.add(u)
+            if (streamLineKey(u) == key) same.add(u) else others.add(u)
         }
         if (others.isNotEmpty() && same.isNotEmpty()) {
             fallbackQueue.clear()
@@ -2375,8 +2419,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun hasDifferentHostWaiting(): Boolean {
-        val curHost = hostOf(currentUrl)
-        return fallbackQueue.any { it !in triedUrls && hostOf(it) != curHost && !isHostUnstable(it) }
+        val curKey = streamLineKey(currentUrl)
+        return fallbackQueue.any { it !in triedUrls && streamLineKey(it) != curKey && !isHostUnstable(it) }
     }
 
     private fun updateStreamControls() {
@@ -4017,9 +4061,32 @@ events:{onError:function(e){Native.onError(e.data)}}});}
     private val triedUrls = HashSet<String>()
     private var mandraRescueDone = false
 
-    // Costruisce la coda candidati di un canale:
+    // Chiave della "linea" (host + eventuale username Xtream): due server diversi o due account diversi
+    // sullo stesso canale hanno chiavi distinte e possono riprodurre in parallelo su più dispositivi!
+    private fun streamLineKey(url: String): String {
+        val raw = url.substringBefore('|')
+        if (MandraStreams.isDynamic(raw)) return raw.substringBeforeLast('/')
+        return try {
+            val u = java.net.URI(raw)
+            val host = (u.host ?: "").lowercase(Locale.ROOT)
+            val port = if (u.port > 0) ":${u.port}" else ""
+            val segs = (u.path ?: "").split('/').filter { it.isNotEmpty() }
+            val user = when {
+                segs.size >= 4 && segs[0].equals("live", ignoreCase = true) -> segs[1].lowercase(Locale.ROOT)
+                segs.size == 3 -> segs[0].lowercase(Locale.ROOT)
+                else -> ""
+            }
+            if (user.isNotEmpty()) "$host$port/$user" else "$host$port"
+        } catch (_: Exception) {
+            hostOf(url)
+        }
+    }
+
+    // Costruisce la coda candidati di un canale con bilanciamento automatico multi-dispositivo:
     // - converte sempre in HLS (.m3u8) tutte le fonti Xtream/Vegeta eliminando i duplicati .ts
-    // - mette prima gli host sani rispetto a quelli risultati instabili negli ultimi 5 minuti
+    // - ruota i server equivalenti (stessa fascia sourceRank) in base a `deviceSlotSalt`, così
+    //   Android TV, Telefono e Tablet aprono automaticamente server/account DIVERSI dello stesso canale
+    //   senza mai rubarsi il token max_connections=1 a vicenda!
     private fun collectChannelCandidates(ch: Channel): List<String> {
         val primary = LinkedHashSet<String>()
         fun accept(u: String) {
@@ -4036,10 +4103,66 @@ events:{onError:function(e){Native.onError(e.data)}}});}
         for (u in primary) {
             if (isHostUnstable(u)) unstablePrimary.add(u) else healthyPrimary.add(u)
         }
+
+        val balancedHealthy = balanceAcrossLinesForDevice(healthyPrimary, ch.name)
         val out = ArrayList<String>(primary.size)
-        out.addAll(healthyPrimary)
+        out.addAll(balancedHealthy)
         out.addAll(unstablePrimary)
         return out
+    }
+
+    private fun isOfficialCdnUrl(url: String): Boolean {
+        val h = hostOf(url)
+        return "rai.it" in h || "akamaized.net" in h || "mediaset.net" in h ||
+            "cloudfront.net" in h || "la7.it" in h || "discovery" in h || "warnerbros" in h
+    }
+
+    private fun balanceAcrossLinesForDevice(urls: List<String>, channelName: String): List<String> {
+        if (urls.size <= 1) return urls
+        // I flussi CDN ufficiali DTT (Rai/Mediaset/La7/Nove...) reggono infiniti dispositivi: restano sempre in cima!
+        val cdn = ArrayList<String>()
+        val shared = ArrayList<String>()
+        for (u in urls) {
+            if (isOfficialCdnUrl(u)) cdn.add(u) else shared.add(u)
+        }
+        if (shared.size <= 1) return urls
+
+        // Raggruppa per linea (host + account) così se ci sono 5-8 server diversi (es. Vegeta + playlist + Mandra)
+        // ogni dispositivo parte da un server diverso in modo deterministico ma ben distribuito!
+        val byLine = LinkedHashMap<String, ArrayList<String>>()
+        for (u in shared) {
+            byLine.getOrPut(streamLineKey(u)) { ArrayList() }.add(u)
+        }
+        val lineKeys = byLine.keys.toList()
+        if (lineKeys.size <= 1) return urls
+
+        val chanHash = (channelName.lowercase(Locale.ROOT).hashCode() and 0x7fffffff)
+        val startOffset = ((deviceSlotSalt xor chanHash) and 0x7fffffff) % lineKeys.size
+        val rotatedLines = ArrayList<ArrayList<String>>(lineKeys.size)
+        for (i in lineKeys.indices) {
+            val k = lineKeys[(startOffset + i) % lineKeys.size]
+            rotatedLines.add(byLine[k]!!)
+        }
+
+        // Interleaving round-robin tra linee diverse: anche se il 1° server cade, il 2° provato è SEMPRE un altro server!
+        val interleaved = ArrayList<String>(shared.size)
+        var round = 0
+        while (true) {
+            var any = false
+            for (bucket in rotatedLines) {
+                if (round < bucket.size) {
+                    interleaved.add(bucket[round])
+                    any = true
+                }
+            }
+            if (!any) break
+            round++
+        }
+
+        val result = ArrayList<String>(urls.size)
+        result.addAll(cdn)
+        result.addAll(interleaved)
+        return result
     }
 
     private fun playChannel(ch: Channel) {
