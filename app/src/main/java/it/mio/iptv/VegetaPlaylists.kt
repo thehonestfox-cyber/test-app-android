@@ -887,17 +887,61 @@ object VegetaPlaylists {
         val cats = catsRes.first
         val selectedCats = selectItalianCategories(cats, dedicatedItaly)
         val catNames = selectedCats.associate { it.id to it.name }
+        val allCatNames = cats.associate { it.id to it.name }
 
-        // Se conosciamo le categorie ma nessuna è italiana (server estero), scarta subito il server
-        if (cats.isNotEmpty() && selectedCats.isEmpty()) return emptyList()
         if (Thread.currentThread().isInterrupted || remainingMs(deadlineMs) < 800L) return emptyList()
 
-        // 1) Fast path: 1 SOLA chiamata streaming gzip `get_live_streams` (O(1) RAM via JsonReader),
-        //    filtrando al volo per category_id italiani (evita decine di round-trip sequenziali!)
+        // 1) Se conosciamo già le categorie italiane (sottoinsieme <= 24 di un pannello multi-nazione),
+        //    scarica SUBITO solo le categorie italiane in parallelo (come fa l'app ufficiale Vegeta TV!):
+        //    su pannelli globali da 30.000-80.000 canali (come Server 1) è 10x più veloce che scaricare
+        //    l'intero JSON globale `get_live_streams` da 25 MB che andrebbe in timeout!
+        if (selectedCats.isNotEmpty() && selectedCats.size <= 24 && cats.size > selectedCats.size) {
+            val topCats = selectedCats.sortedBy { categoryPriority(it.name) }.take(MAX_PARALLEL_CAT_FALLBACK)
+            val catPool = Executors.newFixedThreadPool(minOf(topCats.size, 6))
+            val byCatOut = ArrayList<Channel>()
+            try {
+                val futs = topCats.map { cat ->
+                    catPool.submit(Callable {
+                        fetchXtreamLiveStreams(
+                            creds = creds,
+                            categoryId = cat.id,
+                            allowedCatNames = catNames,
+                            allCatNames = allCatNames,
+                            dedicatedItaly = dedicatedItaly,
+                            tryProxy = useCacheProxy,
+                            onProxyFailed = { useCacheProxy = false },
+                            limit = (MAX_CHANNELS_PER_SERVER / topCats.size.coerceAtLeast(1)).coerceAtLeast(250),
+                            deadlineMs = deadlineMs
+                        )
+                    })
+                }
+                for (f in futs) {
+                    val rem = remainingMs(deadlineMs)
+                    if (rem <= 0L) {
+                        f.cancel(true)
+                        continue
+                    }
+                    val batch = try { f.get(rem, TimeUnit.MILLISECONDS) } catch (_: Exception) {
+                        f.cancel(true)
+                        emptyList()
+                    }
+                    byCatOut.addAll(batch)
+                    if (byCatOut.size >= MAX_CHANNELS_PER_SERVER) break
+                }
+            } finally {
+                catPool.shutdownNow()
+            }
+            if (byCatOut.isNotEmpty()) return byCatOut
+        }
+
+        // 2) Chiamata streaming gzip `get_live_streams` globale (O(1) RAM via JsonReader):
+        //    funziona anche quando le categorie sul pannello hanno nomi generici (es. "VIP SPORT", "DAZN", "SKY")
+        //    perché ispeziona i singoli canali italiani per nome (`IT: ...`, `🇮🇹`, `Sky Sport Uno`, `Rai 1`, ecc.)!
         val allInOne = fetchXtreamLiveStreams(
             creds = creds,
             categoryId = null,
             allowedCatNames = catNames,
+            allCatNames = allCatNames,
             dedicatedItaly = dedicatedItaly,
             tryProxy = useCacheProxy,
             onProxyFailed = { useCacheProxy = false },
@@ -906,13 +950,12 @@ object VegetaPlaylists {
         )
         if (allInOne.isNotEmpty()) return allInOne
 
-        // 2) Fallback: se il server blocca `get_live_streams` globale ma ha categorie italiane,
-        //    scarica fino a MAX_PARALLEL_CAT_FALLBACK categorie prioritarie IN PARALLELO entro la deadline
+        // 3) Ultimo tentativo per-categoria se `selectedCats` > 24 o su server interamente dedicati 🇮🇹
         if (selectedCats.isEmpty() || Thread.currentThread().isInterrupted || remainingMs(deadlineMs) < 1_500L) {
             return emptyList()
         }
         val topCats = selectedCats.sortedBy { categoryPriority(it.name) }.take(MAX_PARALLEL_CAT_FALLBACK)
-        val catPool = Executors.newFixedThreadPool(minOf(topCats.size, 4))
+        val catPool = Executors.newFixedThreadPool(minOf(topCats.size, 6))
         val out = ArrayList<Channel>()
         try {
             val futs = topCats.map { cat ->
@@ -921,10 +964,11 @@ object VegetaPlaylists {
                         creds = creds,
                         categoryId = cat.id,
                         allowedCatNames = catNames,
+                        allCatNames = allCatNames,
                         dedicatedItaly = dedicatedItaly,
                         tryProxy = useCacheProxy,
                         onProxyFailed = { useCacheProxy = false },
-                        limit = MAX_CHANNELS_PER_SERVER / topCats.size.coerceAtLeast(1),
+                        limit = (MAX_CHANNELS_PER_SERVER / topCats.size.coerceAtLeast(1)).coerceAtLeast(250),
                         deadlineMs = deadlineMs
                     )
                 })
@@ -965,14 +1009,19 @@ object VegetaPlaylists {
             return emptyList<XtreamCat>() to proxyFailed
         }
         val directUrl = buildPlayerApiUrl(creds, "get_live_categories", emptyMap())
-        val directBody = httpGetText(
-            directUrl,
-            mapOf("User-Agent" to UA_XTREAM_DIRECT, "Accept" to "application/json,text/plain,*/*", "Accept-Encoding" to "gzip"),
-            API_CONNECT_MS,
-            API_READ_MS,
-            deadlineMs
-        )
-        return parseCategoriesJson(directBody) to proxyFailed
+        for (ua in listOf(UA_PLAYER, UA_XTREAM_DIRECT, "VLC/3.0.20 LibVLC/3.0.20")) {
+            if (Thread.currentThread().isInterrupted || remainingMs(deadlineMs) < 800L) break
+            val directBody = httpGetText(
+                directUrl,
+                mapOf("User-Agent" to ua, "Accept" to "application/json,text/plain,*/*", "Accept-Encoding" to "gzip"),
+                API_CONNECT_MS,
+                API_READ_MS,
+                deadlineMs
+            )
+            val parsed = parseCategoriesJson(directBody)
+            if (parsed.isNotEmpty()) return parsed to proxyFailed
+        }
+        return emptyList<XtreamCat>() to proxyFailed
     }
 
     private fun parseCategoriesJson(body: String?): List<XtreamCat> {
@@ -1719,19 +1768,6 @@ object VegetaPlaylists {
             if (readSoFar >= maxBytes) return -1
             val b = super.read()
             if (b != -1) readSoFar++
-            return b
-        }
-
-        override fun read(b: ByteArray, off: Int, len: Int): Int {
-            if (readSoFar >= maxBytes) return -1
-            val allowed = minOf(len.toLong(), maxBytes - readSoFar).toInt()
-            val n = super.read(b, off, allowed)
-            if (n > 0) readSoFar += n
-            return n
-        }
-    }
-}
-           if (b != -1) readSoFar++
             return b
         }
 
