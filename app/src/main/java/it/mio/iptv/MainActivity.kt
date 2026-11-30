@@ -3476,7 +3476,7 @@ class MainActivity : AppCompatActivity() {
 
         val bgColor = c(android.R.attr.colorBackground)
         val (homeName, _) = SportsDb.teams(ch.name) ?: (ch.name to "")
-        val primaryAccent = TeamColors.of(homeName)
+        val primaryAccent = TeamColors.background(homeName) ?: focusColor(this)
 
         fun refreshBlurredCover(sourceView: View?) {
             if (eventDetailView !== detail) return
@@ -3504,8 +3504,8 @@ class MainActivity : AppCompatActivity() {
                 ch.category.contains("Soccer", ignoreCase = true) -> R.drawable.ic_sec_soccer
             ch.category.contains("Motor", ignoreCase = true) ||
                 ch.category.contains("F1", ignoreCase = true) ||
-                ch.category.contains("Moto", ignoreCase = true) -> R.drawable.ic_sec_live
-            else -> R.drawable.ic_sec_sports
+                ch.category.contains("Moto", ignoreCase = true) -> R.drawable.ic_sec_rocket
+            else -> R.drawable.ic_sec_fire
         }
         endIcon.setImageResource(sportIcon)
 
@@ -3560,11 +3560,11 @@ class MainActivity : AppCompatActivity() {
         SportsDb.loadThumb(fallbackLogo, key) { home, away, league ->
             if (matchCover == null) {
                 val built = MatchThumb.build(
-                    context = this,
-                    homeBadge = home,
-                    awayBadge = away,
-                    leagueBadge = league,
-                    matchName = ch.name,
+                    ctx = this,
+                    home = home,
+                    away = away,
+                    league = league,
+                    eventName = ch.name,
                     cornerRadiusDp = 28,
                     onImageReady = { coverHost.post(triggerCapture) }
                 )
@@ -3906,7 +3906,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun liveCard(ch: Channel): View {
         val badge = liveBadge()
-        if (ch.start > 0) paintTag(badge, ch.start)   // orario dal sito della lega; senza orario resta LIVE
+        if (ch.start > 0) paintTag(badge, ch)   // orario dal sito della lega; senza orario resta LIVE
         // evento senza canale: url vuoto, quindi per logo e stemmi si usa una chiave tutta sua
         val cardKey = if (ch.url.isEmpty()) "evento:" + ch.name else ch.url
         val key = if (ch.url.isEmpty()) ch.copy(url = cardKey) else ch
