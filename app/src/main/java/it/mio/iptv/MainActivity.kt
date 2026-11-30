@@ -167,12 +167,16 @@ class MainActivity : AppCompatActivity() {
     private data class PlaylistEntry(val name: String, val url: String)
 
     private sealed class CompletaSource(val id: String, val name: String, val subtitle: String, val iconRes: Int) {
+        object AllMerged :
+            CompletaSource("auto:all", "Tutti i canali italiani", "Unione di tutte le playlist e tutti i server", R.drawable.ic_tv)
         class UserPlaylist(val entry: PlaylistEntry, sub: String) :
             CompletaSource("pl:${entry.url}", entry.name, sub, R.drawable.ic_sec_library)
         class Vegeta(sub: String) :
-            CompletaSource("auto:vegeta", "Vegeta TV", sub, R.drawable.ic_sec_library)
+            CompletaSource("auto:vegeta", "Vegeta TV (tutti i server)", sub, R.drawable.ic_sec_library)
         class Mandra(sub: String) :
             CompletaSource("auto:mandra", "MandraKodi", sub, R.drawable.ic_tv)
+        class VegetaServer(val server: VegetaPlaylists.ServerInfo, sub: String) :
+            CompletaSource("vegeta:${server.index}:${server.url}", server.name, sub, R.drawable.ic_sec_library)
     }
 
     private val prefs by lazy { getSharedPreferences("iptv", MODE_PRIVATE) }
@@ -896,11 +900,11 @@ class MainActivity : AppCompatActivity() {
                 ) { showUser(sec.id) }
             )
         }
-        val completaSources = activeCompletaSources()
+        val completaSources = activeCompletaSources().filter { it !is CompletaSource.AllMerged }
         val completaSub = when (completaSources.size) {
             0 -> "Nessuna playlist attiva"
             1 -> completaSources[0].name
-            else -> "${completaSources.size} playlist disponibili"
+            else -> "${completaSources.size} server/playlist disponibili"
         }
         homeCards.addView(homeCard(R.drawable.ic_tv, "Completa", completaSub) { openCompleta() })
     }
@@ -909,16 +913,37 @@ class MainActivity : AppCompatActivity() {
 
     private fun activeCompletaSources(): List<CompletaSource> {
         val out = ArrayList<CompletaSource>()
-        loadPlaylistEntries().forEach { entry ->
+        val entries = loadPlaylistEntries()
+        val vegetaOn = vegetaAutoOn()
+        val mandraOn = mandraAutoOn()
+        if ((entries.size + (if (vegetaOn) 1 else 0) + (if (mandraOn) 1 else 0)) >= 2) {
+            out.add(CompletaSource.AllMerged)
+        }
+        entries.forEach { entry ->
             val cachedCount = cache[entry.url]?.size
-            val sub = if (cachedCount != null) "$cachedCount canali" else "Playlist M3U"
+            val sub = if (cachedCount != null) "$cachedCount canali italiani" else "Playlist M3U (solo canali italiani)"
             out.add(CompletaSource.UserPlaylist(entry, sub))
         }
-        if (vegetaAutoOn()) {
-            out.add(CompletaSource.Vegeta("Playlist italiane automatiche"))
+        if (vegetaOn) {
+            val vServers = VegetaPlaylists.cachedServers(cacheDir)
+            val vChCount = VegetaPlaylists.cached(cacheDir).size
+            val activeCount = vServers.count { it.working }
+            val vSub = if (vServers.isNotEmpty() && vChCount > 0) {
+                "$activeCount/${vServers.size} server · $vChCount canali italiani"
+            } else {
+                "Tutti i server Vegeta TV · solo canali italiani"
+            }
+            out.add(CompletaSource.Vegeta(vSub))
+            // Aggiunge anche ogni singolo server di Vegeta TV come voce sfogliabile
+            vServers.forEach { srv ->
+                val flagLabel = srv.flags.ifBlank { "\uD83C\uDDEE\uD83C\uDDF9" }
+                val countLabel = if (srv.channelCount > 0) " · ${srv.channelCount} canali IT" else ""
+                val connLabel = formatConnBadge(srv.activeCons, srv.maxCons)
+                out.add(CompletaSource.VegetaServer(srv, "$flagLabel$countLabel$connLabel"))
+            }
         }
-        if (mandraAutoOn()) {
-            out.add(CompletaSource.Mandra("Catalogo canali automatico"))
+        if (mandraOn) {
+            out.add(CompletaSource.Mandra("Catalogo canali italiani automatico"))
         }
         return out
     }
@@ -1042,6 +1067,16 @@ class MainActivity : AppCompatActivity() {
         }
         populateCompletaHub(sources)
         show(completaHubView, dir)
+        if (vegetaAutoOn() && VegetaPlaylists.cachedServers(cacheDir).isEmpty() && !VegetaPlaylists.isFresh()) {
+            bg {
+                try { VegetaPlaylists.refresh(cacheDir) } catch (_: Exception) {}
+                uiSafe {
+                    if (::completaHubView.isInitialized && currentView === completaHubView) {
+                        populateCompletaHub(activeCompletaSources())
+                    }
+                }
+            }
+        }
     }
 
     // ---------- Menu (pulsante in alto a destra della home) ----------
@@ -3691,10 +3726,15 @@ events:{onError:function(e){Native.onError(e.data)}}});}
 
     // Carica i canali di una singola playlist/fonte selezionata dentro "Completa"
     private fun loadCompletaSource(source: CompletaSource) {
+        if (source is CompletaSource.AllMerged) {
+            loadAllChannels()
+            return
+        }
         val gen = loadGen
         listStatus.text = "Caricamento ${source.name}…"
         bg {
             when (source) {
+                is CompletaSource.AllMerged -> Unit
                 is CompletaSource.UserPlaylist -> {
                     val u = source.entry.url
                     val cached = cachedPlaylist(u)
@@ -3793,6 +3833,20 @@ events:{onError:function(e){Native.onError(e.data)}}});}
                         if (gen != loadGen) return@uiSafe
                         setChannels(ready)
                         listStatus.text = if (ready.isEmpty()) "Nessun canale disponibile da MandraKodi." else "MandraKodi · ${ready.size} canali"
+                    }
+                }
+                is CompletaSource.VegetaServer -> {
+                    val srv = source.server
+                    val list = VegetaPlaylists.loadSingleServerItalian(srv)
+                    val ready = MandraStreams.mergeChannels(list)
+                    uiSafe {
+                        if (gen != loadGen) return@uiSafe
+                        setChannels(ready)
+                        listStatus.text = if (ready.isEmpty()) {
+                            "Nessun canale italiano su ${srv.name}."
+                        } else {
+                            "${srv.name} · ${ready.size} canali italiani"
+                        }
                     }
                 }
             }
@@ -5492,9 +5546,9 @@ events:{onError:function(e){Native.onError(e.data)}}});}
         adminList.addView(customCard)
         linkRows(customCard)
 
-        // Playlist M3U italiane sincronizzate automaticamente da Vegeta TV
+        // Tutti i server sincronizzati automaticamente da Vegeta TV (solo canali italiani estratti)
         val vegetaCard = expressiveCard {
-            addView(expressiveSectionHeader("Playlist italiane Vegeta TV"))
+            addView(expressiveSectionHeader("Server Vegeta TV (solo canali italiani)"))
             if (!vegetaAutoOn()) {
                 addView(
                     tv(
@@ -5504,7 +5558,7 @@ events:{onError:function(e){Native.onError(e.data)}}});}
                 )
             } else {
                 val vegetaServers = VegetaPlaylists.cachedServers(cacheDir)
-                val statusText = if (vegetaAdminRefreshing) "Aggiornamento playlist italiane Vegeta TV…" else VegetaPlaylists.diag
+                val statusText = if (vegetaAdminRefreshing) "Scansione di tutti i server Vegeta TV in corso…" else VegetaPlaylists.diag
                 addView(
                     tv(statusText, 13f, c(MR.attr.colorOnSurfaceVariant)).apply { setPadding(dp(4), 0, dp(4), dp(10)) }
                 )

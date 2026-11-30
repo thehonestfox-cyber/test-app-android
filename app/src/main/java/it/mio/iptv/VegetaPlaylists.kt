@@ -43,7 +43,7 @@ import java.util.zip.GZIPInputStream
  */
 object VegetaPlaylists {
     private const val TAG = "VegetaPlaylists"
-    private const val CACHE_FILE = "vegeta_it_v1.json"
+    private const val CACHE_FILE = "vegeta_it_v2.json"
     private const val REFRESH_MS = 15 * 60_000L
     private const val SOURCE_RANK = 2
 
@@ -65,18 +65,18 @@ object VegetaPlaylists {
     private const val UA_XTREAM_DIRECT = "Mozilla/5.0 (compatible; VegetaTVCache/2.0)"
     private const val UA_PLAYER = "Mozilla/5.0 (Android TV; VegetaTV/1.0)"
 
-    private const val MAX_WORKING_SERVERS = 16
-    private const val MIN_FAST_SERVERS = 8
-    private const val MAX_CONCURRENT_SERVERS = 10
-    private const val MAX_PARALLEL_CAT_FALLBACK = 6
-    private const val MAX_CHANNELS_PER_SERVER = 3000
+    private const val MAX_WORKING_SERVERS = 64
+    private const val MIN_FAST_SERVERS = 64
+    private const val MAX_CONCURRENT_SERVERS = 12
+    private const val MAX_PARALLEL_CAT_FALLBACK = 8
+    private const val MAX_CHANNELS_PER_SERVER = 3500
     private const val MAX_M3U_BYTES = 6L * 1024L * 1024L
     private const val MAX_M3U_LINES = 80_000
 
-    // Tempi equilibrati: raccoglie tutte le liste italiane disponibili (incluse le multi-connessione)
-    private const val REFRESH_BUDGET_MS = 18_000L
-    private const val FAST_EXIT_MS = 11_000L
-    private const val SINGLE_SERVER_EXIT_MS = 13_000L
+    // Budget per scansionare TUTTI i server di Vegeta TV in parallelo estraendo solo i canali italiani
+    private const val REFRESH_BUDGET_MS = 22_000L
+    private const val FAST_EXIT_MS = 22_000L
+    private const val SINGLE_SERVER_EXIT_MS = 22_000L
     private const val SERVER_DEADLINE_MS = 9_500L
     private const val BOOT_CONNECT_MS = 4_000
     private const val BOOT_READ_MS = 7_000
@@ -178,7 +178,7 @@ object VegetaPlaylists {
         RegexOption.IGNORE_CASE
     )
     private val explicitItalyCatSpacePrefixRe = Regex(
-        """^\s*(it|ita)\s+(generali|intrattenimento|sport|calcio|cinema|film|serie|sky|dazn|rai|mediaset|dtt|bambini|kids|documentari|doc|news|notizie|musica|music|regioni|regionali|primafila|prima fila|formula|motogp|live|tv|hd|fhd|4k|sd|hevc|raw|vip|premium|full|canali|nazionali)\b""",
+        """^\s*(it|ita)\s+(generali|intrattenimento|sport|calcio|cinema|film|serie|sky|dazn|rai|mediaset|infinity|amazon|prime|dtt|bambini|kids|documentari|doc|news|notizie|musica|music|regioni|regionali|primafila|prima fila|formula|motogp|tennis|basket|eventi|ppv|live|tv|hd|fhd|4k|sd|hevc|raw|vip|premium|full|canali|nazionali)\b""",
         RegexOption.IGNORE_CASE
     )
     private val explicitItalyCatDelimRe = Regex(
@@ -187,7 +187,7 @@ object VegetaPlaylists {
     )
     private val explicitItalyCatSuffixRe = Regex("""\s+(it|ita)\s*$""", RegexOption.IGNORE_CASE)
     private val italianBrandCatRe = Regex(
-        """\b(rai|mediaset|tivusat|tivu sat|digitale terrestre|dtt italia|sky italia|sky calcio|sky primafila|prima fila|primafila|dazn italia|zona dazn|serie a|serie b|serie c|sportitalia|canali italiani|tv italiana)\b""",
+        """\b(rai|mediaset|mediaset infinity|infinity ?\+|infinity plus|tivusat|tivu sat|digitale terrestre|dtt italia|sky italia|sky calcio|sky sport italia|sky primafila|prima fila|primafila|dazn italia|zona dazn|serie a|lega serie a|serie b|serie bkt|serie c|lega pro|sportitalia|canali italiani|tv italiana|prime video it|amazon prime it)\b""",
         RegexOption.IGNORE_CASE
     )
 
@@ -196,12 +196,12 @@ object VegetaPlaylists {
         RegexOption.IGNORE_CASE
     )
     private val foreignWordRe = Regex(
-        """\b(france|french|francais|espana|spain|espanol|germany|deutsch|deutschland|austria|osterreich|suisse|schweiz|united kingdom|uk sport|usa|america|canada|portugal|brazil|brasil|latino|mexico|arabic|arabia|turkey|turkiye|poland|polska|romania|albania|netherlands|dutch|belgium|belgique|greece|greek|russia|russian|ukraine|bulgaria|serbia|croatia|ex[\-\s]?yu|exyu|bosnia|slovakia|czech|hungary|sweden|norway|denmark|finland|india|pakistan|africa|australia|kurdish|israel|iran)\b""",
+        """\b(france|french|francais|espana|spain|espanol|germany|deutsch|deutschland|austria|osterreich|suisse|schweiz|united kingdom|uk sport|sky sports|bt sport|tnt sports|premier sports|bundesliga|laliga|la liga|ligue 1|dazn bar de|dazn de|dazn es|dazn pt|dazn jp|usa|america|canada|portugal|brazil|brasil|latino|mexico|arabic|arabia|turkey|turkiye|poland|polska|romania|albania|netherlands|dutch|belgium|belgique|greece|greek|russia|russian|ukraine|bulgaria|serbia|croatia|ex[\-\s]?yu|exyu|bosnia|slovakia|czech|hungary|sweden|norway|denmark|finland|india|pakistan|africa|australia|kurdish|israel|iran|bein|supersport|canal\+|movistar|eleventh|sport tv pt)\b""",
         RegexOption.IGNORE_CASE
     )
 
     private val italianChannelNameRe = Regex(
-        """\b(rai ?[1-5]|rai ?(news|sport|movie|premium|storia|scuola|gulp|yoyo|play)|canale ?5|italia ?1|italia ?2|rete ?4|la ?7|la ?5|tv ?8|20 ?mediaset|mediaset|iris|cine ?34|focus|top ?crime|giallo|dmax|real ?time|nove|cielo|sportitalia|super ?tennis|sky ?sport ?(uno|calcio|arena|max|tennis|basket|motogp|f1|golf|24|25\d)|sky ?cinema ?(uno|due|collection|family|action|suspense|romance|drama|comedy)|sky ?uno|sky ?tg ?24|sky ?arte|sky ?serie|sky ?calcio|primafila|prima fila|zona ?dazn|dazn ?italia|motor ?trend|tgcom ?24|tv ?2000|canale ?italia|twenty ?seven)\b""",
+        """\b(rai ?[1-5]|rai ?(news|sport|movie|premium|storia|scuola|gulp|yoyo|play|4k)|canale ?5|italia ?1|italia ?2|rete ?4|la ?7d?|la ?5|tv ?8|20 ?mediaset|mediaset ?(infinity|extra|italia)|infinity ?\+|infinity ?(plus|live|sport)|prime ?video ?it|amazon ?prime ?it|iris|cine ?34|focus|top ?crime|giallo|dmax|real ?time|nove|cielo|sportitalia|solo ?calcio|super ?tennis|sky ?sport ?(uno|calcio|arena|max|tennis|basket|motogp|f1|golf|24|4k|25\d)|sky ?cinema ?(uno|due|collection|family|action|suspense|romance|drama|comedy)|sky ?uno|sky ?tg ?24|sky ?arte|sky ?serie|sky ?investigation|sky ?documentaries|sky ?nature|sky ?crime|sky ?calcio|primafila|prima fila|zona ?dazn|dazn ?(italia|serie ?a|serie ?b|1|2|zona)|serie ?a ?tim|serie ?a ?enilive|serie ?bkt|motor ?trend|tgcom ?24|tv ?2000|canale ?italia|twenty ?seven|boing|cartoonito|k2|frisbee|super!|rtl ?102|radiofreccia|radio ?italia ?tv|telelombardia|top ?calcio ?24|7 ?gold)\b""",
         RegexOption.IGNORE_CASE
     )
 
@@ -415,12 +415,15 @@ object VegetaPlaylists {
                 val res = resultsByIdx[srv.index]
                 val extraConn = extraConnByIdx[srv.index]
                 when {
-                    res != null -> srv.copy(
-                        working = res.channels.isNotEmpty(),
-                        channelCount = res.channels.size,
-                        activeCons = res.activeCons,
-                        maxCons = res.maxCons
-                    )
+                    res != null -> {
+                        if (res.channels.isNotEmpty()) singleServerCache[srv.url] = res.channels
+                        srv.copy(
+                            working = res.channels.isNotEmpty(),
+                            channelCount = res.channels.size,
+                            activeCons = res.activeCons,
+                            maxCons = res.maxCons
+                        )
+                    }
                     extraConn != null && extraConn.second >= 0 -> srv.copy(
                         activeCons = extraConn.first,
                         maxCons = extraConn.second
@@ -483,7 +486,7 @@ object VegetaPlaylists {
             memCatalog = merged
             memServers = updatedServers
             memFetchedAt = System.currentTimeMillis()
-            diag = "$workingCount/${italianServers.size} playlist italiane attive · ${merged.size} canali"
+            diag = "$workingCount/${updatedServers.size} server Vegeta TV con canali italiani · ${merged.size} canali"
             saveCache(cacheDir, merged, updatedServers, payload.serversVersion)
             return merged
         }
@@ -715,16 +718,16 @@ object VegetaPlaylists {
         return italyKeywordRe.containsMatchIn(normalizeForMatch(flags))
     }
 
+    /**
+     * Scansiona TUTTI i server presenti nel bootstrap di Vegeta TV (ordinando prima quelli con bandiera 🇮🇹,
+     * poi i multi-nazione/globali): da ciascun server estrae ESCLUSIVAMENTE le categorie e i canali italiani!
+     */
     private fun selectItalianServers(all: List<ServerInfo>): List<ServerInfo> {
         val dedicated = all.filter { it.dedicatedItaly }
         val primaryMulti = all.filter { it.primaryItaly && !it.dedicatedItaly }
         val secondaryMulti = all.filter { hasItalyFlags(it.flags) && !it.primaryItaly && !it.dedicatedItaly }
-        // Includiamo anche eventuali server senza bandiera nazionale esplicita (es. pannelli globali/VIP
-        // che contengono categorie italiane `IT | ...` e spesso hanno max_connections elevate o illimitate)
-        val globalUnflagged = all.filter { it.flags.isBlank() || extractFlagPairs(it.flags).isEmpty() }
-            .filter { it !in dedicated && it !in primaryMulti && it !in secondaryMulti }
-        val combined = dedicated + primaryMulti + secondaryMulti + globalUnflagged.take(6)
-        return combined.ifEmpty { all.take(4) }
+        val rest = all.filter { it !in dedicated && it !in primaryMulti && it !in secondaryMulti }
+        return dedicated + primaryMulti + secondaryMulti + rest
     }
 
     // ---------- 3) Caricamento canali da un singolo server (Xtream Live API + fallback M3U streaming) ----------
@@ -744,7 +747,8 @@ object VegetaPlaylists {
                 f
             }
             var chs = fetchXtreamItalianLive(creds, server.dedicatedItaly, deadlineMs)
-            if (chs.isEmpty() && !Thread.currentThread().isInterrupted && remainingMs(deadlineMs) >= 1_800L) {
+            val allowM3uFallback = server.dedicatedItaly || hasItalyFlags(server.flags) || server.flags.isBlank()
+            if (chs.isEmpty() && allowM3uFallback && !Thread.currentThread().isInterrupted && remainingMs(deadlineMs) >= 1_800L) {
                 val m3uUrl = if (server.url.contains("get.php", ignoreCase = true)) {
                     withXtreamM3uFormat(server.url, "m3u_plus", "m3u8")
                 } else {
@@ -763,6 +767,20 @@ object VegetaPlaylists {
         }
         val chs = fetchM3uItalianLive(server.url, server.dedicatedItaly, deadlineMs)
         return ServerFetchResult(server.index, chs)
+    }
+
+    /**
+     * Carica (con cache in memoria) i soli canali italiani di un singolo server Vegeta TV.
+     */
+    private val singleServerCache = ConcurrentHashMap<String, List<Channel>>()
+
+    fun loadSingleServerItalian(server: ServerInfo, timeoutMs: Long = 10_000L): List<Channel> {
+        singleServerCache[server.url]?.takeIf { it.isNotEmpty() }?.let { return it }
+        val res = fetchServerChannels(server, SystemClock.elapsedRealtime() + timeoutMs)
+        if (res.channels.isNotEmpty()) {
+            singleServerCache[server.url] = res.channels
+        }
+        return res.channels
     }
 
     /**
@@ -1057,8 +1075,8 @@ object VegetaPlaylists {
         }
 
         if (allowedCatNames.isNotEmpty() || forcedCategoryId != null) return explicitMatches
-        return if (explicitMatches.isNotEmpty() && sawForeign) explicitMatches
-        else if (dedicatedItaly && !sawForeign) explicitMatches + genericMatches
+        return if (sawForeign) explicitMatches
+        else if (dedicatedItaly) explicitMatches + genericMatches
         else explicitMatches
     }
 
@@ -1260,12 +1278,21 @@ object VegetaPlaylists {
             }
         }
 
-        return if (explicitOut.isNotEmpty() && sawForeign) explicitOut
-        else if (dedicatedItaly && !sawForeign) explicitOut + genericOut
+        return if (sawForeign) explicitOut
+        else if (dedicatedItaly) explicitOut + genericOut
         else explicitOut
     }
 
     // ---------- 5) Filtri italiani e pulizia nomi ----------
+
+    internal fun isAdultOrSeparator(name: String, group: String): Boolean =
+        isAdult(name) || isAdult(group) || isSeparatorChannel(name)
+
+    internal fun isItalianGroup(group: String): Boolean = isExplicitItalianCat(group)
+
+    internal fun isItalianChannel(name: String): Boolean = isExplicitItalianName(name)
+
+    internal fun isForeignText(s: String): Boolean = isExplicitForeign(s)
 
     private fun isAdult(s: String): Boolean =
         s.isNotEmpty() && ("\uD83D\uDD1E" in s || adultRe.containsMatchIn(normalizeForMatch(s)))
@@ -1322,6 +1349,8 @@ object VegetaPlaylists {
         val hasForeignCats = nonAdult.any { isExplicitForeign(it.name) }
         return if (!hasForeignCats) nonAdult else emptyList()
     }
+
+    internal fun cleanDisplayName(raw: String): String = cleanChannelName(raw)
 
     private fun cleanChannelName(raw: String): String {
         var s = raw.replace(FLAG_ITALY, " ").trim()
@@ -1407,12 +1436,13 @@ object VegetaPlaylists {
                 if (n.isEmpty() || u.isEmpty()) continue
                 val lg = o.optJSONArray("l") ?: JSONArray()
                 val fb = o.optJSONArray("fb") ?: JSONArray()
+                val savedCat = o.optString("c", Categorizer.ALTRI)
                 channels.add(
                     Channel(
                         name = n,
                         rawName = o.optString("rn", n),
                         quality = o.optString("q", ""),
-                        category = o.optString("c", Categorizer.ALTRI),
+                        category = Categorizer.categorize(n, savedCat),
                         url = u,
                         logos = List(lg.length()) { lg.optString(it, "") }.filter { it.isNotEmpty() },
                         fallbacks = List(fb.length()) { fb.optString(it, "") }.filter { it.isNotEmpty() },
