@@ -1457,19 +1457,13 @@ class MainActivity : AppCompatActivity() {
         val nowMono = SystemClock.elapsedRealtime()
         val smallBackwardStep = prevMaxSeq >= 0L && lastEntrySeq < prevMaxSeq && (prevMaxSeq - lastEntrySeq) <= 2L
         val allBehindDelivered = maxDelivSeq >= 0L && lastEntrySeq <= maxDelivSeq && (maxDelivSeq - lastEntrySeq) <= 2L
-        val allAlreadyDelivered = entries.all { it.fileName.isNotEmpty() && it.fileName in hlsDeliveredSegNames }
+        val allAlreadyDelivered = afterTokenRenew && entries.all { it.fileName.isNotEmpty() && it.fileName in hlsDeliveredSegNames }
         if ((smallBackwardStep || allBehindDelivered || allAlreadyDelivered) && hlsLastValidM3u8.isNotEmpty()) {
             if (hlsStaleHeldSince == 0L) hlsStaleHeldSince = nowMono
-            if (nowMono - hlsStaleHeldSince < 3_500L) {
+            if (nowMono - hlsStaleHeldSince < 3_000L) {
                 return hlsLastValidM3u8
             }
-            // Se dopo 3.5s il nuovo nodo è ancora dietro o ha resettato i numeri di sequenza, riallinea
-            // subito lo stato al nuovo nodo con #EXT-X-DISCONTINUITY invece di far morire il buffer a 0.0s!
             hlsStaleHeldSince = 0L
-            hlsMaxSeenMediaSeq = -1L
-            hlsMaxDeliveredMediaSeq = -1L
-            hlsDeliveredSegNames.clear()
-            hlsPendingDiscontinuitySeq = entries.first().seq
         } else {
             hlsStaleHeldSince = 0L
         }
@@ -1551,8 +1545,9 @@ class MainActivity : AppCompatActivity() {
                 return hlsLastValidM3u8
             }
             hlsLastRenewAt = now
+            val rootHttpUrl = root.toHttpUrlOrNull() ?: return null
             val reqRoot = templateReq.newBuilder()
-                .url(root)
+                .url(rootHttpUrl)
                 .removeHeader("Range")
                 .build()
             val fresh = try {
@@ -1575,10 +1570,10 @@ class MainActivity : AppCompatActivity() {
                 // Se riautenticando su root siamo su una master playlist, seguiamo anche la prima variante
                 val lines = text.lineSequence().map { it.trim() }.filter { it.isNotEmpty() && !it.startsWith("#") }.toList()
                 if (lines.isNotEmpty() && lines.first().substringBefore('?').lowercase(Locale.ROOT).endsWith(".m3u8")) {
-                    val variantUrl = freshUrl.resolve(lines.first())?.toString()
-                    if (variantUrl != null && hlsRootUrl == root) {
+                    val variantHttpUrl = freshUrl.resolve(lines.first())
+                    if (variantHttpUrl != null && hlsRootUrl == root) {
                         val vr = try {
-                            rawPlayerOkHttp.newCall(reqRoot.newBuilder().url(variantUrl).build()).execute()
+                            rawPlayerOkHttp.newCall(reqRoot.newBuilder().url(variantHttpUrl).build()).execute()
                         } catch (_: IOException) {
                             null
                         }
@@ -1734,7 +1729,8 @@ class MainActivity : AppCompatActivity() {
                     newP + reqUrl.removePrefix(oldP)
                 } else reqUrl
             }
-            val forwarded = if (active != reqUrl) req.newBuilder().url(active).build() else req
+            val activeHttpUrl = if (active != reqUrl) active.toHttpUrlOrNull() else null
+            val forwarded = if (activeHttpUrl != null) req.newBuilder().url(activeHttpUrl).build() else req
             val resp = try {
                 chain.proceed(forwarded)
             } catch (ioe: IOException) {
@@ -1779,7 +1775,8 @@ class MainActivity : AppCompatActivity() {
                     .body(renewed.toResponseBody("application/vnd.apple.mpegurl; charset=utf-8".toMediaType()))
                     .build()
             }
-            return@Interceptor chain.proceed(req.newBuilder().url(root).build())
+            val rootFallback = root.toHttpUrlOrNull() ?: throw IOException("Root HLS non valida")
+            return@Interceptor chain.proceed(req.newBuilder().url(rootFallback).build())
         }
 
         // 3) Download dei segmenti video HLS (.ts / .aac / .m4s):
@@ -1793,15 +1790,17 @@ class MainActivity : AppCompatActivity() {
                 newPref + reqUrl.removePrefix(oldPref)
             } else reqUrl
         }
-        val segReq = if (mappedInitial != reqUrl) req.newBuilder().url(mappedInitial).build() else req
+        val mappedHttpUrl = if (mappedInitial != reqUrl) mappedInitial.toHttpUrlOrNull() else null
+        val segReq = if (mappedHttpUrl != null) req.newBuilder().url(mappedHttpUrl).build() else req
         val segResp = try {
             chain.proceed(segReq)
         } catch (ioe: IOException) {
             val renewed = renewHlsSessionSync(req, root, "Segmento HLS recuperato (rete)")
             if (renewed != null) {
                 val retrySegUrl = resolveRenewedSegmentUrl(reqUrl)
-                if (retrySegUrl != null) {
-                    val rResp = chain.proceed(req.newBuilder().url(retrySegUrl).build())
+                val retryHttpUrl = retrySegUrl?.toHttpUrlOrNull()
+                if (retrySegUrl != null && retryHttpUrl != null) {
+                    val rResp = chain.proceed(req.newBuilder().url(retryHttpUrl).build())
                     if (rResp.isSuccessful) markSegmentDelivered(retrySegUrl, reqUrl)
                     return@Interceptor rResp
                 }
@@ -1809,15 +1808,24 @@ class MainActivity : AppCompatActivity() {
             throw ioe
         }
 
-        if (isRecoverableHttpStatus(segResp.code)) {
-            val badCode = segResp.code
+        val isTsSegment = cleanLow.endsWith(".ts")
+        val cTypeLow = (segResp.header("Content-Type") ?: "").lowercase(Locale.ROOT)
+        val cLen = segResp.body?.contentLength() ?: -1L
+        val fakeTs200 = segResp.isSuccessful && isTsSegment && (cLen == 0L || "text/html" in cTypeLow || "application/json" in cTypeLow)
+
+        if (isRecoverableHttpStatus(segResp.code) || fakeTs200) {
+            val badCode = if (fakeTs200) 503 else segResp.code
             segResp.close()
             val renewed = renewHlsSessionSync(req, root, "Segmento HLS rinnovato (HTTP $badCode)")
             if (renewed != null) {
                 val retrySegUrl = resolveRenewedSegmentUrl(reqUrl) ?: resolveRenewedSegmentUrl(mappedInitial)
-                if (retrySegUrl != null) {
-                    val healedResp = chain.proceed(req.newBuilder().url(retrySegUrl).build())
-                    if (healedResp.isSuccessful) {
+                val retryHttpUrl = retrySegUrl?.toHttpUrlOrNull()
+                if (retrySegUrl != null && retryHttpUrl != null) {
+                    val healedResp = chain.proceed(req.newBuilder().url(retryHttpUrl).build())
+                    val healedType = (healedResp.header("Content-Type") ?: "").lowercase(Locale.ROOT)
+                    val healedLen = healedResp.body?.contentLength() ?: -1L
+                    val healedValid = healedResp.isSuccessful && (!isTsSegment || (healedLen != 0L && "text/html" !in healedType))
+                    if (healedValid) {
                         markSegmentDelivered(retrySegUrl, reqUrl)
                         return@Interceptor healedResp
                     }
@@ -1960,10 +1968,11 @@ class MainActivity : AppCompatActivity() {
         dsFactory = dsf
         // Estrattori standard (niente flag forzati che alterano il riordino dei frame H.264 su flussi SAT/HLS)
         val extractors = DefaultExtractorsFactory()
-        // Tolleranza playlist HLS aumentata a 5.5x (invece del 3.5x predefinito): evita falsi drop:1
-        // (PlaylistStuckException) sui pannelli Xtream con finestre corte da 3 segmenti!
+        // IMPORTANTE: HlsPlaylistTracker.Factory deve creare una NUOVA istanza a ogni createMediaSource(item),
+        // e usiamo chunklessPreparation=false per evitare qualsiasi IllegalStateException (ERROR_CODE_FAILED_RUNTIME_CHECK)
+        // nei mux MPEG-TS IPTV con tracce audio/video asimmetriche sui tablet!
         hlsFactory = HlsMediaSource.Factory(dsf)
-            .setAllowChunklessPreparation(true)
+            .setAllowChunklessPreparation(false)
             .setLoadErrorHandlingPolicy(loadErrorPolicy)
             .setPlaylistTrackerFactory { dataSourceFactory, loadErrorHandlingPolicy, playlistParserFactory, cmcdConfiguration ->
                 DefaultHlsPlaylistTracker(
@@ -2712,6 +2721,7 @@ class MainActivity : AppCompatActivity() {
         val lowClean = cleanPath.lowercase(Locale.ROOT)
         val isDash = lowClean.endsWith(".mpd") || ".mpd/" in lowClean
         val useHls = !isDash && (asHls || lowClean.endsWith(".m3u8"))
+        if (useHls) triedHls = true
 
         // Connessione diretta ExoPlayer + OkHttp (stile TiviMate: HTTP/2 + Keep-Alive nativo,
         // redirect 302 e cookie di sessione gestiti nativamente, zero MPEG-TS diretto)
@@ -2842,8 +2852,24 @@ class MainActivity : AppCompatActivity() {
                 }
                 player.setMediaSource(src)
             }
-            useHls -> player.setMediaSource(hlsFactory.createMediaSource(item))
-            else -> player.setMediaItem(item)
+            useHls -> {
+                // Nuova istanza fresca di HlsMediaSource per ogni avvio/riconnessione (evita stato residuo tra stream)
+                val src = HlsMediaSource.Factory(dsFactory)
+                    .setAllowChunklessPreparation(false)
+                    .setLoadErrorHandlingPolicy(loadErrorPolicy)
+                    .setPlaylistTrackerFactory { dataSourceFactory, loadErrorHandlingPolicy, playlistParserFactory, cmcdConfiguration ->
+                        DefaultHlsPlaylistTracker(
+                            dataSourceFactory,
+                            loadErrorHandlingPolicy,
+                            playlistParserFactory,
+                            cmcdConfiguration,
+                            /* playlistStuckTargetDurationCoefficient = */ 5.5
+                        )
+                    }
+                    .createMediaSource(item)
+                player.setMediaSource(src, /* resetPosition = */ true)
+            }
+            else -> player.setMediaItem(item, /* resetPosition = */ true)
         }
         player.prepare()
         player.playWhenReady = true
@@ -2875,6 +2901,27 @@ class MainActivity : AppCompatActivity() {
             return
         }
         val shown = Playback.pickError(firstPlayError, e)
+        // Se ExoPlayer va in ERROR_CODE_FAILED_RUNTIME_CHECK (IllegalStateException interna su manifest/tracce IPTV anomale),
+        // ricrea al volo un'istanza pulita del player prima di riprovare o passare alla fonte successiva!
+        if (e.errorCode == PlaybackException.ERROR_CODE_FAILED_RUNTIME_CHECK) {
+            val gen = playGen
+            val retryUrl = currentUrl
+            val retryHls = triedHls
+            val hadPlayed = wasPlayingCurrentUrl
+            stopActivePlayer(clearMedia = true)
+            if (::playerView.isInitialized) playerView.player = null
+            player.release()
+            attachMainPlayer()
+            if (hadPlayed && sameUrlReconnects < 1) {
+                sameUrlReconnects++
+                currentUrl = retryUrl
+                triedHls = retryHls
+                startNow(retryUrl, retryHls)
+            } else {
+                tryNextCandidate(gen, shown)
+            }
+            return
+        }
         if (wasPlayingCurrentUrl) {
             // Se il decoder hardware va in tilt su un giunto di riconnessione TS, ricrea pulito il player senza morire
             if (Playback.isDecoderError(e)) {
@@ -3622,7 +3669,7 @@ events:{onError:function(e){Native.onError(e.data)}}});}
     private fun sortedAll(lists: List<List<Channel>>): List<Channel> {
         if (lists.size == sortKey.size && lists.indices.all { lists[it] === sortKey[it] }) return sortVal
         val flat = lists.flatten()
-        val r = if (mandraAutoOn() || vegetaAutoOn()) MandraStreams.mergeChannels(flat) else Categorizer.sortChannels(flat)
+        val r = MandraStreams.mergeChannels(flat)
         sortKey = lists
         sortVal = r
         return r
@@ -3705,7 +3752,7 @@ events:{onError:function(e){Native.onError(e.data)}}});}
                     val now = System.currentTimeMillis()
                     val fresh = cached != null && (fetchedAt[u] ?: 0L) + 30 * 60_000L > now
                     if (fresh && cached != null) {
-                        val sorted = Categorizer.sortChannels(cached)
+                        val sorted = MandraStreams.mergeChannels(cached)
                         uiSafe {
                             if (gen != loadGen) return@uiSafe
                             setChannels(sorted)
@@ -3714,7 +3761,7 @@ events:{onError:function(e){Native.onError(e.data)}}});}
                         return@bg
                     }
                     if (cached != null) {
-                        val first = Categorizer.sortChannels(cached)
+                        val first = MandraStreams.mergeChannels(cached)
                         uiSafe {
                             if (gen != loadGen) return@uiSafe
                             setChannels(first)
@@ -3730,7 +3777,7 @@ events:{onError:function(e){Native.onError(e.data)}}});}
                         }
                         return@bg
                     }
-                    val finalList = Categorizer.sortChannels(downloaded ?: cached!!)
+                    val finalList = MandraStreams.mergeChannels(downloaded ?: cached!!)
                     val err = lastPlaylistError
                     uiSafe {
                         if (gen != loadGen) return@uiSafe
@@ -5515,6 +5562,48 @@ events:{onError:function(e){Native.onError(e.data)}}});}
         }
     }
 
+    private val userPlaylistConnInfo = ConcurrentHashMap<String, Pair<Int, Int>>()
+
+    private fun probeUserPlaylistConnsIfNeeded(urls: List<String>) {
+        val missing = urls.filter {
+            !userPlaylistConnInfo.containsKey(it) &&
+                (it.contains("get.php", ignoreCase = true) || it.contains("player_api.php", ignoreCase = true))
+        }
+        if (missing.isEmpty()) return
+        for (u in missing) userPlaylistConnInfo[u] = -2 to -2 // in corso
+        bg {
+            var changed = false
+            for (u in missing) {
+                val info = VegetaPlaylists.inspectPlaylistConnections(u, 2_800)
+                userPlaylistConnInfo[u] = info
+                if (info.second >= 0) changed = true
+            }
+            if (changed) {
+                uiSafe {
+                    if (adminTab == 3 && adminEditing == null && currentView === adminView) refreshAdmin()
+                }
+            }
+        }
+    }
+
+    private fun formatConnBadge(active: Int, max: Int): String = when {
+        max == 0 && active >= 0 -> " · 🟢 $active/∞ conn."
+        max == 0 -> " · 🟢 ∞ conn."
+        max > 0 && active >= 0 -> {
+            val free = (max - active).coerceAtLeast(0)
+            val dot = when {
+                free == 0 -> "🔴"
+                max == 1 -> "🟡"
+                free >= 10 -> "🟢"
+                else -> "🟡"
+            }
+            if (free == 0) " · $dot $active/$max conn. (PIENO)"
+            else " · $dot $active/$max conn. ($free libere)"
+        }
+        max > 0 -> " · max $max conn."
+        else -> ""
+    }
+
     private fun refreshPlaylists() {
         val customCard = expressiveCard {
             addView(expressiveSectionHeader("Le tue playlist M3U"))
@@ -5524,12 +5613,15 @@ events:{onError:function(e){Native.onError(e.data)}}});}
             )
             addView(addButton("Aggiungi playlist") { addPlaylistDialog() }, LinearLayout.LayoutParams(WRAP, WRAP))
             val l = loadPlaylistEntries()
+            probeUserPlaylistConnsIfNeeded(l.map { it.url })
             if (l.isEmpty()) addView(
                 tv("Nessuna playlist.", 14f, c(MR.attr.colorOnSurfaceVariant)).apply { setPadding(dp(4), dp(12), 0, 0) }
             )
             l.forEachIndexed { i, entry ->
+                val connPair = userPlaylistConnInfo[entry.url]
+                val badge = if (connPair != null && connPair.second >= 0) formatConnBadge(connPair.first, connPair.second) else ""
                 addView(itemCard(
-                    entry.name,
+                    entry.name + badge,
                     entry.url,
                     false,
                     onClick = { editPlaylistDialog(i, entry) },
@@ -5541,6 +5633,7 @@ events:{onError:function(e){Native.onError(e.data)}}});}
                             val removed = x.removeAt(i)
                             cache.remove(removed.url)
                             fetchedAt.remove(removed.url)
+                            userPlaylistConnInfo.remove(removed.url)
                         }
                         savePlaylistEntries(x)
                         refreshAdmin()
@@ -5587,7 +5680,8 @@ events:{onError:function(e){Native.onError(e.data)}}});}
                     vegetaServers.forEach { srv ->
                         val flagLabel = srv.flags.ifBlank { "\uD83C\uDDEE\uD83C\uDDF9" }
                         val countLabel = if (srv.channelCount > 0) " · ${srv.channelCount} canali" else ""
-                        val title = "${srv.name} · $flagLabel$countLabel"
+                        val connLabel = formatConnBadge(srv.activeCons, srv.maxCons)
+                        val title = "${srv.name} · $flagLabel$countLabel$connLabel"
                         addView(
                             itemCard(title, srv.url, false, {
                                 val cm = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
