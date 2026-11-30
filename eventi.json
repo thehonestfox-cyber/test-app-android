@@ -3015,51 +3015,9 @@
   "como|juventus|13": "6lM8XdcuFPs"
  },
  "sport": {
-  "aggiornato": "2026-11-30T01:19:06+01:00",
+  "aggiornato": "2026-11-30T09:40:54+01:00",
   "stato": "ok",
   "eventi": [
-   {
-    "t": "Liga Profesional: Boca Juniors-Gymnasia La Plata",
-    "c": "Calcio",
-    "s": "Liga Profesional",
-    "i": 1795995000000,
-    "d": 150,
-    "tv": [
-     "Sportitalia"
-    ]
-   },
-   {
-    "t": "NBA: Houston Rockets-Los Angeles Lakers",
-    "c": "Basket",
-    "s": "NBA",
-    "i": 1795998600000,
-    "d": 150,
-    "tv": [
-     "Sky Sport 1"
-    ]
-   },
-   {
-    "t": "Serie B: Sampdoria vs Cremonese",
-    "c": "Calcio",
-    "s": "Serie B",
-    "i": 1796005800000,
-    "d": 150,
-    "tv": [
-     "LAB Channel",
-     "DAZN Italia"
-    ]
-   },
-   {
-    "t": "Serie B: Arezzo vs Pisa",
-    "c": "Calcio",
-    "s": "Serie B",
-    "i": 1796013000000,
-    "d": 150,
-    "tv": [
-     "LAB Channel",
-     "DAZN Italia"
-    ]
-   },
    {
     "t": "Amichevole U23: Italia-Portogallo",
     "c": "Calcio",
