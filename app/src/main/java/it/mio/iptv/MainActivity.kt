@@ -1,10 +1,6 @@
 package it.mio.iptv
 
-import android.app.Dialog
 import android.app.PictureInPictureParams
-import android.webkit.JavascriptInterface
-import android.webkit.WebChromeClient
-import android.webkit.WebView
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -14,6 +10,8 @@ import android.content.pm.PackageManager
 import android.content.Intent
 import android.content.res.ColorStateList
 import android.content.res.Configuration
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.net.Uri
 import android.graphics.Color
 import android.graphics.Typeface
@@ -88,6 +86,8 @@ import androidx.media3.extractor.DefaultExtractorsFactory
 import androidx.media3.ui.PlayerView
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import com.google.android.material.appbar.AppBarLayout
+import com.google.android.material.appbar.CollapsingToolbarLayout
 import com.google.android.material.appbar.MaterialToolbar
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.card.MaterialCardView
@@ -240,6 +240,8 @@ class MainActivity : AppCompatActivity() {
     private lateinit var fab: ExtendedFloatingActionButton
 
     private var currentView: View? = null
+    private var eventDetailView: View? = null
+    private var eventDetailChannel: Channel? = null
     private var currentChannel: Channel? = null
     private var allChannels = listOf<Channel>()
     private var categories = listOf<String>()
@@ -318,6 +320,7 @@ class MainActivity : AppCompatActivity() {
             override fun handleOnBackPressed() {
                 when {
                     fullscreen -> setFullscreen(false)
+                    eventDetailView != null && currentView === eventDetailView -> closeEventDetail()
                     ::adminView.isInitialized && currentView === adminView && adminTab == 2 && adminEditing != null -> {
                         adminEditing = null
                         refreshAdmin(keepScroll = false)
@@ -395,6 +398,7 @@ class MainActivity : AppCompatActivity() {
         if (!::root.isInitialized) return
         val b = lastSystemInsets
         val onHome = !fullscreen && ::homeView.isInitialized && currentView === homeView
+        val onEventDetail = !fullscreen && eventDetailView != null && currentView === eventDetailView
         when {
             fullscreen -> {
                 root.setPadding(0, 0, 0, 0)
@@ -410,6 +414,10 @@ class MainActivity : AppCompatActivity() {
                     )
                 }
             }
+            onEventDetail -> {
+                root.setPadding(0, 0, 0, 0)
+                applyEventDetailInsets()
+            }
             else -> {
                 root.setPadding(b.left, b.top, b.right, b.bottom)
             }
@@ -418,16 +426,17 @@ class MainActivity : AppCompatActivity() {
 
     // Allinea colori di finestra, status bar (orologio/icone) e navigation bar sia all'avvio sia in fullscreen:
     // - Nel tema chiaro l'orologio e le icone diventano scuri (isAppearanceLightStatusBars = true) così si leggono sempre!
-    // - Nella Home la status bar è trasparente così la sfumatura gialla (selettore TV) sale fino al bordo superiore come in Echo!
+    // - Nella Home e nel dettaglio evento la status bar è trasparente così la sfumatura con grana sale fino al bordo superiore come in Echo!
     // - Durante lo streaming fullscreen forza sfondo nero puro anche nell'area del cutout/fotocamera (zero riga bianca).
     @Suppress("DEPRECATION")
     private fun syncSystemBarsChrome() {
         val night = nightNow() == Configuration.UI_MODE_NIGHT_YES
         val bg = if (fullscreen) Color.BLACK else c(android.R.attr.colorBackground)
         val onHome = !fullscreen && ::homeView.isInitialized && currentView === homeView
+        val onEventDetail = !fullscreen && eventDetailView != null && currentView === eventDetailView
         val statusBg = when {
             fullscreen -> Color.BLACK
-            onHome -> Color.TRANSPARENT
+            onHome || onEventDetail -> Color.TRANSPARENT
             ::adminView.isInitialized && currentView === adminView -> bg
             else -> c(MR.attr.colorSurfaceContainerLowest)
         }
@@ -435,7 +444,7 @@ class MainActivity : AppCompatActivity() {
         if (::root.isInitialized) root.setBackgroundColor(bg)
         if (::userView.isInitialized) userView.setBackgroundColor(bg)
         window.statusBarColor = statusBg
-        window.navigationBarColor = if (!fullscreen && (onHome || fadedNavBarOn())) Color.TRANSPARENT else bg
+        window.navigationBarColor = if (!fullscreen && (onHome || onEventDetail || fadedNavBarOn())) Color.TRANSPARENT else bg
         applyCurrentInsets()
         if (Build.VERSION.SDK_INT >= 29) {
             window.isStatusBarContrastEnforced = false
@@ -469,12 +478,15 @@ class MainActivity : AppCompatActivity() {
         val wasAdmin = currentView === adminView
         val prevAdminScrollY = if (wasAdmin && ::adminScroll.isInitialized) adminScroll.scrollY else 0
         val wasCompletaHub = currentView === completaHubView
-        val wasUser = currentView === userView
+        val wasEventDetail = eventDetailView != null && currentView === eventDetailView
+        val prevEventChannel = eventDetailChannel
+        val wasUser = currentView === userView || wasEventDetail
         val section = userSection
         val playing = currentChannel
         val curCompletaSource = completaSource
         val curFromHub = fromCompletaHub
         (playerBox.parent as? ViewGroup)?.removeView(playerBox)   // il player resta lo stesso
+        eventDetailView = null
         buildHome()
         buildCompletaHub()
         buildUser()
@@ -492,7 +504,12 @@ class MainActivity : AppCompatActivity() {
             }
             wasCompletaHub -> showCompletaHub(dir = NavDir.NONE)
             // sezione/lista che stavi guardando: stessa sezione, stesso canale in riproduzione (il player non si ferma)
-            wasUser -> showUser(section, playing, curCompletaSource, curFromHub, dir = NavDir.NONE)
+            wasUser -> {
+                showUser(section, playing, curCompletaSource, curFromHub, dir = NavDir.NONE)
+                if (wasEventDetail && prevEventChannel != null) {
+                    showEventDetail(prevEventChannel, dir = NavDir.NONE)
+                }
+            }
             else -> {
                 refreshHome()
                 show(homeView, NavDir.NONE)
@@ -1094,8 +1111,9 @@ class MainActivity : AppCompatActivity() {
             showAdmin()
         }
 
-        view.findViewById<View>(R.id.menuCloseButton).setOnClickListener {
-            dialog.dismiss()
+        view.findViewById<View>(R.id.menuCloseButton).apply {
+            ring(24)
+            setOnClickListener { dialog.dismiss() }
         }
 
         view.findViewById<ImageView>(R.id.menuLogoImage).apply {
@@ -2939,7 +2957,7 @@ class MainActivity : AppCompatActivity() {
         ViewCompat.requestApplyInsets(root)
         if (!on) {
             val last = currentChannel?.url
-            if (userLive && currentView === userView) {
+            if (userLive && (currentView === userView || (eventDetailView != null && currentView === eventDetailView))) {
                 playGen++
                 cancelStreamRecovery()
                 fallbackQueue.clear()
@@ -2950,7 +2968,11 @@ class MainActivity : AppCompatActivity() {
                 updateStreamControls()
                 liveSelect(null)
             }
-            restoreFocus(last)
+            if (eventDetailView != null && currentView === eventDetailView) {
+                eventDetailView?.findViewById<View>(R.id.eventPlayButton)?.requestFocus()
+            } else {
+                restoreFocus(last)
+            }
         }
     }
 
@@ -3199,13 +3221,16 @@ class MainActivity : AppCompatActivity() {
             else LinearLayout.LayoutParams(MATCH, if (playerOnly) MATCH else WRAP)
     }
 
-    // Primo tocco: seleziona e riproduce. Tocco sul canale già selezionato: schermo intero.
+    // Primo tocco: seleziona e riproduce. Per gli eventi già terminati apre la scheda dettaglio in stile Echo Expressive.
     private fun onChannelTap(ch: Channel) {
-        // partita di Serie A gia' finita con gli highlights DAZN: si guardano qui, col player di YouTube (barra e durata)
-        if (ch.highlight.isNotEmpty()) {
-            showHighlights(ch)
+        if (userLive && isEventFinished(ch)) {
+            showEventDetail(ch, NavDir.FORWARD)
             return
         }
+        startEventOrChannelPlayback(ch)
+    }
+
+    private fun startEventOrChannelPlayback(ch: Channel) {
         if (ch.url.isEmpty()) {
             // la guida del calendario MandraKodi dice su quali canali va in onda
             val hint = when {
@@ -3352,12 +3377,26 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    // Tag in alto a sinistra: LIVE se l'evento è in corso (o l'orario non si sa), altrimenti l'orario di inizio
-    private fun paintTag(t: TextView, start: Long) {
+    // Durata stimata di un evento sportivo per distinguere "LIVE" da "Terminato"
+    private fun eventEndMs(ch: Channel): Long =
+        if (ch.end > ch.start) ch.end else ch.start + 3 * 3_600_000L
+
+    private fun isEventFinished(ch: Channel, now: Long = System.currentTimeMillis()): Boolean =
+        ch.start > 0L && now >= eventEndMs(ch)
+
+    // Tag in alto a sinistra: LIVE se l'evento è in corso (o l'orario non si sa), Terminato se concluso, altrimenti l'orario di inizio
+    private fun paintTag(t: TextView, ch: Channel) {
+        val start = ch.start
+        val end = eventEndMs(ch)
         val now = System.currentTimeMillis()
         val zone = ZoneId.systemDefault()
-        val live = start <= 0L || (now >= start && now < start + 3 * 3_600_000L)
-        t.text = if (live) "LIVE" else timeLabel(start, zone)
+        val live = start <= 0L || (now >= start && now < end)
+        val finished = start > 0L && now >= end
+        t.text = when {
+            live -> "LIVE"
+            finished -> "Terminato · " + timeLabel(start, zone)
+            else -> timeLabel(start, zone)
+        }
         // ruoli del tema: in corso = error, deve ancora iniziare = tertiary container, finito = surface variant
         val (bg, on) = when {
             live -> androidx.appcompat.R.attr.colorError to MR.attr.colorOnError
@@ -3379,131 +3418,481 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    // Pulsante "Highlights" (partite di Serie A gia' finite): apre il video DAZN su YouTube (app o browser)
-    private fun highlightsButton(ch: Channel): View = TextView(this).apply {
-        text = "Highlights DAZN"
-        textSize = 13f
-        gravity = Gravity.CENTER
-        setTypeface(medium(typeface))
-        setTextColor(c(MR.attr.colorOnSecondaryContainer))
-        setPadding(dp(12), dp(8), dp(12), dp(8))
-        val shape = GradientDrawable().apply {
-            cornerRadius = dp(16).toFloat()
-            setColor(c(MR.attr.colorSecondaryContainer))
+    // ---------- Scheda dettaglio evento terminato copiata da Echo Expressive (MediaFragment) ----------
+
+    private fun applyEventDetailInsets() {
+        val rootView = eventDetailView ?: return
+        val b = lastSystemInsets
+        val coverWrap = rootView.findViewById<View>(R.id.eventCoverWrap)
+        val toolBar = rootView.findViewById<MaterialToolbar>(R.id.eventToolBar)
+        val scroll = rootView.findViewById<View>(R.id.eventScroll)
+        coverWrap?.setPadding(dp(24) + b.left, dp(64) + b.top, dp(24) + b.right, dp(80))
+        (toolBar?.layoutParams as? CollapsingToolbarLayout.LayoutParams)?.let { lp ->
+            lp.topMargin = b.top
+            lp.marginStart = dp(8) + b.left
+            lp.marginEnd = dp(8) + b.right
+            toolBar.layoutParams = lp
         }
-        background = shape
-        foreground = focusRingDrawable(focusColor(context), dp(3), false, dp(16).toFloat(), true)
-        ContextCompat.getDrawable(context, R.drawable.ic_play)?.mutate()?.let {
-            it.setTint(c(MR.attr.colorOnSecondaryContainer))
-            it.setBounds(0, 0, dp(16), dp(16))
-            setCompoundDrawablesRelative(it, null, null, null)
-            compoundDrawablePadding = dp(6)
-        }
-        isClickable = true
-        isFocusable = true
-        setOnClickListener { showHighlights(ch) }
+        scroll?.setPadding(dp(20) + b.left, dp(8), dp(20) + b.right, dp(32) + b.bottom)
     }
 
-    private var customVideo: View? = null
-    private var customVideoCb: WebChromeClient.CustomViewCallback? = null
+    private fun savedEventsSet(): MutableSet<String> =
+        HashSet(prefs.getStringSet("saved_events", emptySet()) ?: emptySet())
 
-    /**
-     * Highlights DAZN dentro l'app: player ufficiale di YouTube (IFrame API) con barra di avanzamento, durata,
-     * pausa e schermo intero. Se YouTube non ne consente l'incorporamento si apre l'app YouTube.
-     */
-    private fun showHighlights(ch: Channel) {
-        val id = ch.highlight
-        if (isActivePlaying()) {
-            player.pause()
-        }
-        val dialog = Dialog(this, android.R.style.Theme_Black_NoTitleBar_Fullscreen)
-        val root = FrameLayout(this).apply { setBackgroundColor(Color.BLACK) }
-        val web = WebView(this).apply {
-            settings.javaScriptEnabled = true
-            settings.domStorageEnabled = true
-            settings.mediaPlaybackRequiresUserGesture = false
-            setBackgroundColor(Color.BLACK)
-            isFocusable = true
-            addJavascriptInterface(object {
-                @JavascriptInterface
-                fun onError(code: Int) {
-                    runOnUiThread {
-                        if (dialog.isShowing) dialog.dismiss()
-                        openHighlights(id)
-                    }
-                }
-            }, "Native")
-        }
-        web.webChromeClient = object : WebChromeClient() {
-            override fun onShowCustomView(view: View, callback: CustomViewCallback) {
-                customVideo = view
-                customVideoCb = callback
-                web.visibility = View.GONE
-                root.addView(view, FrameLayout.LayoutParams(MATCH, MATCH))
-            }
+    private fun eventSaveKey(ch: Channel): String =
+        "${ch.name}|${ch.start}|${ch.category}"
 
-            override fun onHideCustomView() {
-                customVideo?.let { root.removeView(it) }
-                customVideo = null
-                customVideoCb?.onCustomViewHidden()
-                customVideoCb = null
-                web.visibility = View.VISIBLE
+    private fun closeEventDetail() {
+        val lastEvent = eventDetailChannel
+        eventDetailView = null
+        eventDetailChannel = null
+        show(userView, NavDir.BACK)
+        val focusKey = lastEvent?.let { if (it.url.isEmpty()) "evento:" + it.name else it.url }
+        if (focusKey != null) {
+            ui.post {
+                liveCards.firstOrNull { it.second == focusKey }?.first?.requestFocus()
             }
         }
-        val close = iconBtn(R.drawable.ic_back, Color.WHITE, dp(10), null) { dialog.dismiss() }
-        val bar = LinearLayout(this).apply {
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(4), dp(4), dp(16), dp(4))
-            addView(close, LinearLayout.LayoutParams(dp(48), dp(48)))
-            addView(tv(ch.name + " · Highlights", 16f, Color.WHITE, true).apply {
-                maxLines = 1
-                ellipsize = TextUtils.TruncateAt.END
-            }, LinearLayout.LayoutParams(0, WRAP, 1f))
+    }
+
+    private fun captureViewBitmap(v: View): Bitmap? {
+        val w = v.width
+        val h = v.height
+        if (w <= 0 || h <= 0) return null
+        return try {
+            val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(bmp)
+            v.draw(canvas)
+            bmp
+        } catch (_: Throwable) {
+            null
         }
-        root.addView(LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            addView(bar, LinearLayout.LayoutParams(MATCH, WRAP))
-            addView(web, LinearLayout.LayoutParams(MATCH, 0, 1f))
-        }, FrameLayout.LayoutParams(MATCH, MATCH))
-        dialog.setContentView(root)
-        dialog.setOnKeyListener { _, code, ev ->
-            if (code == KeyEvent.KEYCODE_BACK && ev.action == KeyEvent.ACTION_UP && customVideo != null) {
-                web.webChromeClient?.onHideCustomView()
+    }
+
+    private fun showEventDetail(ch: Channel, dir: NavDir = NavDir.FORWARD) {
+        eventDetailChannel = ch
+        val detail = layoutInflater.inflate(R.layout.view_event_detail, root, false)
+        eventDetailView = detail
+
+        val bgColor = c(android.R.attr.colorBackground)
+        val (homeName, _) = SportsDb.teams(ch.name) ?: (ch.name to "")
+        val primaryAccent = TeamColors.background(homeName) ?: focusColor(this)
+
+        fun refreshBlurredCover(sourceView: View?) {
+            if (eventDetailView !== detail) return
+            if (!bgGradientOn()) {
+                detail.background = ColorDrawable(bgColor)
+                return
+            }
+            val bmp = sourceView?.let { captureViewBitmap(it) }
+            detail.background = EchoHomeGradient.createBlurred(this, bgColor, primaryAccent, bmp)
+        }
+        refreshBlurredCover(null)
+
+        val appBar = detail.findViewById<AppBarLayout>(R.id.eventAppBar)
+        val collapsing = detail.findViewById<CollapsingToolbarLayout>(R.id.eventCollapsingToolbar)
+        val toolBar = detail.findViewById<MaterialToolbar>(R.id.eventToolBar)
+        val outline = detail.findViewById<View>(R.id.eventAppBarOutline)
+        val coverWrap = detail.findViewById<View>(R.id.eventCoverWrap)
+        val coverHost = detail.findViewById<FrameLayout>(R.id.eventCoverHost)
+        val endIcon = detail.findViewById<ImageView>(R.id.eventEndIcon)
+
+        collapsing.title = ch.name
+        val sportIcon = when {
+            ch.category.contains("Serie", ignoreCase = true) ||
+                ch.category.contains("Calcio", ignoreCase = true) ||
+                ch.category.contains("Soccer", ignoreCase = true) -> R.drawable.ic_sec_soccer
+            ch.category.contains("Motor", ignoreCase = true) ||
+                ch.category.contains("F1", ignoreCase = true) ||
+                ch.category.contains("Moto", ignoreCase = true) -> R.drawable.ic_sec_rocket
+            else -> R.drawable.ic_sec_fire
+        }
+        endIcon.setImageResource(sportIcon)
+
+        // Animazione di collasso identica a MediaFragment.kt di Echo Expressive
+        appBar.addOnOffsetChangedListener { layout, verticalOffset ->
+            val total = layout.totalScrollRange.coerceAtLeast(1)
+            val offset = (-verticalOffset.toFloat() / total.toFloat()).coerceIn(0f, 1f)
+            val fadeAlpha = 1f - (offset * 3f).coerceAtMost(1f)
+            coverWrap.alpha = fadeAlpha
+            endIcon.alpha = fadeAlpha
+            outline.alpha = (offset - 0.5f).coerceAtLeast(0f) * 2f
+            val endMargin = dp(24) + ((dp(64) - dp(24)) * offset).toInt()
+            if (collapsing.expandedTitleMarginEnd != endMargin) {
+                collapsing.expandedTitleMarginEnd = endMargin
+            }
+        }
+
+        toolBar.setNavigationOnClickListener { closeEventDetail() }
+        for (i in 0 until toolBar.childCount) {
+            val child = toolBar.getChildAt(i)
+            if (child is ImageButton) {
+                child.ring(24)
+            }
+        }
+        toolBar.setOnMenuItemClickListener { item ->
+            if (item.itemId == R.id.menu_more) {
+                showEventMoreSheet(ch)
                 true
             } else false
         }
-        dialog.setOnDismissListener {
-            customVideoCb?.onCustomViewHidden()
-            customVideo = null
-            customVideoCb = null
-            web.loadUrl("about:blank")
-            web.destroy()
-        }
-        val html = """<!DOCTYPE html><html><head><meta name="viewport" content="width=device-width,initial-scale=1">
-<style>html,body{margin:0;height:100%;background:#000;overflow:hidden}iframe{position:absolute;inset:0;width:100%;height:100%;border:0}</style></head>
-<body><div id="p"></div><script src="https://www.youtube.com/iframe_api"></script><script>
-function onYouTubeIframeAPIReady(){new YT.Player('p',{width:'100%',height:'100%',videoId:'$id',
-playerVars:{autoplay:1,playsinline:1,rel:0,fs:1,controls:1,origin:'https://www.youtube.com'},
-events:{onError:function(e){Native.onError(e.data)}}});}
-</script></body></html>"""
-        web.loadDataWithBaseURL("https://www.youtube.com", html, "text/html", "utf-8", null)
-        dialog.show()
-        web.requestFocus()
-    }
 
-    private fun openHighlights(videoId: String) {
-        val web = Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com/watch?v=$videoId"))
-        try {
-            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("vnd.youtube:$videoId")).apply {
-                setPackage("com.google.android.youtube")
-            })
-        } catch (_: Exception) {
-            try {
-                startActivity(web)
-            } catch (_: Exception) {
-                toast("Nessuna app per aprire il video")
+        // Copertina: miniatura della partita arrotondata + ricattura per lo sfondo sfocato con grana
+        val key = if (ch.url.isEmpty()) ch.copy(url = "evento:" + ch.name) else ch
+        val fallbackLogo = ImageView(this).apply {
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            setPadding(dp(36), dp(36), dp(36), dp(36))
+            background = logoBackground(context, 28)
+            clipToOutline = true
+        }
+        coverHost.addView(fallbackLogo, FrameLayout.LayoutParams(MATCH, MATCH))
+        loadChannelLogo(fallbackLogo, key)
+        var matchCover: View? = null
+        val triggerCapture = Runnable {
+            val target = matchCover ?: coverHost
+            if (target.width > 0 && target.height > 0) {
+                refreshBlurredCover(target)
+            } else {
+                target.post { refreshBlurredCover(target) }
             }
         }
+        coverHost.post(triggerCapture)
+        SportsDb.loadThumb(fallbackLogo, key) { home, away, league ->
+            if (matchCover == null) {
+                val built = MatchThumb.build(
+                    ctx = this,
+                    home = home,
+                    away = away,
+                    league = league,
+                    eventName = ch.name,
+                    cornerRadiusDp = 28,
+                    onImageReady = { coverHost.post(triggerCapture) }
+                )
+                matchCover = built
+                coverHost.addView(built, FrameLayout.LayoutParams(MATCH, MATCH))
+                coverHost.post(triggerCapture)
+            }
+        }
+
+        // Pulsanti header copiati da item_media_header.xml di Echo Expressive
+        val saveBtn = detail.findViewById<MaterialButton>(R.id.eventSaveButton)
+        val liveInfoBtn = detail.findViewById<MaterialButton>(R.id.eventLiveInfoButton)
+        val shareBtn = detail.findViewById<MaterialButton>(R.id.eventShareButton)
+
+        fun syncSaveBtn(saved: Boolean) {
+            saveBtn.isChecked = saved
+            saveBtn.text = if (saved) "Salvato" else "Salva"
+            saveBtn.setIconResource(if (saved) R.drawable.ic_bookmark_filled else R.drawable.ic_bookmark_outline)
+            if (saved) {
+                saveBtn.backgroundTintList = ColorStateList.valueOf(ContextCompat.getColor(this, R.color.pez_menu_accent))
+                val onAcc = ContextCompat.getColor(this, R.color.pez_menu_on_accent)
+                saveBtn.setTextColor(onAcc)
+                saveBtn.iconTint = ColorStateList.valueOf(onAcc)
+                saveBtn.strokeWidth = 0
+            } else {
+                saveBtn.backgroundTintList = ColorStateList.valueOf(ContextCompat.getColor(this, R.color.pez_menu_sheet))
+                val onSurf = c(MR.attr.colorOnSurface)
+                saveBtn.setTextColor(onSurf)
+                saveBtn.iconTint = ColorStateList.valueOf(onSurf)
+                saveBtn.strokeWidth = dp(1)
+                saveBtn.strokeColor = ColorStateList.valueOf(c(MR.attr.colorOutline))
+            }
+        }
+        val saveKey = eventSaveKey(ch)
+        syncSaveBtn(saveKey in savedEventsSet())
+        saveBtn.ring(24)
+        saveBtn.setOnClickListener {
+            val cur = savedEventsSet()
+            val nowSaved = if (saveKey in cur) {
+                cur.remove(saveKey)
+                false
+            } else {
+                cur.add(saveKey)
+                true
+            }
+            prefs.edit().putStringSet("saved_events", cur).apply()
+            syncSaveBtn(nowSaved)
+        }
+
+        liveInfoBtn.ring(24)
+        liveInfoBtn.setOnClickListener {
+            val chDesc = when {
+                ch.rawName.isNotEmpty() -> ch.rawName
+                ch.tv.isNotEmpty() -> ch.tv
+                else -> "Nessun canale associato"
+            }
+            toast("Canale TV: $chDesc")
+        }
+
+        shareBtn.ring(24)
+        shareBtn.setOnClickListener { shareEventInfo(ch) }
+
+        // Metadati e descrizione formattati come MediaHeaderAdapter.getSpan di Echo Expressive
+        val descView = detail.findViewById<TextView>(R.id.eventDescription)
+        descView.text = buildEventDetailDescription(ch)
+
+        // Barra pulsanti copiata da item_feed_buttons.xml di Echo Expressive
+        val shuffleBtn = detail.findViewById<MaterialButton>(R.id.eventShuffleButton)
+        val playActionBtn = detail.findViewById<MaterialButton>(R.id.eventPlayButton)
+        val searchActionBtn = detail.findViewById<MaterialButton>(R.id.eventSearchButton)
+        val sortActionBtn = detail.findViewById<MaterialButton>(R.id.eventSortButton)
+        val streamsBox = detail.findViewById<LinearLayout>(R.id.eventStreamsBox)
+
+        val candidates = if (ch.url.isNotEmpty()) collectChannelCandidates(ch) else emptyList()
+        playActionBtn.text = if (ch.url.isNotEmpty()) "Apri canale" else "Evento terminato"
+        playActionBtn.ring(24)
+        playActionBtn.setOnClickListener {
+            if (ch.url.isNotEmpty()) {
+                startEventOrChannelPlayback(ch)
+            } else {
+                toast("Evento terminato · nessun flusso attivo associato")
+            }
+        }
+
+        shuffleBtn.ring(24)
+        shuffleBtn.setOnClickListener {
+            if (candidates.size > 1) {
+                val alt = candidates.random()
+                startEventOrChannelPlayback(ch.copy(url = alt, fallbacks = candidates.filter { it != alt }))
+            } else if (ch.url.isNotEmpty()) {
+                startEventOrChannelPlayback(ch)
+            } else {
+                toast("Nessun flusso alternativo per questo evento")
+            }
+        }
+
+        searchActionBtn.ring(24)
+        searchActionBtn.setOnClickListener {
+            val q = ch.tv.split("·").firstOrNull()?.trim()?.takeIf { it.isNotEmpty() }
+                ?: ch.rawName.takeIf { it.isNotEmpty() }
+                ?: homeName
+            eventDetailView = null
+            eventDetailChannel = null
+            showUser(null, source = null, fromHub = false, dir = NavDir.FORWARD)
+            searchField.editText?.setText(q)
+        }
+
+        var newestFirst = false
+        fun renderStreamRows() {
+            streamsBox.removeAllViews()
+            val shownList = if (newestFirst) candidates.reversed() else candidates
+            if (shownList.isEmpty()) {
+                val emptyCard = MaterialCardView(this).apply {
+                    radius = dp(16).toFloat()
+                    cardElevation = 0f
+                    strokeWidth = 0
+                    setCardBackgroundColor(c(MR.attr.colorSurfaceContainer))
+                    val inner = LinearLayout(context).apply {
+                        orientation = LinearLayout.HORIZONTAL
+                        gravity = Gravity.CENTER_VERTICAL
+                        setPadding(dp(16), dp(14), dp(16), dp(14))
+                        val ic = ImageView(context).apply {
+                            setImageResource(R.drawable.ic_info)
+                            imageTintList = ColorStateList.valueOf(c(MR.attr.colorOnSurfaceVariant))
+                        }
+                        addView(ic, LinearLayout.LayoutParams(dp(22), dp(22)).apply { marginEnd = dp(14) })
+                        val msg = if (ch.tv.isNotEmpty()) {
+                            "Trasmesso su ${ch.tv} · nessun flusso diretto nelle playlist attive"
+                        } else {
+                            "Evento concluso · nessun flusso diretto associato"
+                        }
+                        addView(tv(msg, 14f, c(MR.attr.colorOnSurfaceVariant)), LinearLayout.LayoutParams(0, WRAP, 1f))
+                    }
+                    addView(inner)
+                }
+                streamsBox.addView(emptyCard, LinearLayout.LayoutParams(MATCH, WRAP))
+                return
+            }
+
+            shownList.forEachIndexed { idx, streamUrl ->
+                val rowCard = MaterialCardView(this).apply {
+                    radius = dp(16).toFloat()
+                    cardElevation = 0f
+                    strokeWidth = 0
+                    setCardBackgroundColor(c(MR.attr.colorSurfaceContainer))
+                    isClickable = true
+                    isFocusable = true
+                    enableFocusRing()
+                    val labelTitle = when {
+                        idx == 0 && !newestFirst && ch.rawName.isNotEmpty() -> ch.rawName
+                        ch.tv.isNotEmpty() -> "${ch.tv.split("·").first().trim()} · Flusso ${idx + 1}"
+                        else -> "Canale diretta · Flusso ${idx + 1}"
+                    }
+                    val hostLabel = when {
+                        MandraStreams.isDynamic(streamUrl) -> "MandraKodi dinamico"
+                        else -> try {
+                            Uri.parse(streamUrl).host?.removePrefix("www.") ?: "Stream diretto"
+                        } catch (_: Exception) {
+                            "Stream diretto"
+                        }
+                    }
+                    val subLabel = listOfNotNull(
+                        ch.quality.takeIf { it.isNotEmpty() && idx == 0 },
+                        hostLabel
+                    ).joinToString(" · ")
+
+                    val row = LinearLayout(context).apply {
+                        orientation = LinearLayout.HORIZONTAL
+                        gravity = Gravity.CENTER_VERTICAL
+                        minimumHeight = dp(64)
+                        setPadding(dp(16), dp(10), dp(16), dp(10))
+
+                        val playBadge = FrameLayout(context).apply {
+                            background = GradientDrawable().apply {
+                                shape = GradientDrawable.OVAL
+                                setColor(c(MR.attr.colorSurfaceContainerHighest))
+                            }
+                            addView(ImageView(context).apply {
+                                setImageResource(R.drawable.ic_play)
+                                imageTintList = ColorStateList.valueOf(c(MR.attr.colorOnSurface))
+                            }, FrameLayout.LayoutParams(dp(20), dp(20), Gravity.CENTER))
+                        }
+                        addView(playBadge, LinearLayout.LayoutParams(dp(40), dp(40)).apply { marginEnd = dp(14) })
+
+                        val col = LinearLayout(context).apply {
+                            orientation = LinearLayout.VERTICAL
+                            addView(tv(labelTitle, 15f, c(MR.attr.colorOnSurface), true).apply {
+                                maxLines = 1
+                                ellipsize = TextUtils.TruncateAt.END
+                            })
+                            addView(tv(subLabel, 12f, c(MR.attr.colorOnSurfaceVariant)).apply {
+                                maxLines = 1
+                                ellipsize = TextUtils.TruncateAt.END
+                            })
+                        }
+                        addView(col, LinearLayout.LayoutParams(0, WRAP, 1f))
+                    }
+                    addView(row)
+                    setOnClickListener {
+                        val rest = candidates.filter { it != streamUrl }
+                        startEventOrChannelPlayback(ch.copy(url = streamUrl, fallbacks = rest))
+                    }
+                }
+                streamsBox.addView(
+                    rowCard,
+                    LinearLayout.LayoutParams(MATCH, WRAP).apply { bottomMargin = dp(8) }
+                )
+            }
+        }
+        renderStreamRows()
+
+        sortActionBtn.ring(24)
+        sortActionBtn.setOnClickListener {
+            if (candidates.size <= 1) {
+                toast(if (candidates.isEmpty()) "Nessun flusso da ordinare" else "1 flusso disponibile")
+            } else {
+                newestFirst = !newestFirst
+                renderStreamRows()
+                toast(if (newestFirst) "Ordine flussi invertito" else "Ordine flussi predefinito")
+            }
+        }
+
+        applyEventDetailInsets()
+        show(detail, dir)
+        detail.post { playActionBtn.requestFocus() }
+    }
+
+    private fun buildEventDetailDescription(ch: Channel): CharSequence {
+        val zone = ZoneId.systemDefault()
+        val sb = android.text.SpannableStringBuilder()
+        val boldColor = c(MR.attr.colorOnSurface)
+
+        fun appendBoldLine(text: String) {
+            if (text.isBlank()) return
+            if (sb.isNotEmpty()) sb.append("\n")
+            val startIdx = sb.length
+            sb.append(text)
+            sb.setSpan(
+                android.text.style.StyleSpan(Typeface.BOLD),
+                startIdx,
+                sb.length,
+                android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+            )
+            sb.setSpan(
+                android.text.style.ForegroundColorSpan(boldColor),
+                startIdx,
+                sb.length,
+                android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+            )
+        }
+
+        if (ch.start > 0L) {
+            val dt = Instant.ofEpochMilli(ch.start).atZone(zone)
+            val dateFmt = DateTimeFormatter.ofPattern("EEEE d MMMM yyyy · HH:mm", Locale.ITALIAN)
+            val formatted = dt.format(dateFmt).replaceFirstChar {
+                if (it.isLowerCase()) it.titlecase(Locale.ITALIAN) else it.toString()
+            }
+            appendBoldLine("Terminato · $formatted")
+        } else {
+            appendBoldLine("Evento terminato")
+        }
+
+        val compLine = listOfNotNull(
+            ch.category.takeIf { it.isNotBlank() },
+            ch.quality.takeIf { it.isNotBlank() }
+        ).joinToString(" · ")
+        appendBoldLine(compLine)
+
+        val bodyParts = ArrayList<String>()
+        if (ch.tv.isNotBlank()) bodyParts.add("Emittente: ${ch.tv}")
+        if (ch.rawName.isNotBlank() && !ch.rawName.equals(ch.tv, ignoreCase = true)) {
+            bodyParts.add("Canale abbinato: ${ch.rawName}")
+        }
+        val count = if (ch.url.isNotEmpty()) 1 + ch.fallbacks.size else 0
+        bodyParts.add(
+            if (count > 0) "Sorgenti trovate nelle playlist: $count"
+            else "Nessun flusso attivo abbinato al momento"
+        )
+        if (bodyParts.isNotEmpty()) {
+            if (sb.isNotEmpty()) sb.append("\n\n")
+            sb.append(bodyParts.joinToString("\n"))
+        }
+        return sb
+    }
+
+    private fun shareEventInfo(ch: Channel) {
+        val zone = ZoneId.systemDefault()
+        val whenTxt = if (ch.start > 0L) {
+            Instant.ofEpochMilli(ch.start).atZone(zone)
+                .format(DateTimeFormatter.ofPattern("d MMM yyyy HH:mm", Locale.ITALIAN))
+        } else ""
+        val lines = listOfNotNull(
+            ch.name,
+            ch.category.takeIf { it.isNotBlank() },
+            whenTxt.takeIf { it.isNotBlank() }?.let { "Calcio d'inizio: $it" },
+            ch.tv.takeIf { it.isNotBlank() }?.let { "TV: $it" }
+        ).joinToString("\n")
+        val send = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_TEXT, lines)
+        }
+        startActivity(Intent.createChooser(send, ch.name))
+    }
+
+    private fun showEventMoreSheet(ch: Channel) {
+        val items = mutableListOf("Copia nome evento", "Condividi dettagli")
+        if (ch.tv.isNotBlank() || ch.rawName.isNotBlank()) items.add("Cerca canale in Completa")
+        MaterialAlertDialogBuilder(this)
+            .setTitle(ch.name)
+            .setItems(items.toTypedArray()) { _, which ->
+                when (items[which]) {
+                    "Copia nome evento" -> {
+                        val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                        cm.setPrimaryClip(ClipData.newPlainText("evento", ch.name))
+                        toast("Nome evento copiato")
+                    }
+                    "Condividi dettagli" -> shareEventInfo(ch)
+                    "Cerca canale in Completa" -> {
+                        val q = ch.tv.split("·").firstOrNull()?.trim()?.takeIf { it.isNotEmpty() }
+                            ?: ch.rawName
+                        eventDetailView = null
+                        eventDetailChannel = null
+                        showUser(null, source = null, fromHub = false, dir = NavDir.FORWARD)
+                        searchField.editText?.setText(q)
+                    }
+                }
+            }
+            .show()
     }
 
     // Riga sotto il nome dell'evento: la qualità del canale trovato, oppure (calendario MandraKodi) i canali della
@@ -3517,9 +3906,10 @@ events:{onError:function(e){Native.onError(e.data)}}});}
 
     private fun liveCard(ch: Channel): View {
         val badge = liveBadge()
-        if (ch.start > 0) paintTag(badge, ch.start)   // orario dal sito della lega; senza orario resta LIVE
+        if (ch.start > 0) paintTag(badge, ch)   // orario dal sito della lega; senza orario resta LIVE
         // evento senza canale: url vuoto, quindi per logo e stemmi si usa una chiave tutta sua
-        val key = if (ch.url.isEmpty()) ch.copy(url = "evento:" + ch.name) else ch
+        val cardKey = if (ch.url.isEmpty()) "evento:" + ch.name else ch.url
+        val key = if (ch.url.isEmpty()) ch.copy(url = cardKey) else ch
         var badgesRow: View? = null
         val thumb = FrameLayout(this).apply {
             val logo = ImageView(context).apply {
@@ -3553,10 +3943,7 @@ events:{onError:function(e){Native.onError(e.data)}}});}
             })
             addView(tv(liveSub(ch), 12f, c(MR.attr.colorOnSurfaceVariant)).apply {
                 maxLines = 1
-                setPadding(dp(12), dp(2), dp(12), if (ch.highlight.isEmpty()) dp(12) else dp(8))
-            })
-            if (ch.highlight.isNotEmpty()) addView(highlightsButton(ch), LinearLayout.LayoutParams(MATCH, WRAP).apply {
-                setMargins(dp(12), 0, dp(12), dp(12))
+                setPadding(dp(12), dp(2), dp(12), dp(12))
             })
         }
         return MaterialCardView(this).apply {
@@ -3569,7 +3956,7 @@ events:{onError:function(e){Native.onError(e.data)}}});}
             setOnClickListener { onChannelTap(ch) }
             addView(col)
             layoutParams = LinearLayout.LayoutParams(dp(236), WRAP).apply { rightMargin = dp(12) }
-            liveCards.add(this to ch.url)
+            liveCards.add(this to cardKey)
         }
     }
 

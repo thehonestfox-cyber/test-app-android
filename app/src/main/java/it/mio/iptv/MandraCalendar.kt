@@ -439,6 +439,7 @@ object MandraCalendar {
                 url = allUrls.firstOrNull() ?: "",
                 logos = ch?.logos ?: emptyList(),
                 start = e.start,
+                end = e.start + e.minutes * 60_000L,
                 evKey = key(e),
                 tv = onTv(e),
                 fallbacks = allUrls.drop(1)

@@ -77,5 +77,6 @@ dependencies {
     implementation("androidx.media3:media3-ui:1.6.1")
     implementation("org.jellyfin.media3:media3-ffmpeg-decoder:1.6.1+2")
     implementation("androidx.recyclerview:recyclerview:1.3.2")
+    implementation("androidx.constraintlayout:constraintlayout:2.1.4")
     implementation("io.coil-kt:coil:2.7.0")
 }
