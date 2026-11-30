@@ -62,13 +62,20 @@ object XtreamHls {
 object M3U {
     private val groupRe = Regex("group-title=\"([^\"]*)\"", RegexOption.IGNORE_CASE)
     private val logoRe = Regex("tvg-logo=\"([^\"]*)\"", RegexOption.IGNORE_CASE)
+    private val vodPathRe = Regex("""/(movie|series)/""", RegexOption.IGNORE_CASE)
+    private val vodExtRe = Regex("""\.(mp4|mkv|avi|mov|wmv|flv|webm|m4v)$""", RegexOption.IGNORE_CASE)
 
     fun parse(text: String, sourceRank: Int = 1): List<Channel> =
         parse(java.io.BufferedReader(java.io.StringReader(text)), sourceRank)
 
-    /** Parsing riga per riga: evita di caricare in RAM file M3U enormi (decine di MB) durante la riproduzione. */
+    /**
+     * Parsing riga per riga: scarta film/serie VOD, canali per adulti, separatori e canali esteri,
+     * tenendo solo i canali live italiani (o l'intera lista se è una playlist già interamente italiana).
+     */
     fun parse(reader: java.io.BufferedReader, sourceRank: Int = 1): List<Channel> {
-        val out = ArrayList<Channel>()
+        val explicitItOut = ArrayList<Channel>()
+        val genericOut = ArrayList<Channel>()
+        var sawForeign = false
         var name = ""
         var group = ""
         var logo = ""
@@ -79,13 +86,16 @@ object M3U {
             val raw = reader.readLine() ?: break
             val l = raw.trim()
             if (l.isEmpty()) continue
-            if (l.startsWith("#EXTINF")) {
+            if (l.startsWith("#EXTINF", ignoreCase = true)) {
                 name = if (l.contains(',')) l.substringAfterLast(',').trim() else ""
                 group = groupRe.find(l)?.groupValues?.get(1)?.trim() ?: ""
                 logo = logoRe.find(l)?.groupValues?.get(1)?.trim() ?: ""
                 ua = ""
                 ref = ""
                 origin = ""
+            } else if (l.startsWith("#EXTGRP:", ignoreCase = true)) {
+                val g = l.substringAfter(':').trim()
+                if (g.isNotEmpty() && group.isEmpty()) group = g
             } else if (l.startsWith("#EXTVLCOPT:", ignoreCase = true)) {
                 val opt = l.substringAfter(':')
                 val v = opt.substringAfter('=', "").trim().removeSurrounding("\"")
@@ -99,28 +109,57 @@ object M3U {
                     }
                 }
             } else if (!l.startsWith("#")) {
+                val curName = name
+                val curGroup = group
+                val curLogo = logo
+                val curUa = ua
+                val curRef = ref
+                val curOrigin = origin
+                ua = ""; ref = ""; origin = ""; name = ""; group = ""; logo = ""
+
+                val cleanUrlPath = l.substringBefore('|').substringBefore('?')
+                if (vodPathRe.containsMatchIn(cleanUrlPath) || vodExtRe.containsMatchIn(cleanUrlPath)) continue
                 var u = XtreamHls.normalize(l)
-                if (XtreamHls.isExplicitTs(u)) {
-                    ua = ""; ref = ""; origin = ""; name = ""; group = ""; logo = ""
-                    continue
+                if (XtreamHls.isExplicitTs(u)) continue
+
+                if (curName.isNotEmpty()) {
+                    if (VegetaPlaylists.isAdultOrSeparator(curName, curGroup)) continue
+                    val grpIt = VegetaPlaylists.isItalianGroup(curGroup)
+                    val grpFor = !grpIt && VegetaPlaylists.isForeignText(curGroup)
+                    if (grpFor) {
+                        sawForeign = true
+                        continue
+                    }
+                    val nameIt = grpIt || VegetaPlaylists.isItalianChannel(curName)
+                    val nameFor = !nameIt && VegetaPlaylists.isForeignText(curName)
+                    if (nameFor) {
+                        sawForeign = true
+                        continue
+                    }
+                    if ((curUa.isNotEmpty() || curRef.isNotEmpty() || curOrigin.isNotEmpty()) && !u.contains('|')) {
+                        val parts = mutableListOf<String>()
+                        if (curUa.isNotEmpty()) parts += "User-Agent=" + java.net.URLEncoder.encode(curUa, "UTF-8")
+                        if (curRef.isNotEmpty()) parts += "Referer=" + java.net.URLEncoder.encode(curRef, "UTF-8")
+                        if (curOrigin.isNotEmpty()) parts += "Origin=" + java.net.URLEncoder.encode(curOrigin, "UTF-8")
+                        u = u + "|" + parts.joinToString("&")
+                    }
+                    val cleanedName = VegetaPlaylists.cleanDisplayName(curName)
+                    if (cleanedName.isEmpty()) continue
+                    val ch = Categorizer.build(cleanedName, curGroup, curLogo, u, sourceRank)
+                    if (nameIt) explicitItOut.add(ch) else genericOut.add(ch)
+                } else {
+                    if ((curUa.isNotEmpty() || curRef.isNotEmpty() || curOrigin.isNotEmpty()) && !u.contains('|')) {
+                        val parts = mutableListOf<String>()
+                        if (curUa.isNotEmpty()) parts += "User-Agent=" + java.net.URLEncoder.encode(curUa, "UTF-8")
+                        if (curRef.isNotEmpty()) parts += "Referer=" + java.net.URLEncoder.encode(curRef, "UTF-8")
+                        if (curOrigin.isNotEmpty()) parts += "Origin=" + java.net.URLEncoder.encode(curOrigin, "UTF-8")
+                        u = u + "|" + parts.joinToString("&")
+                    }
+                    genericOut.add(Categorizer.build(u, curGroup, curLogo, u, sourceRank))
                 }
-                if ((ua.isNotEmpty() || ref.isNotEmpty() || origin.isNotEmpty()) && !u.contains('|')) {
-                    val parts = mutableListOf<String>()
-                    if (ua.isNotEmpty()) parts += "User-Agent=" + java.net.URLEncoder.encode(ua, "UTF-8")
-                    if (ref.isNotEmpty()) parts += "Referer=" + java.net.URLEncoder.encode(ref, "UTF-8")
-                    if (origin.isNotEmpty()) parts += "Origin=" + java.net.URLEncoder.encode(origin, "UTF-8")
-                    u = u + "|" + parts.joinToString("&")
-                }
-                out.add(Categorizer.build(name.ifEmpty { u }, group, logo, u, sourceRank))
-                ua = ""
-                ref = ""
-                origin = ""
-                name = ""
-                group = ""
-                logo = ""
             }
         }
-        return out
+        return if (sawForeign) explicitItOut else explicitItOut + genericOut
     }
 }
 
@@ -130,44 +169,50 @@ object M3U {
  * vince la prima regola che corrisponde al nome del canale.
  */
 object Categorizer {
-    const val ALTRI = "Altri"
+    const val ALTRI = "Altro"
 
-    // Ordine in cui compaiono le categorie (quelle non elencate vanno dopo, in ordine alfabetico)
+    // Ordine fisso delle categorie italiane richieste dall'utente
     private val ORDER = listOf(
-        "Canali TV", "SKY", "Sport", "Cinema e Serie", "Notizie", "Bambini", "Musica", "Documentari"
+        "Canali TV",
+        "DAZN",
+        "SKY",
+        "Serie A",
+        "Serie B",
+        "Mediaset Infinity",
+        "Prime Video",
+        ALTRI
     )
 
-    private val rules: List<Pair<String, Regex>> = listOf(
-        "SKY" to Regex("""\bSKY\b"""),
-        "Canali TV" to Regex(
-            """^(RAI|CANALE ?5|ITALIA ?1|RETE ?4|LA ?7D?|LA ?7 ?CINEMA|LA ?5|TV ?8|NOVE|20|IRIS|MEDIASET|CIELO|""" +
-                """REAL ?TIME|DMAX|GIALLO|TOP ?CRIME|FOCUS|WARNER ?TV|K2|FRISBEE|BOING|PARAMOUNT|TGCOM ?24|""" +
-                """CINE ?34|CARTOONITO|SUPER ?TENNIS|TWENTY ?SEVEN|CANALE ?DIECI|CANALE ?OTTO|DEEJAY ?TV|""" +
-                """CANALE ITALIA|RTL ?102\.?5|MTV|COMEDY CENTRAL|FOOD NETWORK|HGTV|MOTOR ?TREND|TV ?2000)\b"""
-        ),
-        "Sport" to Regex(
-            """\b(DAZN|EUROSPORT|SPORT|CALCIO|SERIE A|SERIE B|F1|MOTOGP|TENNIS|BASKET|NBA|NFL|ARENA|""" +
-                """PREMIER LEAGUE|LA LIGA|CHAMPIONS|ZONA|BEIN|RACING|GOLF)\b"""
-        ),
-        "Cinema e Serie" to Regex(
-            """\b(CINEMA|MOVIE|MOVIES|FILM|PREMIUM|CRIME|SERIE|SERIES|FOX|AXN|COMEDY|HBO|ACTION|HORROR|""" +
-                """THRILLER|DRAMA|ROMANCE|CINE)\b"""
-        ),
-        "Notizie" to Regex("""\b(NEWS|TG|TG24|NOTIZIE|EURONEWS|CNN|BBC|AL JAZEERA|BLOOMBERG|CNBC)\b"""),
-        "Bambini" to Regex(
-            """\b(KIDS|BAMBINI|CARTOON|CARTOONS|DISNEY|NICK|NICKELODEON|BABY|JUNIOR|DEAKIDS|DEA KIDS|""" +
-                """GIM|BOOMERANG|TOONS)\b"""
-        ),
-        "Musica" to Regex(
-            """\b(MTV|MUSIC|MUSICA|RADIO|VH1|HIT|HITS|DEEJAY|RTL|KISS|VIRGIN|CAPITAL|M2O|TRACE|HIP HOP)\b"""
-        ),
-        "Documentari" to Regex(
-            """\b(DISCOVERY|HISTORY|NATIONAL GEOGRAPHIC|NAT GEO|DOCUMENTARIES|DOCUMENTARI|NATURE|GEO|""" +
-                """ANIMAL|SCIENCE|CACCIA|PESCA)\b"""
-        )
+    private val daznRe = Regex("""\b(DAZN|ZONA\s*DAZN)\b""")
+    private val primeRe = Regex("""\b(PRIME\s*VIDEO|AMAZON\s*PRIME|AMAZON\s*SPORT|PRIME\s*SPORT|AMAZON\s*EVENT)\b""")
+    private val infinityRe = Regex("""\b(MEDIASET\s*INFINITY|INFINITY\s*\+|INFINITY\s*PLUS|INFINITY\s*LIVE|INFINITY\s*SPORT|INFINITY\s*CHAMPIONS|MEDIASET\s*PLAY)\b""")
+    private val serieAGroupRe = Regex("""\b(SERIE\s*A|LEGA\s*SERIE\s*A)\b""")
+    private val serieBGroupRe = Regex("""\b(SERIE\s*B|SERIE\s*BKT|LEGA\s*B)\b""")
+    private val serieANameRe = Regex(
+        """\b(SERIE\s*A|ATALANTA|BOLOGNA|CAGLIARI|COMO|EMPOLI|FIORENTINA|FROSINONE|GENOA|HELLAS\s*VERONA|""" +
+            """VERONA|INTER|INTERNAZIONALE|JUVENTUS|JUVE(?!\s*STABIA)|LAZIO|LECCE|MILAN|MONZA|NAPOLI|PARMA|""" +
+            """ROMA|SALERNITANA|SASSUOLO|TORINO|UDINESE|VENEZIA)\b"""
     )
-
-    private val genericGroups = setOf("undefined", "uncategorized", "other", "others", "altri", "general", "")
+    private val serieBNameRe = Regex(
+        """\b(SERIE\s*B|SERIE\s*BKT|AREZZO|ASCOLI|AVELLINO|BARI|BENEVENTO|BRESCIA|CARRARESE|CATANZARO|""" +
+            """CESENA|CITTADELLA|COSENZA|CREMONESE|FERALPISALO|JUVE\s*STABIA|MANTOVA|MODENA|PADOVA|PALERMO|""" +
+            """PERUGIA|PESCARA|PISA|REGGIANA|SAMPDORIA|SPEZIA|SUDTIROL|TERNANA|VICENZA|VIRTUS\s*ENTELLA|ENTELLA)\b"""
+    )
+    private val skyRe = Regex("""\b(SKY|PRIMAFILA|PRIMA\s*FILA|NOW\s*TV|NOW\s*SPORT)\b""")
+    private val canaliTvRe = Regex(
+        """^(RAI\b|RAI\s*\d|CANALE\s*5|ITALIA\s*1|ITALIA\s*2|RETE\s*4|LA\s*7D?|LA\s*7\s*CINEMA|LA\s*5|""" +
+            """TV\s*8|NOVE|20\b|20\s*MEDIASET|IRIS|MEDIASET\s*(EXTRA|ITALIA|TGCOM|1|2)|CIELO|REAL\s*TIME|""" +
+            """DMAX|GIALLO|TOP\s*CRIME|FOCUS|WARNER\s*TV|K2|FRISBEE|BOING|CARTOONITO|PARAMOUNT|""" +
+            """TGCOM\s*24|CINE\s*34|SUPER\s*TENNIS|SPORTITALIA|SOLO\s*CALCIO|SI\s*SOLOCALCIO|""" +
+            """TWENTY\s*SEVEN|27\s*TWENTYSEVEN|CANALE\s*DIECI|CANALE\s*OTTO|DEEJAY\s*TV|CANALE\s*ITALIA|""" +
+            """RTL\s*102\.?5|RADIOFRECCIA|RADIO\s*ITALIA\s*TV|RDS\s*SOCIAL|KISS\s*KISS|FOOD\s*NETWORK|""" +
+            """HGTV|MOTOR\s*TREND|TV\s*2000|SENATO\s*TV|CAMERA\s*DEI\s*DEPUTATI|SAN\s*MARINO\s*RTV|""" +
+            """SUPERTENNIS|SUPER!|EQU\s*TV|ALMA\s*TV|DONNA\s*TV|BYOBLU|CUSANO|7\s*GOLD|TELELOMBARDIA|""" +
+            """TOP\s*CALCIO\s*24|ANTENNA\s*3|VIDEOLINA|TELENORBA|TRM)\b"""
+    )
+    private val canaliTvGroupRe = Regex(
+        """\b(NAZIONALI|GENERALI|DIGITALE\s*TERRESTRE|DTT|TIVUSAT|TIVU\s*SAT|CANALI\s*TV|FREE\s*TV|INTRATTENIMENTO\s*TV)\b"""
+    )
 
     private val brackets = Regex("""[\[(][^\])]*[\])]""")
     private val langPrefix = Regex("""^\s*[|\[]?\s*(IT|ITA|ITALIA|ITALY)\s*[|\]:\-]+\s*""", RegexOption.IGNORE_CASE)
@@ -212,11 +257,41 @@ object Categorizer {
         return (if (s.isEmpty()) raw.trim() else s) to quality
     }
 
-    private fun categorize(cleanName: String, group: String): String {
+    /**
+     * Assegna sempre una delle 8 categorie pulite richieste:
+     * Canali TV, DAZN, SKY, Serie A, Serie B, Mediaset Infinity, Prime Video, Altro
+     */
+    fun categorize(cleanName: String, group: String): String {
         val n = stripAccents(cleanName).uppercase()
-        for ((cat, re) in rules) if (re.containsMatchIn(n)) return cat
-        val g = group.trim()
-        return if (g.lowercase() in genericGroups) ALTRI else g
+        val g = stripAccents(group).uppercase()
+
+        // 1) Piattaforme streaming dedicate (controllate prima per non finire sotto Canali TV o Serie A)
+        if (primeRe.containsMatchIn(n) || primeRe.containsMatchIn(g)) return "Prime Video"
+        if (infinityRe.containsMatchIn(n) || infinityRe.containsMatchIn(g)) return "Mediaset Infinity"
+
+        // 2) Serie A / Serie B: se il gruppo è esplicito Serie A / Serie B (es. "DAZN SERIE A", "IT | SERIE B")
+        //    oppure se il canale è una partita/squadra di Serie A o Serie B (senza essere un canale fisso Sky/Rai)
+        val isFixedSkyChannel = skyRe.containsMatchIn(n) && !serieAGroupRe.containsMatchIn(g) && !serieBGroupRe.containsMatchIn(g)
+        if (!isFixedSkyChannel) {
+            if (serieBGroupRe.containsMatchIn(g) || (!daznRe.containsMatchIn(n) && serieBNameRe.containsMatchIn(n))) {
+                return "Serie B"
+            }
+            if (serieAGroupRe.containsMatchIn(g) || (!daznRe.containsMatchIn(n) && serieANameRe.containsMatchIn(n))) {
+                return "Serie A"
+            }
+        }
+
+        // 3) DAZN (es. DAZN 1, DAZN 2, Zona DAZN, DAZN Eventi...)
+        if (daznRe.containsMatchIn(n) || daznRe.containsMatchIn(g)) return "DAZN"
+
+        // 4) SKY (Sky Sport, Sky Cinema, Sky Uno, Sky TG24, Sky Arte, Primafila...)
+        if (skyRe.containsMatchIn(n) || skyRe.containsMatchIn(g)) return "SKY"
+
+        // 5) Canali TV (Digitale Terrestre / Nazionali: Rai, Mediaset, La7, TV8, Nove, Sportitalia, ecc.)
+        if (canaliTvRe.containsMatchIn(n) || canaliTvGroupRe.containsMatchIn(g)) return "Canali TV"
+
+        // 6) Tutto il resto (Cinema tematici, Bambini, Documentari, Musica, Regionali, ecc.) -> Altro
+        return ALTRI
     }
 
     fun build(rawName: String, group: String, logo: String, url: String, sourceRank: Int = 1): Channel {

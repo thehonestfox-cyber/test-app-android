@@ -402,6 +402,7 @@ object MandraStreams {
             }
             val sorted = chs.sortedWith(compareBy<Channel>({ it.sourceRank }, { qualityOrder(it.quality) }))
             val best = sorted.first()
+            val chosenCat = sorted.firstOrNull { it.category != Categorizer.ALTRI }?.category ?: best.category
             val allUrls = LinkedHashSet<String>()
             val allLogos = LinkedHashSet<String>()
             for (c in sorted) {
@@ -412,6 +413,7 @@ object MandraStreams {
             allUrls.remove(best.url)
             out.add(
                 best.copy(
+                    category = chosenCat,
                     logos = ArrayList(allLogos),
                     fallbacks = ArrayList(allUrls)
                 )
@@ -461,12 +463,13 @@ object MandraStreams {
                     else -> 3
                 }
             }
+            val savedCat = o.optString("c", Categorizer.ALTRI)
             out.add(
                 Channel(
                     name = n,
                     rawName = o.optString("rn", n),
                     quality = o.optString("q", ""),
-                    category = o.optString("c", Categorizer.ALTRI),
+                    category = Categorizer.categorize(n, savedCat),
                     url = reordered.first(),
                     logos = List(lg.length()) { lg.optString(it, "") }.filter { it.isNotEmpty() },
                     fallbacks = reordered.drop(1),
