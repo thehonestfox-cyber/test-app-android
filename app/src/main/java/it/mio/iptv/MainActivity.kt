@@ -3837,7 +3837,7 @@ events:{onError:function(e){Native.onError(e.data)}}});}
                 }
                 is CompletaSource.VegetaServer -> {
                     val srv = source.server
-                    val list = VegetaPlaylists.loadSingleServerItalian(srv)
+                    val list = VegetaPlaylists.loadSingleServerItalian(cacheDir, srv)
                     val ready = MandraStreams.mergeChannels(list)
                     uiSafe {
                         if (gen != loadGen) return@uiSafe
