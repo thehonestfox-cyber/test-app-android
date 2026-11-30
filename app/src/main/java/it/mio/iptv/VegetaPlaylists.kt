@@ -120,6 +120,8 @@ object VegetaPlaylists {
     private val refreshLock = Any()
     private val activeConns = ConcurrentHashMap.newKeySet<HttpURLConnection>()
     @Volatile private var memCatalog: List<Channel>? = null
+    @Volatile private var memIndexByMergeKey: Map<String, Channel>? = null
+    @Volatile private var memIndexSource: List<Channel>? = null
     @Volatile private var memServers: List<ServerInfo>? = null
     @Volatile private var memFetchedAt = 0L
 
@@ -220,6 +222,26 @@ object VegetaPlaylists {
         val target = mergeKey(channelName)
         if (target.isEmpty()) return emptyList()
         val ch = cached(cacheDir).firstOrNull { mergeKey(it.name) == target } ?: return emptyList()
+        return (listOf(ch.url) + ch.fallbacks).filter { it.isNotEmpty() }.distinct()
+    }
+
+    /** Versione O(1) solo da RAM (sicura sul thread UI, mai bloccata da `loadCache` `@Synchronized` durante un refresh!). */
+    fun fastFallbacksForName(channelName: String): List<String> {
+        val list = memCatalog ?: return emptyList()
+        val target = mergeKey(channelName)
+        if (target.isEmpty()) return emptyList()
+        var idx = memIndexByMergeKey
+        if (idx == null || memIndexSource !== list) {
+            val built = HashMap<String, Channel>(list.size * 2)
+            for (c in list) {
+                val k = mergeKey(c.name)
+                if (k.isNotEmpty() && !built.containsKey(k)) built[k] = c
+            }
+            memIndexByMergeKey = built
+            memIndexSource = list
+            idx = built
+        }
+        val ch = idx[target] ?: return emptyList()
         return (listOf(ch.url) + ch.fallbacks).filter { it.isNotEmpty() }.distinct()
     }
 

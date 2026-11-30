@@ -811,6 +811,10 @@ class MainActivity : AppCompatActivity() {
             val chans = cats.filter { !LiveFixtures.isAuto(it.name) }.flatMap { it.channels }
             if (chans.isNotEmpty()) SportsDb.prefetch(chans)
             val hasAuto = cats.any { LiveFixtures.isAuto(it.name) }
+            // Precarica subito in RAM su thread background le cache disco di Vegeta/Mandra (anche senza sezioni auto),
+            // così `fastFallbacksForName` ha sempre tutti i server pronti all'istante senza mai toccare il disco sul thread UI!
+            if (vegetaAutoOn()) VegetaPlaylists.cached(cacheDir)
+            if (mandraAutoOn()) MandraStreams.cached(cacheDir)
             // 1) subito, senza rete: playlist italiane Vegeta TV, catalogo automatico Mandra, playlist e partite gia' salvate
             if (hasAuto && warming.compareAndSet(false, true)) {
                 try {
@@ -2113,16 +2117,12 @@ class MainActivity : AppCompatActivity() {
         if (buffering && currentUrl.isNotEmpty() && isActivePlayWanted()) {
             ui.removeCallbacks(clearErrorRun)
             ui.removeCallbacks(bufferingWatchdog)
-            ui.postDelayed(bufferingWatchdog, 12_000L)
-            // Conta un rebuffer solo se il blocco dura davvero almeno 1.2s (ignora i micro-agganci HLS da 100-300ms)
+            // All'avvio di un nuovo URL watchdog corto (5.5s): se un server/CDN è bloccato dall'operatore su telefono,
+            // cambia subito fonte invece di girare a vuoto per minuti! Durante la visione normale resta 10s.
+            ui.postDelayed(bufferingWatchdog, if (wasPlayingCurrentUrl) 10_000L else 5_500L)
             if (wasPlayingCurrentUrl) {
-                val bufMs = player.totalBufferedDuration.coerceAtLeast(0L)
-                if (bufMs <= 1_500L) {
-                    statsLastEvent = "Buffer vuoto (${String.format(Locale.US, "%.1fs", bufMs / 1000.0)})"
-                }
                 ui.removeCallbacks(stutterMarkRun)
                 ui.postDelayed(stutterMarkRun, 1_200L)
-                statsRebufCount++
             }
         } else {
             ui.removeCallbacks(bufferingWatchdog)
@@ -3262,6 +3262,17 @@ class MainActivity : AppCompatActivity() {
     }
 
     // Sezione live con categorie automatiche: mostra subito gli eventi dell'admin, poi crea quelli delle partite
+    private fun loadLiveAuto(section: String, nam?: emptyList()) else c
+        }
+
+    private fun showLiveCats(cats: List<FeaturedCategory>, name: String) {
+        val all = cats.flatMap { it.channels }
+        setChannels(all, cats.filter { it.channels.isNotEmpty() }.map { it.name })
+        buildLive(cats)
+        listStatus.text = if (all.isEmpty()) "Nessun evento in $name." else "$name · ${all.size} eventi"
+    }
+
+    // Sezione live con categorie automatiche: mostra subito gli eventi dell'admin, poi crea quelli delle partite
     private fun loadLiveAuto(section: String, name: String, cats: List<FeaturedCategory>) {
         val gen = loadGen
         // eventi gia' pronti (preparati all'avvio): si vedono subito e poi si aggiornano in silenzio
@@ -4131,15 +4142,15 @@ events:{onError:function(e){Native.onError(e.data)}}});}
         }
         accept(ch.url)
         ch.fallbacks.forEach { accept(it) }
-        // Includi subito in coda anche le fonti già in cache locale di MandraKodi (Vavoo/Kool) e Vegeta TV
-        // per lo stesso nome canale (zero rete: legge solo dalla RAM/cache!), così anche aprendo da una
-        // Sezione personalizzata o Eventi Live tutti i dispositivi hanno subito i CDN multi-utente!
+        // Includi subito in coda anche le fonti già pronte in memoria di MandraKodi e Vegeta TV
+        // per lo stesso nome canale: legge SOLO dalla mappa in RAM (O(1) istantaneo, zero I/O o parsing JSON
+        // sul thread UI!). Se non sono ancora in RAM, `tryNextCandidate` le carica in background.
         if (ch.name.isNotEmpty()) {
             if (mandraAutoOn()) {
-                for (rawU in MandraStreams.fallbacksForName(cacheDir, ch.name)) accept(rawU)
+                for (rawU in MandraStreams.fastFallbacksForName(ch.name)) accept(rawU)
             }
             if (vegetaAutoOn()) {
-                for (rawU in VegetaPlaylists.fallbacksForName(cacheDir, ch.name)) accept(rawU)
+                for (rawU in VegetaPlaylists.fastFallbacksForName(ch.name)) accept(rawU)
             }
         }
 
@@ -4163,39 +4174,63 @@ events:{onError:function(e){Native.onError(e.data)}}});}
             url.startsWith("mandra://skytv/")
     }
 
-    // Fonti CDN multi-utente senza limite max_connections=1 (es. Vavoo/Kool che risolvono su CDN edge dedicati):
-    // su Android TV (e quando più dispositivi sono accesi in casa) garantiscono rebuf:0 drop:0 perché non buttano
-    // mai fuori gli altri dispositivi! Le playlist personali dell'utente (se non instabili) restano comunque rispettate.
-    private fun isMultiUserEdgeUrl(url: String): Boolean =
-        url.startsWith("mandra://vavoo/") || url.startsWith("mandra://kool/")
-
     private fun isVegetaOrPublicXtream(url: String, userPlaylistHosts: Set<String>): Boolean {
         if (MandraStreams.isDynamic(url) || isOfficialCdnUrl(url)) return false
         val h = hostOf(url)
         return h.isNotEmpty() && h !in userPlaylistHosts
     }
 
+    private val userPlaylistHostsCacheLock = Any()
+    @Volatile private var cachedUserPlaylistRaw: List<String>? = null
+    @Volatile private var cachedUserPlaylistHosts: Set<String> = emptySet()
+
+    private fun userPlaylistHostsFast(): Set<String> {
+        val raw = loadPlaylists()
+        if (raw === cachedUserPlaylistRaw || raw == cachedUserPlaylistRaw) return cachedUserPlaylistHosts
+        synchronized(userPlaylistHostsCacheLock) {
+            val s = raw.mapNotNull { u -> hostOf(u).takeIf { it.isNotEmpty() } }.toSet()
+            cachedUserPlaylistRaw = raw
+            cachedUserPlaylistHosts = s
+            return s
+        }
+    }
+
     private fun balanceAcrossLinesForDevice(urls: List<String>, channelName: String): List<String> {
         if (urls.size <= 1) return urls
-        val userPlaylistHosts = loadPlaylists()
-            .mapNotNull { u -> hostOf(u).takeIf { it.isNotEmpty() } }
-            .toSet()
+        val userPlaylistHosts = userPlaylistHostsFast()
 
         // Fascia 0: CDN ufficiali DTT/Sky Free (illimitati, avvio istantaneo)
         val tier0Cdn = ArrayList<String>()
-        // Fascia 1: Playlist personali inserite dall'utente (se presenti) + Edge CDN multi-utente (Vavoo/Kool,
-        //           quelli con dominio CDN random che fanno 0 rebuf / 0 drop su tutti i dispositivi contemporaneamente!)
-        val tier1DedicatedOrEdge = ArrayList<String>()
-        // Fascia 2: Pannelli Xtream pubblici condivisi (Vegeta TV / Daddy), ottimi come batteria di riserva
-        //           smistati su linee diverse per ogni dispositivo ma più soggetti a saturazione max_connections=1
-        val tier2PublicPanels = ArrayList<String>()
+        // Fascia 1: Playlist personali inserite dall'utente (avvio diretto HTTP, zero resolver intermedi)
+        val tier1UserPlaylists = ArrayList<String>()
+        // Fonti condivise (Vavoo/Kool + pannelli Vegeta TV + Daddy):
+        // - teniamo AL MASSIMO 1 URL per ciascun resolver dinamico (1 Vavoo, 1 Kool, 1 Daddy in coda!) così
+        //   su telefono, se vavoo.to/kool.to è bloccato dall'operatore mobile, NON passiamo mai 20 varianti
+        //   dello stesso dominio bloccato in serie (che causava 3 minuti di cerchietto di caricamento!)
+        // - alterniamo i flussi HTTP diretti (Vegeta) con i resolver dinamici in round-robin bilanciato per dispositivo!
+        val fastPool = ArrayList<String>()
+        val slowDaddy = ArrayList<String>()
+        var vavooCount = 0
+        var koolCount = 0
+        var daddyCount = 0
 
         for (u in urls) {
             when {
                 isOfficialCdnUrl(u) -> tier0Cdn.add(u)
-                isMultiUserEdgeUrl(u) -> tier1DedicatedOrEdge.add(u)
-                !isVegetaOrPublicXtream(u, userPlaylistHosts) -> tier1DedicatedOrEdge.add(u)
-                else -> tier2PublicPanels.add(u)
+                u.startsWith("mandra://vavoo/") -> if (vavooCount < 2) {
+                    vavooCount++
+                    fastPool.add(u)
+                }
+                u.startsWith("mandra://kool/") -> if (koolCount < 1) {
+                    koolCount++
+                    fastPool.add(u)
+                }
+                u.startsWith("mandra://daddy/") -> if (daddyCount < 1) {
+                    daddyCount++
+                    slowDaddy.add(u)
+                }
+                !isVegetaOrPublicXtream(u, userPlaylistHosts) -> tier1UserPlaylists.add(u)
+                else -> fastPool.add(u)
             }
         }
 
@@ -4231,8 +4266,9 @@ events:{onError:function(e){Native.onError(e.data)}}});}
 
         val result = ArrayList<String>(urls.size)
         result.addAll(tier0Cdn)
-        result.addAll(rotateAndInterleave(tier1DedicatedOrEdge, 0))
-        result.addAll(rotateAndInterleave(tier2PublicPanels, 7))
+        result.addAll(rotateAndInterleave(tier1UserPlaylists, 0))
+        result.addAll(rotateAndInterleave(fastPool, 7))
+        result.addAll(slowDaddy)
         return result
     }
 
@@ -4355,13 +4391,29 @@ events:{onError:function(e){Native.onError(e.data)}}});}
         }
         spinner.visibility = View.VISIBLE
         playBtn.visibility = View.INVISIBLE
+        // Watchdog di sicurezza sulla risoluzione dinamica (4.5s): se un dominio resolver (es. vavoo.to / kool.to)
+        // è filtrato dall'operatore mobile sul telefono, non blocca mai la coda ma salta subito al server successivo!
+        val dynUrl = next
+        var finished = false
+        val resolveTimeoutRun = Runnable {
+            if (gen != playGen || finished) return@Runnable
+            finished = true
+            markHostUnstable(dynUrl)
+            deprioritizeHost(dynUrl)
+            tryNextCandidate(gen, lastErr)
+        }
+        ui.postDelayed(resolveTimeoutRun, 4_500L)
         bg {
-            val resolved = MandraStreams.resolve(next)
+            val resolved = MandraStreams.resolve(dynUrl)
             uiSafe {
-                if (gen != playGen) return@uiSafe
+                ui.removeCallbacks(resolveTimeoutRun)
+                if (gen != playGen || finished) return@uiSafe
+                finished = true
                 val fresh = resolved.map { toXtreamHlsOnly(it) }
                     .filter { !XtreamHls.isExplicitTs(it) && it !in triedUrls }
                 if (fresh.isEmpty()) {
+                    markHostUnstable(dynUrl)
+                    deprioritizeHost(dynUrl)
                     tryNextCandidate(gen, lastErr)
                 } else {
                     for (i in fresh.lastIndex downTo 1) {
@@ -5444,20 +5496,7 @@ events:{onError:function(e){Native.onError(e.data)}}});}
     private var vegetaAdminAutoTried = false
 
     private fun triggerVegetaAdminRefresh(force: Boolean) {
-        if (vegetaAdminRefreshing) return
-        vegetaAdminRefreshing = true
-        vegetaAdminAutoTried = true
-        if (adminTab == 3 && adminEditing == null && currentView === adminView) refreshAdmin()
-        bg {
-            try {
-                VegetaPlaylists.refresh(cacheDir, force = force)
-            } finally {
-                uiSafe {
-                    vegetaAdminRefreshing = false
-                    sortKey = emptyList()
-                    warmEvents.clear()
-                    lastWarmNet = 0L
-                    if (adminTab == 3 && adminEditing == null && currentView === adminView) refreshAdmin()
+        if (vegetaAdm && adminEditing == null && currentView === adminView) refreshAdmin()
                 }
             }
         }
@@ -6060,6 +6099,8 @@ events:{onError:function(e){Native.onError(e.data)}}});}
 
         val catLabel = tv("Categoria", 13f, c(MR.attr.colorOnSurfaceVariant)).apply { setPadding(0, dp(16), 0, dp(4)) }
         var pickedCat = ci
+        v{ setPadding(0, dp(16), 0, dp(4)) }
+        var pickedCat = ci
         val group = android.widget.RadioGroup(this).apply { orientation = LinearLayout.VERTICAL }
         cats.forEachIndexed { k, cat ->
             group.addView(MaterialRadioButton(this).apply {
@@ -6525,6 +6566,21 @@ events:{onError:function(e){Native.onError(e.data)}}});}
         // (Samsung One UI, Xiaomi, transizioni tastiera/split) può invocare onStop transitori mentre la finestra
         // PiP è ancora attiva: non fermare né riavviare mai il player finché il PiP è aperto (evita salti di 5s!).
         if (inPip || isInPictureInPictureMode) return
+        val playing = currentUrl.isNotEmpty() && isActivePlayWanted()
+        cancelStreamRecovery()
+        resumeAfterStop = playing && !isFinishing
+        stopActivePlayer()
+    }
+
+    override fun onDestroy() {
+        if (::screenTransition.isInitialized) screenTransition.cancelAll()
+        ui.removeCallbacksAndMessages(null)
+        playerCookies.clear()
+        player.release()
+        super.onDestroy()
+    }
+}
+(inPip || isInPictureInPictureMode) return
         val playing = currentUrl.isNotEmpty() && isActivePlayWanted()
         cancelStreamRecovery()
         resumeAfterStop = playing && !isFinishing
