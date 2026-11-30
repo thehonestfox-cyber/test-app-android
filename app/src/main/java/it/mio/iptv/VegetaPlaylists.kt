@@ -98,7 +98,37 @@ object VegetaPlaylists {
         val primaryItaly: Boolean,
         val dedicatedItaly: Boolean,
         val working: Boolean = false,
-        val channelCount: Int = 0
+        val channelCount: Int = 0,
+        val activeCons: Int = -1,
+        val maxCons: Int = -1
+    ) {
+        /** Posti liberi stimati: Int.MAX_VALUE se illimitate (maxCons == 0), -1 se sconosciuti. */
+        val freeSlots: Int
+            get() = when {
+                maxCons == 0 -> Int.MAX_VALUE
+                maxCons > 0 && activeCons >= 0 -> (maxCons - activeCons).coerceAtLeast(0)
+                maxCons > 0 -> maxCons
+                else -> -1
+            }
+
+        fun connSummary(): String = when {
+            maxCons == 0 && activeCons >= 0 -> "${activeCons}/∞ conn."
+            maxCons == 0 -> "∞ conn."
+            maxCons > 0 && activeCons >= 0 -> {
+                val free = (maxCons - activeCons).coerceAtLeast(0)
+                if (free == 0) "$activeCons/$maxCons conn. (PIENO)"
+                else "$activeCons/$maxCons conn. ($free libere)"
+            }
+            maxCons > 0 -> "max $maxCons conn."
+            else -> ""
+        }
+    }
+
+    private data class ServerFetchResult(
+        val index: Int,
+        val channels: List<Channel>,
+        val activeCons: Int = -1,
+        val maxCons: Int = -1
     )
 
     private data class XtreamCreds(
@@ -281,7 +311,7 @@ object VegetaPlaylists {
             }
 
             val globalDeadline = startedMono + REFRESH_BUDGET_MS
-            val resultsByIdx = HashMap<Int, List<Channel>>()
+            val resultsByIdx = HashMap<Int, ServerFetchResult>()
             val collected = ArrayList<Channel>()
             var workingCount = 0
 
@@ -295,12 +325,12 @@ object VegetaPlaylists {
                 cursor = end
 
                 val pool = Executors.newFixedThreadPool(wave.size)
-                val ecs = ExecutorCompletionService<Pair<Int, List<Channel>>>(pool)
-                val futures = ArrayList<Future<Pair<Int, List<Channel>>>>(wave.size)
+                val ecs = ExecutorCompletionService<ServerFetchResult>(pool)
+                val futures = ArrayList<Future<ServerFetchResult>>(wave.size)
                 val waveDeadline = minOf(globalDeadline, SystemClock.elapsedRealtime() + SERVER_DEADLINE_MS)
                 for (srv in wave) {
                     futures.add(ecs.submit(Callable {
-                        srv.index to fetchServerChannels(srv, waveDeadline)
+                        fetchServerChannels(srv, waveDeadline)
                     }))
                 }
 
@@ -327,12 +357,11 @@ object VegetaPlaylists {
                     } ?: continue
 
                     completed++
-                    val pair = try { done.get() } catch (_: Exception) { null } ?: continue
-                    val (srvIdx, chs) = pair
-                    resultsByIdx[srvIdx] = chs
-                    if (chs.isNotEmpty()) {
+                    val res = try { done.get() } catch (_: Exception) { null } ?: continue
+                    resultsByIdx[res.index] = res
+                    if (res.channels.isNotEmpty()) {
                         workingCount++
-                        collected.addAll(chs)
+                        collected.addAll(res.channels)
                         // Pubblicazione immediata in memoria al primo server pronto: Eventi/Completa partono subito
                         if (workingCount == 1) {
                             memCatalog = MandraStreams.mergeChannels(collected)
@@ -352,9 +381,49 @@ object VegetaPlaylists {
                 if (workingCount >= 1 && elapsedAfterWave >= SINGLE_SERVER_EXIT_MS) break
             }
 
+            // Ordina i server mettendo SEMPRE IN CIMA quelli con più posti liberi reali (`freeSlots` es. ∞ / 250 / 100)
+            // e in fondo quelli da max_connections=1 o già pieni (`activeCons >= maxCons`)!
             val updatedServers = italianServers.map { srv ->
-                val chs = resultsByIdx[srv.index]
-                if (chs != null) srv.copy(working = chs.isNotEmpty(), channelCount = chs.size) else srv
+                val res = resultsByIdx[srv.index]
+                if (res != null) {
+                    srv.copy(
+                        working = res.channels.isNotEmpty(),
+                        channelCount = res.channels.size,
+                        activeCons = res.activeCons,
+                        maxCons = res.maxCons
+                    )
+                } else srv
+            }.sortedWith(
+                compareByDescending<ServerInfo> { it.working }
+                    .thenByDescending { srv ->
+                        when {
+                            srv.freeSlots == Int.MAX_VALUE -> 1_000_000
+                            srv.freeSlots >= 20 -> srv.freeSlots
+                            srv.freeSlots == -1 -> 15 // sconosciuto: prima dei singoli/pieni
+                            srv.freeSlots >= 2 -> srv.freeSlots
+                            srv.freeSlots == 1 && srv.maxCons == 1 -> -10 // linea singola max_conn=1
+                            else -> -100 // 0 libere (PIENO)
+                        }
+                    }
+                    .thenBy { it.index }
+            )
+
+            // Ricostruisce `collected` nell'ordine di capienza dei server (così url primario e primi fallback
+            // di ogni canale puntano SEMPRE ai server multi-connessione e MAI a primark/max_conn=1 pieno!)
+            val orderedCollected = ArrayList<Channel>(collected.size)
+            for (srv in updatedServers) {
+                val res = resultsByIdx[srv.index] ?: continue
+                if (res.channels.isEmpty()) continue
+                val penaltyRank = when {
+                    srv.maxCons > 0 && srv.activeCons >= srv.maxCons -> SOURCE_RANK + 2 // PIENO -> ultimo
+                    srv.maxCons == 1 -> SOURCE_RANK + 1 // max_connections=1 -> dopo i multi-connessione
+                    else -> SOURCE_RANK
+                }
+                if (penaltyRank == SOURCE_RANK) {
+                    orderedCollected.addAll(res.channels)
+                } else {
+                    res.channels.mapTo(orderedCollected) { it.copy(sourceRank = penaltyRank) }
+                }
             }
 
             val totalMs = SystemClock.elapsedRealtime() - startedMono
@@ -376,7 +445,7 @@ object VegetaPlaylists {
                 return prev
             }
 
-            val merged = MandraStreams.mergeChannels(collected)
+            val merged = MandraStreams.mergeChannels(orderedCollected.ifEmpty { collected })
             memCatalog = merged
             memServers = updatedServers
             memFetchedAt = System.currentTimeMillis()
@@ -626,23 +695,72 @@ object VegetaPlaylists {
 
     private fun remainingMs(deadlineMs: Long): Long = deadlineMs - SystemClock.elapsedRealtime()
 
-    private fun fetchServerChannels(server: ServerInfo, deadlineMs: Long): List<Channel> {
-        if (Thread.currentThread().isInterrupted || remainingMs(deadlineMs) < 800L) return emptyList()
+    private fun fetchServerChannels(server: ServerInfo, deadlineMs: Long): ServerFetchResult {
+        if (Thread.currentThread().isInterrupted || remainingMs(deadlineMs) < 800L) {
+            return ServerFetchResult(server.index, emptyList())
+        }
         val creds = parseXtreamCreds(server.url)
         if (creds != null) {
-            val fromApi = fetchXtreamItalianLive(creds, server.dedicatedItaly, deadlineMs)
-            if (fromApi.isNotEmpty()) return fromApi
-            if (Thread.currentThread().isInterrupted || remainingMs(deadlineMs) < 1_800L) return emptyList()
-            // Se player_api.php è disabilitato/bloccato, prova un solo stream M3U di get.php
-            val m3uUrl = if (server.url.contains("get.php", ignoreCase = true)) {
-                withXtreamM3uFormat(server.url, "m3u_plus", "m3u8")
-            } else {
-                "${creds.baseUrl}/get.php?username=${encodeQuery(creds.username)}" +
-                    "&password=${encodeQuery(creds.password)}&type=m3u_plus&output=m3u8"
+            // Interroga in parallelo (veloce, 2.2s max) `player_api.php` senza action per leggere `active_cons` e `max_connections`
+            val connFuture = Executors.newSingleThreadExecutor().let { ex ->
+                val f = ex.submit(Callable { fetchXtreamAccountInfo(creds, minOf(deadlineMs, SystemClock.elapsedRealtime() + 2_400L)) })
+                ex.shutdown()
+                f
             }
-            return fetchM3uItalianLive(m3uUrl, server.dedicatedItaly, deadlineMs)
+            var chs = fetchXtreamItalianLive(creds, server.dedicatedItaly, deadlineMs)
+            if (chs.isEmpty() && !Thread.currentThread().isInterrupted && remainingMs(deadlineMs) >= 1_800L) {
+                val m3uUrl = if (server.url.contains("get.php", ignoreCase = true)) {
+                    withXtreamM3uFormat(server.url, "m3u_plus", "m3u8")
+                } else {
+                    "${creds.baseUrl}/get.php?username=${encodeQuery(creds.username)}" +
+                        "&password=${encodeQuery(creds.password)}&type=m3u_plus&output=m3u8"
+                }
+                chs = fetchM3uItalianLive(m3uUrl, server.dedicatedItaly, deadlineMs)
+            }
+            val (activeC, maxC) = try {
+                connFuture.get(900L, TimeUnit.MILLISECONDS)
+            } catch (_: Exception) {
+                connFuture.cancel(true)
+                -1 to -1
+            }
+            return ServerFetchResult(server.index, chs, activeC, maxC)
         }
-        return fetchM3uItalianLive(server.url, server.dedicatedItaly, deadlineMs)
+        val chs = fetchM3uItalianLive(server.url, server.dedicatedItaly, deadlineMs)
+        return ServerFetchResult(server.index, chs)
+    }
+
+    /**
+     * Legge `user_info.active_cons` e `user_info.max_connections` da qualsiasi URL Xtream (`get.php` / `player_api.php`).
+     * Restituisce `(activeCons, maxCons)` oppure `(-1, -1)` se il server non espone `player_api.php`.
+     */
+    fun inspectPlaylistConnections(rawUrl: String, timeoutMs: Int = 3_000): Pair<Int, Int> {
+        val creds = parseXtreamCreds(rawUrl) ?: return -1 to -1
+        return fetchXtreamAccountInfo(creds, SystemClock.elapsedRealtime() + timeoutMs)
+    }
+
+    private fun fetchXtreamAccountInfo(creds: XtreamCreds, deadlineMs: Long): Pair<Int, Int> {
+        val directUrl = buildPlayerApiUrl(creds, "", emptyMap())
+        val body = httpGetText(
+            directUrl,
+            mapOf("User-Agent" to UA_XTREAM_DIRECT, "Accept" to "application/json,text/plain,*/*", "Accept-Encoding" to "gzip"),
+            2_000,
+            2_200,
+            deadlineMs
+        ) ?: postXtreamCacheText(creds, "", emptyMap(), 2_000, 2_200, deadlineMs) ?: return -1 to -1
+        return try {
+            val uInfo = JSONObject(body.removePrefix("\uFEFF").trim()).optJSONObject("user_info") ?: return -1 to -1
+            val active = uInfo.optString("active_cons", "").trim().toIntOrNull() ?: uInfo.optInt("active_cons", -1)
+            val maxStr = uInfo.optString("max_connections", "").trim()
+            val max = when {
+                maxStr.equals("Unlimited", ignoreCase = true) || maxStr.equals("null", ignoreCase = true) -> 0
+                maxStr.isNotEmpty() -> maxStr.toIntOrNull() ?: -1
+                uInfo.has("max_connections") && uInfo.isNull("max_connections") -> 0
+                else -> uInfo.optInt("max_connections", -1)
+            }
+            active to max
+        } catch (_: Exception) {
+            -1 to -1
+        }
     }
 
     private fun parseXtreamCreds(rawUrl: String): XtreamCreds? {
@@ -1238,7 +1356,9 @@ object VegetaPlaylists {
                         primaryItaly = o.optBoolean("p", true),
                         dedicatedItaly = o.optBoolean("d", true),
                         working = o.optBoolean("ok", false),
-                        channelCount = o.optInt("cnt", 0)
+                        channelCount = o.optInt("cnt", 0),
+                        activeCons = o.optInt("ac", -1),
+                        maxCons = o.optInt("mc", -1)
                     )
                 )
             }
@@ -1288,6 +1408,8 @@ object VegetaPlaylists {
                         .put("d", s.dedicatedItaly)
                         .put("ok", s.working)
                         .put("cnt", s.channelCount)
+                        .put("ac", s.activeCons)
+                        .put("mc", s.maxCons)
                 )
             }
             val cArr = JSONArray()
