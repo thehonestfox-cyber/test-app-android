@@ -3497,6 +3497,13 @@ class MainActivity : AppCompatActivity() {
         val coverHost = detail.findViewById<FrameLayout>(R.id.eventCoverHost)
         val endIcon = detail.findViewById<ImageView>(R.id.eventEndIcon)
 
+        collapsing.contentScrim = null
+        collapsing.statusBarScrim = null
+        val appBarBg = ColorDrawable(c(MR.attr.colorSurfaceContainer)).mutate().apply {
+            alpha = 0
+        }
+        appBar.background = appBarBg
+
         collapsing.title = ch.name
         val sportIcon = when {
             ch.category.contains("Serie", ignoreCase = true) ||
@@ -3509,7 +3516,7 @@ class MainActivity : AppCompatActivity() {
         }
         endIcon.setImageResource(sportIcon)
 
-        // Animazione di collasso identica a MediaFragment.kt di Echo Expressive
+        // Animazione di collasso identica a MediaFragment.kt + UiUtils.configureAppBar di Echo Expressive
         appBar.addOnOffsetChangedListener { layout, verticalOffset ->
             val total = layout.totalScrollRange.coerceAtLeast(1)
             val offset = (-verticalOffset.toFloat() / total.toFloat()).coerceIn(0f, 1f)
@@ -3517,6 +3524,11 @@ class MainActivity : AppCompatActivity() {
             coverWrap.alpha = fadeAlpha
             endIcon.alpha = fadeAlpha
             outline.alpha = (offset - 0.5f).coerceAtLeast(0f) * 2f
+            appBarBg.alpha = if (bgGradientOn()) {
+                maxOf(0, -191 + (offset * 255).toInt())
+            } else {
+                (offset * 255).toInt()
+            }
             val endMargin = dp(24) + ((dp(64) - dp(24)) * offset).toInt()
             if (collapsing.expandedTitleMarginEnd != endMargin) {
                 collapsing.expandedTitleMarginEnd = endMargin
@@ -3632,6 +3644,7 @@ class MainActivity : AppCompatActivity() {
         descView.text = buildEventDetailDescription(ch)
 
         // Barra pulsanti copiata da item_feed_buttons.xml di Echo Expressive
+        val feedButtons = detail.findViewById<View>(R.id.eventFeedButtons)
         val shuffleBtn = detail.findViewById<MaterialButton>(R.id.eventShuffleButton)
         val playActionBtn = detail.findViewById<MaterialButton>(R.id.eventPlayButton)
         val searchActionBtn = detail.findViewById<MaterialButton>(R.id.eventSearchButton)
@@ -3775,6 +3788,15 @@ class MainActivity : AppCompatActivity() {
             }
         }
         renderStreamRows()
+
+        if (MatchCenter.isSoccerCandidate(ch)) {
+            MatchCenter.loadAsync(ch) { matchData ->
+                if (matchData != null && eventDetailView === detail) {
+                    feedButtons.visibility = View.GONE
+                    MatchCenter.render(this, streamsBox, matchData)
+                }
+            }
+        }
 
         sortActionBtn.ring(24)
         sortActionBtn.setOnClickListener {

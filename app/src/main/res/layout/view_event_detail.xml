@@ -10,8 +10,10 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:background="@android:color/transparent"
+        android:outlineProvider="none"
         app:elevation="0dp"
-        app:liftOnScroll="false">
+        app:liftOnScroll="false"
+        app:liftOnScrollColor="@android:color/transparent">
 
         <com.google.android.material.appbar.CollapsingToolbarLayout
             android:id="@+id/eventCollapsingToolbar"
@@ -19,6 +21,8 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:background="@android:color/transparent"
+            app:contentScrim="@android:color/transparent"
+            app:statusBarScrim="@android:color/transparent"
             app:collapsedTitleTextColor="?attr/colorOnSurface"
             app:expandedTitleMarginEnd="24dp"
             app:expandedTitleMarginStart="64dp"
@@ -161,10 +165,13 @@
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/eventShuffleButton"
                     style="@style/EchoMediaCookieButton"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
                     android:background="@drawable/art_twelve_sided_cookie"
                     android:contentDescription="Casuale"
                     app:backgroundTint="@null"
-                    app:icon="@drawable/ic_shuffle" />
+                    app:icon="@drawable/ic_shuffle"
+                    app:iconGravity="textStart" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/eventPlayButton"
