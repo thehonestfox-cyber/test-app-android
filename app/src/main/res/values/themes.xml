@@ -151,6 +151,8 @@
         <item name="expandedTitleMarginStart">64dp</item>
         <item name="titleCollapseMode">scale</item>
         <item name="layout_scrollFlags">scroll|exitUntilCollapsed|snap</item>
+        <item name="contentScrim">@android:color/transparent</item>
+        <item name="statusBarScrim">@android:color/transparent</item>
     </style>
 
     <style name="EchoMediaToolbar" parent="Widget.Material3.Toolbar">
@@ -203,10 +205,21 @@
     </style>
 
     <style name="EchoMediaCookieButton" parent="Widget.Material3Expressive.Button.IconButton">
-        <item name="android:layout_height">wrap_content</item>
-        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_width">48dp</item>
+        <item name="android:layout_height">48dp</item>
+        <item name="android:minWidth">48dp</item>
+        <item name="android:minHeight">48dp</item>
+        <item name="android:insetLeft">0dp</item>
+        <item name="android:insetRight">0dp</item>
+        <item name="android:insetTop">0dp</item>
+        <item name="android:insetBottom">0dp</item>
+        <item name="android:paddingLeft">0dp</item>
+        <item name="android:paddingRight">0dp</item>
+        <item name="android:paddingTop">0dp</item>
+        <item name="android:paddingBottom">0dp</item>
         <item name="iconGravity">textStart</item>
         <item name="iconPadding">0dp</item>
+        <item name="iconSize">24dp</item>
         <item name="iconTint">@color/pez_menu_on_accent</item>
     </style>
 
