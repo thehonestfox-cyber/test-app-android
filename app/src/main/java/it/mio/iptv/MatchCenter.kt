@@ -643,7 +643,7 @@ object MatchCenter {
         val cSurfHigh = MaterialColors.getColor(ctx, MR.attr.colorSurfaceContainerHigh, Color.GRAY)
         val cOnSurf = MaterialColors.getColor(ctx, MR.attr.colorOnSurface, Color.WHITE)
         val cOnVar = MaterialColors.getColor(ctx, MR.attr.colorOnSurfaceVariant, Color.LTGRAY)
-        val cPrimary = MaterialColors.getColor(ctx, MR.attr.colorPrimary, Color.CYAN)
+        val cPrimary = MaterialColors.getColor(ctx, androidx.appcompat.R.attr.colorPrimary, Color.CYAN)
         val cOnPrimary = MaterialColors.getColor(ctx, MR.attr.colorOnPrimary, Color.BLACK)
         val cOutline = MaterialColors.getColor(ctx, MR.attr.colorOutlineVariant, Color.GRAY)
 
