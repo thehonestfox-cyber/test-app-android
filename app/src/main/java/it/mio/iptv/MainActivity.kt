@@ -1270,22 +1270,9 @@ class MainActivity : AppCompatActivity() {
     @Volatile private var hlsMaxDeliveredMediaSeq: Long = -1L
     @Volatile private var hlsLastValidM3u8: String = ""
     @Volatile private var hlsLastValidM3u8At: Long = 0L
-    @Volatile private var hlsStaleHeldSince: Long = 0L
     @Volatile private var hlsLastRenewAt: Long = 0L
     @Volatile private var hlsPendingDiscontinuitySeq: Long = -1L
     private val hlsRenewLock = Any()
-    private val hlsRecentRenewTimes = ArrayDeque<Long>()
-
-    // Identificativo casuale stabile per singolo dispositivo: smista automaticamente TV, telefono e tablet
-    // su server/account diversi dello stesso canale (evitando che tutti aprano il Server #1 insieme!).
-    private val deviceSlotSalt: Int by lazy {
-        var s = prefs.getInt("device_slot_salt", 0)
-        if (s == 0) {
-            s = (java.util.UUID.randomUUID().hashCode() and 0x7fffffff).coerceAtLeast(1)
-            prefs.edit().putInt("device_slot_salt", s).apply()
-        }
-        s
-    }
     private val hlsSegBySeq = ConcurrentHashMap<Long, String>()
     private val hlsSegByName = ConcurrentHashMap<String, String>()
     private val hlsSeqByUrl = ConcurrentHashMap<String, Long>()
@@ -1448,24 +1435,17 @@ class MainActivity : AppCompatActivity() {
         if (entries.isEmpty()) return body
 
         // Se un rinnovo ci ha spostato su un nodo leggermente indietro (anche dietro lo stesso reverse proxy!):
-        // mantieni l'ultima playlist valida SOLO per massimo 3.5s (il tempo di 1 segmento), mai oltre!
-        // Se la tenessimo per 10 segmenti (~40s), ExoPlayer non vedrebbe più segmenti nuovi e svuoterebbe
-        // completamente il buffer ("Ultimo: Buffer vuoto (0.0s)" + rebuf:4 drop:1 su Android TV)!
+        // 1) se TUTTA la playlist è dietro all'ultima sequenza già vista o già scaricata (entro 10 segmenti),
+        //    mantieni in attesa l'ultima playlist valida finché il nodo non raggiunge il punto corrente
+        //    (assorbito dai ~20s di buffer in RAM: così 2+ dispositivi restano collegati insieme con rebuf:0 drop:0!)
         val prevMaxSeq = hlsMaxSeenMediaSeq
         val maxDelivSeq = hlsMaxDeliveredMediaSeq
         val lastEntrySeq = entries.last().seq
-        val nowMono = SystemClock.elapsedRealtime()
-        val smallBackwardStep = prevMaxSeq >= 0L && lastEntrySeq < prevMaxSeq && (prevMaxSeq - lastEntrySeq) <= 2L
-        val allBehindDelivered = maxDelivSeq >= 0L && lastEntrySeq <= maxDelivSeq && (maxDelivSeq - lastEntrySeq) <= 2L
-        val allAlreadyDelivered = afterTokenRenew && entries.all { it.fileName.isNotEmpty() && it.fileName in hlsDeliveredSegNames }
+        val smallBackwardStep = prevMaxSeq >= 0L && lastEntrySeq < prevMaxSeq && (prevMaxSeq - lastEntrySeq) <= 10L
+        val allBehindDelivered = maxDelivSeq >= 0L && lastEntrySeq <= maxDelivSeq && (maxDelivSeq - lastEntrySeq) <= 10L
+        val allAlreadyDelivered = entries.all { it.fileName.isNotEmpty() && it.fileName in hlsDeliveredSegNames }
         if ((smallBackwardStep || allBehindDelivered || allAlreadyDelivered) && hlsLastValidM3u8.isNotEmpty()) {
-            if (hlsStaleHeldSince == 0L) hlsStaleHeldSince = nowMono
-            if (nowMono - hlsStaleHeldSince < 3_000L) {
-                return hlsLastValidM3u8
-            }
-            hlsStaleHeldSince = 0L
-        } else {
-            hlsStaleHeldSince = 0L
+            return hlsLastValidM3u8
         }
 
         // 2) Taglia dalla testa i segmenti già scaricati SOLO se c'è un vero cambio di nodo edge
@@ -1595,7 +1575,6 @@ class MainActivity : AppCompatActivity() {
                                     hlsLastValidM3u8At = SystemClock.elapsedRealtime()
                                     statsTokenRenews++
                                     statsLastEvent = triggerReason + (if (switched) " [nodo]" else "")
-                                    noteTokenRenewAndMigrateIfContested(root)
                                     return out
                                 }
                             }
@@ -1614,35 +1593,7 @@ class MainActivity : AppCompatActivity() {
                 hlsLastValidM3u8At = SystemClock.elapsedRealtime()
                 statsTokenRenews++
                 statsLastEvent = triggerReason + (if (switched) " [nodo]" else "")
-                noteTokenRenewAndMigrateIfContested(root)
                 return out
-            }
-        }
-    }
-
-    // Se in 35s avvengono >= 3 rinnovi forzati del token sullo stesso URL (tipico "ping-pong" quando un altro
-    // dispositivo è collegato allo stesso account max_connections=1), questo dispositivo cede subito quel server
-    // e migra automaticamente su un altro host/server libero senza restare a rubarsi la connessione!
-    private fun noteTokenRenewAndMigrateIfContested(root: String) {
-        val now = SystemClock.elapsedRealtime()
-        val contested = synchronized(hlsRecentRenewTimes) {
-            hlsRecentRenewTimes.addLast(now)
-            while (hlsRecentRenewTimes.isNotEmpty() && now - hlsRecentRenewTimes.first() > 35_000L) {
-                hlsRecentRenewTimes.removeFirst()
-            }
-            if (hlsRecentRenewTimes.size >= 3) {
-                hlsRecentRenewTimes.clear()
-                true
-            } else false
-        }
-        if (contested) {
-            val gen = playGen
-            ui.post {
-                if (gen != playGen || hlsRootUrl != root || currentUrl.isEmpty()) return@post
-                if (hasDifferentHostWaiting() || !mandraRescueDone) {
-                    statsLastEvent = "Linea condivisa: migrazione server"
-                    handleStreamStutter()
-                }
             }
         }
     }
@@ -1851,7 +1802,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     // Client base condiviso (stesso pool TCP e stessi cookie) usato dall'interceptor per rinnovi interni:
-    // timeout scattanti così un host morto/filtrato da ISP mobile passa subito al server successivo!
+    // callTimeout stretto (14s) così nessuna chiamata di rinnovo/segmento su un nodo bloccato può mai
+    // paralizzare i cambi canale successivi!
     private val rawPlayerOkHttp: OkHttpClient by lazy {
         OkHttpClient.Builder()
             .followRedirects(true)
@@ -1859,10 +1811,10 @@ class MainActivity : AppCompatActivity() {
             .retryOnConnectionFailure(true)
             .connectionPool(ConnectionPool(8, 1, TimeUnit.MINUTES))
             .protocols(listOf(Protocol.HTTP_2, Protocol.HTTP_1_1))
-            .connectTimeout(4, TimeUnit.SECONDS)
-            .readTimeout(8, TimeUnit.SECONDS)
-            .writeTimeout(6, TimeUnit.SECONDS)
-            .callTimeout(9, TimeUnit.SECONDS)
+            .connectTimeout(7, TimeUnit.SECONDS)
+            .readTimeout(12, TimeUnit.SECONDS)
+            .writeTimeout(8, TimeUnit.SECONDS)
+            .callTimeout(14, TimeUnit.SECONDS)
             .cookieJar(playerCookieJar)
             .build()
     }
@@ -1897,11 +1849,16 @@ class MainActivity : AppCompatActivity() {
     private val loadErrorPolicy = object : DefaultLoadErrorHandlingPolicy(4) {
         override fun getRetryDelayMsFor(loadErrorInfo: LoadErrorHandlingPolicy.LoadErrorInfo): Long {
             val code = (loadErrorInfo.exception as? HttpDataSource.InvalidResponseCodeException)?.responseCode
-            // All'avvio (quando non ha ancora riprodotto 1 frame!): ZERO retry su errori di rete/DNS/timeout/HTTP!
-            // Su telefono (spesso con DNS/blocco operatore su alcuni domini IPTV o Vavoo) fare 4 retry su un host
-            // irraggiungibile significa restare bloccati col cerchietto di caricamento per decine di secondi a server!
+            // All'avvio: su 401/410 fail-fast immediato; su 403/404/502/503/509 consente 2 retry rapidi (350ms)
+            // così se un 2° dispositivo apre il canale sulla stessa linea mentre il 1° sta scaricando un segmento,
+            // aggancia subito il proprio token invece di dare errore! Sugli host bloccati (DNS/timeout senza codice HTTP)
+            // evita invece 4 retry lunghi su rete mobile.
             if (!wasPlayingCurrentUrl) {
-                return C.TIME_UNSET
+                if (code == 401 || code == 410) return C.TIME_UNSET
+                if (code == 403 || code == 404 || code == 502 || code == 503 || code == 509) {
+                    return if (loadErrorInfo.errorCount <= 2) 350L else C.TIME_UNSET
+                }
+                return if (loadErrorInfo.errorCount <= 1) 400L else C.TIME_UNSET
             }
             // Canale già attivo: su 403/404/502/503/509 lascia retry rapidi così HlsMediaSource
             // può ricaricare la playlist aggiornata senza interrompere subito la diretta
@@ -1929,10 +1886,8 @@ class MainActivity : AppCompatActivity() {
         hlsMaxDeliveredMediaSeq = -1L
         hlsLastValidM3u8 = ""
         hlsLastValidM3u8At = 0L
-        hlsStaleHeldSince = 0L
         hlsLastRenewAt = 0L
         hlsPendingDiscontinuitySeq = -1L
-        synchronized(hlsRecentRenewTimes) { hlsRecentRenewTimes.clear() }
         hlsSegBySeq.clear()
         hlsSegByName.clear()
         hlsSeqByUrl.clear()
@@ -2058,22 +2013,20 @@ class MainActivity : AppCompatActivity() {
 
     private val stutterMarkRun = Runnable {
         if (currentUrl.isEmpty() || !isActivePlayWanted() || !isActiveBuffering() || !wasPlayingCurrentUrl) return@Runnable
-        // Conta il rebuffer reale SOLO qui (dopo almeno 1.2s di vero blocco, ignorando i micro-buffering invisibili)
+        // Conta il rebuffer reale SOLO dopo almeno 1.5s di vero blocco (ignora i micro-buffering invisibili)
         statsRebufCount++
         val bufMs = player.totalBufferedDuration.coerceAtLeast(0L)
         if (bufMs <= 1_500L) {
             statsLastEvent = "Buffer vuoto (${String.format(Locale.US, "%.1fs", bufMs / 1000.0)})"
         }
         val now = SystemClock.elapsedRealtime()
-        if (now - lastRebufferMarkAt < 2_000L) return@Runnable
+        if (now - lastRebufferMarkAt < 3_000L) return@Runnable
         lastRebufferMarkAt = now
         rebufferTimes.addLast(now)
-        while (rebufferTimes.isNotEmpty() && now - rebufferTimes.first() > 90_000L) {
+        while (rebufferTimes.isNotEmpty() && now - rebufferTimes.first() > 40_000L) {
             rebufferTimes.removeFirst()
         }
-        // Se su questo server ci sono 2 blocchi reali entro 90s (o siamo già a rebuf >= 2 su un pannello con alternative),
-        // passa subito a un altro server libero così anche la Android TV si stabilizza su rebuf:0 drop:0!
-        if (rebufferTimes.size >= 2 || (statsRebufCount >= 2 && hasDifferentHostWaiting())) {
+        if (rebufferTimes.size >= 3) {
             rebufferTimes.clear()
             handleStreamStutter()
         }
@@ -2130,12 +2083,10 @@ class MainActivity : AppCompatActivity() {
         if (buffering && currentUrl.isNotEmpty() && isActivePlayWanted()) {
             ui.removeCallbacks(clearErrorRun)
             ui.removeCallbacks(bufferingWatchdog)
-            // All'avvio di un nuovo URL watchdog corto (5.5s): se un server/CDN è bloccato dall'operatore su telefono,
-            // cambia subito fonte invece di girare a vuoto per minuti! Durante la visione normale resta 10s.
-            ui.postDelayed(bufferingWatchdog, if (wasPlayingCurrentUrl) 10_000L else 5_500L)
+            ui.postDelayed(bufferingWatchdog, if (wasPlayingCurrentUrl) 12_000L else 8_500L)
             if (wasPlayingCurrentUrl) {
                 ui.removeCallbacks(stutterMarkRun)
-                ui.postDelayed(stutterMarkRun, 1_200L)
+                ui.postDelayed(stutterMarkRun, 1_500L)
             }
         } else {
             ui.removeCallbacks(bufferingWatchdog)
@@ -2604,16 +2555,14 @@ class MainActivity : AppCompatActivity() {
         }
         spinner.visibility = View.VISIBLE
         playBtn.visibility = View.INVISIBLE
-        // Se il canale sta già andando in drop/EOF e abbiamo un altro server/CDN libero in coda (es. Vavoo/Kool/altro pannello),
-        // migra SUBITO al primo drop senza sprecare 2 riconnessioni inutili sullo stesso server saturo!
-        if (hasDifferentHostWaiting() && (endedByServer || statsRebufCount >= 1 || playedMs < 35_000L)) {
-            markHostUnstable(currentUrl)
-            deprioritizeHost(currentUrl)
-            setError("Server saturo o occupato: passo subito a un altro server…")
-            tryNextCandidate(playGen, lastErr)
-            return
-        }
         if (endedByServer && (playedMs < 12_000L || (playedMs < 25_000L && shortDropCount >= 2))) {
+            if (hasDifferentHostWaiting()) {
+                markHostUnstable(currentUrl)
+                deprioritizeHost(currentUrl)
+                setError("Connessione chiusa dal server: passo a un altro server…")
+                tryNextCandidate(playGen, lastErr)
+                return
+            }
             if (shortDropCount >= 2) {
                 markHostUnstable(currentUrl)
                 setError("Connessione chiusa dal server: prova ↻ Fonte.")
@@ -4176,147 +4125,46 @@ events:{onError:function(e){Native.onError(e.data)}}});}
         }
     }
 
-    // Costruisce la coda candidati di un canale con priorità per flussi multi-dispositivo illimitati
-    // (CDN ufficiali + Vavoo/Kool/SkyTV con edge CDN ad alta banda, i famosi host a "lettere strane" che
-    // fanno rebuf:0 drop:0 anche con 5+ dispositivi collegati insieme!) seguiti dai pannelli Xtream
-    // bilanciati per dispositivo tramite `deviceSlotSalt`.
+    // Costruisce la coda candidati seguendo l'ordine naturale delle fonti (senza rotazioni casuali per dispositivo):
+    // - converte sempre in HLS (.m3u8) tutte le fonti Xtream/Vegeta eliminando i duplicati .ts
+    // - limita i resolver dinamici ridondanti (max 2 Vavoo, 1 Kool, 1 Daddy) per non bloccarsi mai su rete mobile
+    // - mette prima gli host sani rispetto a quelli risultati instabili negli ultimi 5 minuti
     private fun collectChannelCandidates(ch: Channel): List<String> {
         val primary = LinkedHashSet<String>()
+        var vavooCount = 0
+        var koolCount = 0
+        var daddyCount = 0
         fun accept(u: String) {
-            if (u.isNotEmpty() && "pcdn07.cssott02.com" !in u && !u.startsWith("mandra://amstaff/")) {
-                val hlsU = toXtreamHlsOnly(u)
-                if (!XtreamHls.isExplicitTs(hlsU)) primary.add(hlsU)
+            if (u.isEmpty() || "pcdn07.cssott02.com" in u || u.startsWith("mandra://amstaff/")) return
+            when {
+                u.startsWith("mandra://vavoo/") -> {
+                    if (vavooCount >= 2) return
+                    vavooCount++
+                }
+                u.startsWith("mandra://kool/") -> {
+                    if (koolCount >= 1) return
+                    koolCount++
+                }
+                u.startsWith("mandra://daddy/") -> {
+                    if (daddyCount >= 1) return
+                    daddyCount++
+                }
             }
+            val hlsU = toXtreamHlsOnly(u)
+            if (!XtreamHls.isExplicitTs(hlsU)) primary.add(hlsU)
         }
         accept(ch.url)
         ch.fallbacks.forEach { accept(it) }
-        // Includi subito in coda anche le fonti già pronte in memoria di MandraKodi e Vegeta TV
-        // per lo stesso nome canale: legge SOLO dalla mappa in RAM (O(1) istantaneo, zero I/O o parsing JSON
-        // sul thread UI!). Se non sono ancora in RAM, `tryNextCandidate` le carica in background.
-        if (ch.name.isNotEmpty()) {
-            if (mandraAutoOn()) {
-                for (rawU in MandraStreams.fastFallbacksForName(ch.name)) accept(rawU)
-            }
-            if (vegetaAutoOn()) {
-                for (rawU in VegetaPlaylists.fastFallbacksForName(ch.name)) accept(rawU)
-            }
-        }
 
         val healthyPrimary = ArrayList<String>()
         val unstablePrimary = ArrayList<String>()
         for (u in primary) {
             if (isHostUnstable(u)) unstablePrimary.add(u) else healthyPrimary.add(u)
         }
-
-        val balancedHealthy = balanceAcrossLinesForDevice(healthyPrimary, ch.name)
         val out = ArrayList<String>(primary.size)
-        out.addAll(balancedHealthy)
+        out.addAll(healthyPrimary)
         out.addAll(unstablePrimary)
         return out
-    }
-
-    private fun isOfficialCdnUrl(url: String): Boolean {
-        val h = hostOf(url)
-        return "rai.it" in h || "akamaized.net" in h || "mediaset.net" in h ||
-            "cloudfront.net" in h || "la7.it" in h || "discovery" in h || "warnerbros" in h ||
-            url.startsWith("mandra://skytv/")
-    }
-
-    private fun isVegetaOrPublicXtream(url: String, userPlaylistHosts: Set<String>): Boolean {
-        if (MandraStreams.isDynamic(url) || isOfficialCdnUrl(url)) return false
-        val h = hostOf(url)
-        return h.isNotEmpty() && h !in userPlaylistHosts
-    }
-
-    private val userPlaylistHostsCacheLock = Any()
-    @Volatile private var cachedUserPlaylistRaw: List<String>? = null
-    @Volatile private var cachedUserPlaylistHosts: Set<String> = emptySet()
-
-    private fun userPlaylistHostsFast(): Set<String> {
-        val raw = loadPlaylists()
-        if (raw === cachedUserPlaylistRaw || raw == cachedUserPlaylistRaw) return cachedUserPlaylistHosts
-        synchronized(userPlaylistHostsCacheLock) {
-            val s = raw.mapNotNull { u -> hostOf(u).takeIf { it.isNotEmpty() } }.toSet()
-            cachedUserPlaylistRaw = raw
-            cachedUserPlaylistHosts = s
-            return s
-        }
-    }
-
-    private fun balanceAcrossLinesForDevice(urls: List<String>, channelName: String): List<String> {
-        if (urls.size <= 1) return urls
-        val userPlaylistHosts = userPlaylistHostsFast()
-
-        // Fascia 0: CDN ufficiali DTT/Sky Free (illimitati, avvio istantaneo)
-        val tier0Cdn = ArrayList<String>()
-        // Fascia 1: Playlist personali inserite dall'utente (avvio diretto HTTP, zero resolver intermedi)
-        val tier1UserPlaylists = ArrayList<String>()
-        // Fonti condivise (Vavoo/Kool + pannelli Vegeta TV + Daddy):
-        // - teniamo AL MASSIMO 2 Vavoo, 1 Kool, 1 Daddy in coda così su telefono, se vavoo.to/kool.to è filtrato
-        //   dall'operatore mobile, NON passiamo mai 20 varianti dello stesso dominio bloccato in serie!
-        // - alterniamo i flussi HTTP diretti (Vegeta) con i resolver dinamici in round-robin bilanciato per dispositivo!
-        val fastPool = ArrayList<String>()
-        val slowDaddy = ArrayList<String>()
-        var vavooCount = 0
-        var koolCount = 0
-        var daddyCount = 0
-
-        for (u in urls) {
-            when {
-                isOfficialCdnUrl(u) -> tier0Cdn.add(u)
-                u.startsWith("mandra://vavoo/") -> if (vavooCount < 2) {
-                    vavooCount++
-                    fastPool.add(u)
-                }
-                u.startsWith("mandra://kool/") -> if (koolCount < 1) {
-                    koolCount++
-                    fastPool.add(u)
-                }
-                u.startsWith("mandra://daddy/") -> if (daddyCount < 1) {
-                    daddyCount++
-                    slowDaddy.add(u)
-                }
-                !isVegetaOrPublicXtream(u, userPlaylistHosts) -> tier1UserPlaylists.add(u)
-                else -> fastPool.add(u)
-            }
-        }
-
-        fun rotateAndInterleave(list: List<String>, saltMix: Int): List<String> {
-            if (list.size <= 1) return list
-            val byLine = LinkedHashMap<String, ArrayList<String>>()
-            for (u in list) {
-                byLine.getOrPut(streamLineKey(u)) { ArrayList() }.add(u)
-            }
-            val lineKeys = byLine.keys.toList()
-            if (lineKeys.size <= 1) return list
-            val chanHash = (channelName.lowercase(Locale.ROOT).hashCode() and 0x7fffffff)
-            val startOffset = (((deviceSlotSalt xor chanHash) + saltMix) and 0x7fffffff) % lineKeys.size
-            val rotated = ArrayList<ArrayList<String>>(lineKeys.size)
-            for (i in lineKeys.indices) {
-                rotated.add(byLine[lineKeys[(startOffset + i) % lineKeys.size]]!!)
-            }
-            val interleaved = ArrayList<String>(list.size)
-            var round = 0
-            while (true) {
-                var any = false
-                for (bucket in rotated) {
-                    if (round < bucket.size) {
-                        interleaved.add(bucket[round])
-                        any = true
-                    }
-                }
-                if (!any) break
-                round++
-            }
-            return interleaved
-        }
-
-        val result = ArrayList<String>(urls.size)
-        result.addAll(tier0Cdn)
-        result.addAll(rotateAndInterleave(tier1UserPlaylists, 0))
-        result.addAll(rotateAndInterleave(fastPool, 7))
-        result.addAll(slowDaddy)
-        return result
     }
 
     private fun playChannel(ch: Channel) {

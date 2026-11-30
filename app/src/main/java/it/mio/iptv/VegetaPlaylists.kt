@@ -65,19 +65,19 @@ object VegetaPlaylists {
     private const val UA_XTREAM_DIRECT = "Mozilla/5.0 (compatible; VegetaTVCache/2.0)"
     private const val UA_PLAYER = "Mozilla/5.0 (Android TV; VegetaTV/1.0)"
 
-    private const val MAX_WORKING_SERVERS = 8
-    private const val MIN_FAST_SERVERS = 4
-    private const val MAX_CONCURRENT_SERVERS = 8
+    private const val MAX_WORKING_SERVERS = 16
+    private const val MIN_FAST_SERVERS = 8
+    private const val MAX_CONCURRENT_SERVERS = 10
     private const val MAX_PARALLEL_CAT_FALLBACK = 6
     private const val MAX_CHANNELS_PER_SERVER = 3000
     private const val MAX_M3U_BYTES = 6L * 1024L * 1024L
     private const val MAX_M3U_LINES = 80_000
 
-    // Tempi stretti: avvio a freddo rapido e fino a 8 server attivi in parallelo per smistare più dispositivi
-    private const val REFRESH_BUDGET_MS = 15_000L
-    private const val FAST_EXIT_MS = 7_500L
-    private const val SINGLE_SERVER_EXIT_MS = 10_000L
-    private const val SERVER_DEADLINE_MS = 8_500L
+    // Tempi equilibrati: raccoglie tutte le liste italiane disponibili (incluse le multi-connessione)
+    private const val REFRESH_BUDGET_MS = 18_000L
+    private const val FAST_EXIT_MS = 11_000L
+    private const val SINGLE_SERVER_EXIT_MS = 13_000L
+    private const val SERVER_DEADLINE_MS = 9_500L
     private const val BOOT_CONNECT_MS = 4_000
     private const val BOOT_READ_MS = 7_000
     private const val API_CONNECT_MS = 3_500
@@ -381,18 +381,52 @@ object VegetaPlaylists {
                 if (workingCount >= 1 && elapsedAfterWave >= SINGLE_SERVER_EXIT_MS) break
             }
 
+            // Se ci sono server italiani che non hanno fatto in tempo a scaricare l'intero catalogo canali,
+            // interroga comunque in 2s `player_api.php` per leggere `active_cons / max_connections` così l'utente
+            // vede il conteggio connessioni completo su TUTTE le playlist in Impostazioni › Playlist!
+            val unprobed = italianServers.filter { it.index !in resultsByIdx }
+            val extraConnByIdx = HashMap<Int, Pair<Int, Int>>()
+            if (unprobed.isNotEmpty()) {
+                val probePool = Executors.newFixedThreadPool(minOf(unprobed.size, 8))
+                val probeDead = SystemClock.elapsedRealtime() + 2_500L
+                try {
+                    val futs = unprobed.map { srv ->
+                        srv.index to probePool.submit(Callable {
+                            val creds = parseXtreamCreds(srv.url)
+                            if (creds != null) fetchXtreamAccountInfo(creds, probeDead) else (-1 to -1)
+                        })
+                    }
+                    for ((idx, f) in futs) {
+                        val rem = (probeDead - SystemClock.elapsedRealtime()).coerceAtLeast(50L)
+                        try {
+                            extraConnByIdx[idx] = f.get(rem, TimeUnit.MILLISECONDS)
+                        } catch (_: Exception) {
+                            f.cancel(true)
+                        }
+                    }
+                } finally {
+                    probePool.shutdownNow()
+                }
+            }
+
             // Ordina i server mettendo SEMPRE IN CIMA quelli con più posti liberi reali (`freeSlots` es. ∞ / 250 / 100)
             // e in fondo quelli da max_connections=1 o già pieni (`activeCons >= maxCons`)!
             val updatedServers = italianServers.map { srv ->
                 val res = resultsByIdx[srv.index]
-                if (res != null) {
-                    srv.copy(
+                val extraConn = extraConnByIdx[srv.index]
+                when {
+                    res != null -> srv.copy(
                         working = res.channels.isNotEmpty(),
                         channelCount = res.channels.size,
                         activeCons = res.activeCons,
                         maxCons = res.maxCons
                     )
-                } else srv
+                    extraConn != null && extraConn.second >= 0 -> srv.copy(
+                        activeCons = extraConn.first,
+                        maxCons = extraConn.second
+                    )
+                    else -> srv
+                }
             }.sortedWith(
                 compareByDescending<ServerInfo> { it.working }
                     .thenByDescending { srv ->
@@ -685,10 +719,12 @@ object VegetaPlaylists {
         val dedicated = all.filter { it.dedicatedItaly }
         val primaryMulti = all.filter { it.primaryItaly && !it.dedicatedItaly }
         val secondaryMulti = all.filter { hasItalyFlags(it.flags) && !it.primaryItaly && !it.dedicatedItaly }
-        val explicit = dedicated + primaryMulti + secondaryMulti
-        if (explicit.isNotEmpty()) return explicit
-        // Fallback prudente solo se il bootstrap non riporta bandiere nazionali esplicite
-        return all.filter { it.flags.isBlank() || !hasOtherRegionFlag(it.flags) }.take(3)
+        // Includiamo anche eventuali server senza bandiera nazionale esplicita (es. pannelli globali/VIP
+        // che contengono categorie italiane `IT | ...` e spesso hanno max_connections elevate o illimitate)
+        val globalUnflagged = all.filter { it.flags.isBlank() || extractFlagPairs(it.flags).isEmpty() }
+            .filter { it !in dedicated && it !in primaryMulti && it !in secondaryMulti }
+        val combined = dedicated + primaryMulti + secondaryMulti + globalUnflagged.take(6)
+        return combined.ifEmpty { all.take(4) }
     }
 
     // ---------- 3) Caricamento canali da un singolo server (Xtream Live API + fallback M3U streaming) ----------

@@ -643,8 +643,6 @@ object MandraStreams {
                 }
             }
         }
-        // Restituisce un solo tentativo con l'header ufficiale VAVOO/2.6: su rete mobile evita di
-        // ripetere 3 volte lo stesso URL se vavoo.to è filtrato dall'operatore telefonico!
         if (resolved != null && !XtreamHls.isExplicitTs(resolved)) {
             out.add(
                 withHeaders(
@@ -654,15 +652,23 @@ object MandraStreams {
                     "Origin" to "https://vavoo.to"
                 )
             )
+            out.add(
+                withHeaders(
+                    resolved,
+                    "User-Agent" to "iPad",
+                    "Referer" to "https://vavoo.to/",
+                    "Origin" to "https://vavoo.to"
+                )
+            )
         }
-        return out
+        return out.distinct()
     }
 
     // --- 3) Kool.to Resolver ---
 
     private fun resolveKool(id: String): List<String> {
-        val out = ArrayList<String>(1)
-        val resp = httpGet(URL_KOOL_RESOLVE + id, mapOf("User-Agent" to "Mozilla/5.0"), 3_500)
+        val out = ArrayList<String>(2)
+        val resp = httpGet(URL_KOOL_RESOLVE + id, mapOf("User-Agent" to "Mozilla/5.0"), 5_000)
         if (resp != null) {
             val u = try { JSONObject(resp).optString("url", "").trim() } catch (_: Exception) { "" }
             if (u.startsWith("http") && !XtreamHls.isExplicitTs(u)) {
@@ -674,7 +680,8 @@ object MandraStreams {
                         "User-Agent" to "ipad"
                     )
                 )
-                return out
+                out.add(u)
+                return out.distinct()
             }
         }
         // Fallback diretto singolo (senza mai accodare domini morti come oha.to che causano timeout multipli)
