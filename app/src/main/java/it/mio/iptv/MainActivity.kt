@@ -1843,8 +1843,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     // Client base condiviso (stesso pool TCP e stessi cookie) usato dall'interceptor per rinnovi interni:
-    // callTimeout stretto (14s) così nessuna chiamata di rinnovo/segmento su un nodo bloccato può mai
-    // paralizzare i cambi canale successivi!
+    // timeout scattanti così un host morto/filtrato da ISP mobile passa subito al server successivo!
     private val rawPlayerOkHttp: OkHttpClient by lazy {
         OkHttpClient.Builder()
             .followRedirects(true)
@@ -1852,10 +1851,10 @@ class MainActivity : AppCompatActivity() {
             .retryOnConnectionFailure(true)
             .connectionPool(ConnectionPool(8, 1, TimeUnit.MINUTES))
             .protocols(listOf(Protocol.HTTP_2, Protocol.HTTP_1_1))
-            .connectTimeout(7, TimeUnit.SECONDS)
-            .readTimeout(12, TimeUnit.SECONDS)
-            .writeTimeout(8, TimeUnit.SECONDS)
-            .callTimeout(14, TimeUnit.SECONDS)
+            .connectTimeout(4, TimeUnit.SECONDS)
+            .readTimeout(8, TimeUnit.SECONDS)
+            .writeTimeout(6, TimeUnit.SECONDS)
+            .callTimeout(9, TimeUnit.SECONDS)
             .cookieJar(playerCookieJar)
             .build()
     }
@@ -1890,18 +1889,17 @@ class MainActivity : AppCompatActivity() {
     private val loadErrorPolicy = object : DefaultLoadErrorHandlingPolicy(4) {
         override fun getRetryDelayMsFor(loadErrorInfo: LoadErrorHandlingPolicy.LoadErrorInfo): Long {
             val code = (loadErrorInfo.exception as? HttpDataSource.InvalidResponseCodeException)?.responseCode
-            // All'avvio fail-fast su errori HTTP definitivi o 502/503 per cambiare subito fonte
+            // All'avvio (quando non ha ancora riprodotto 1 frame!): ZERO retry su errori di rete/DNS/timeout/HTTP!
+            // Su telefono (spesso con DNS/blocco operatore su alcuni domini IPTV o Vavoo) fare 4 retry su un host
+            // irraggiungibile significa restare bloccati col cerchietto di caricamento per decine di secondi a server!
             if (!wasPlayingCurrentUrl) {
-                if (code == 401 || code == 403 || code == 404 || code == 410 || code == 502 || code == 503 || code == 509) {
-                    return C.TIME_UNSET
-                }
-            } else {
-                // Canale già attivo: su 403/404/502/503/509 lascia retry rapidi così HlsMediaSource
-                // può ricaricare la playlist aggiornata senza interrompere subito la diretta
-                if (code == 401 || code == 410) return C.TIME_UNSET
-                if (code == 403 || code == 404 || code == 502 || code == 503 || code == 509) {
-                    return if (loadErrorInfo.errorCount <= 3) (loadErrorInfo.errorCount * 400L) else C.TIME_UNSET
-                }
+                return C.TIME_UNSET
+            }
+            // Canale già attivo: su 403/404/502/503/509 lascia retry rapidi così HlsMediaSource
+            // può ricaricare la playlist aggiornata senza interrompere subito la diretta
+            if (code == 401 || code == 410) return C.TIME_UNSET
+            if (code == 403 || code == 404 || code == 502 || code == 503 || code == 509) {
+                return if (loadErrorInfo.errorCount <= 3) (loadErrorInfo.errorCount * 400L) else C.TIME_UNSET
             }
             val base = super.getRetryDelayMsFor(loadErrorInfo)
             return if (base == C.TIME_UNSET) C.TIME_UNSET else minOf(base, 1_500L)
@@ -2051,16 +2049,22 @@ class MainActivity : AppCompatActivity() {
 
     private val stutterMarkRun = Runnable {
         if (currentUrl.isEmpty() || !isActivePlayWanted() || !isActiveBuffering() || !wasPlayingCurrentUrl) return@Runnable
+        // Conta il rebuffer reale SOLO qui (dopo almeno 1.2s di vero blocco, ignorando i micro-buffering invisibili)
+        statsRebufCount++
+        val bufMs = player.totalBufferedDuration.coerceAtLeast(0L)
+        if (bufMs <= 1_500L) {
+            statsLastEvent = "Buffer vuoto (${String.format(Locale.US, "%.1fs", bufMs / 1000.0)})"
+        }
         val now = SystemClock.elapsedRealtime()
-        if (now - lastRebufferMarkAt < 2_500L) return@Runnable
+        if (now - lastRebufferMarkAt < 2_000L) return@Runnable
         lastRebufferMarkAt = now
         rebufferTimes.addLast(now)
-        while (rebufferTimes.isNotEmpty() && now - rebufferTimes.first() > 60_000L) {
+        while (rebufferTimes.isNotEmpty() && now - rebufferTimes.first() > 90_000L) {
             rebufferTimes.removeFirst()
         }
-        // Appena si verificano 2 svuotamenti reali del buffer in 60s (invece di aspettare 3 + drop!),
-        // migra subito a un server libero come Vavoo/CDN/altro host così anche su Android TV torna a rebuf:0 drop:0!
-        if (rebufferTimes.size >= 2) {
+        // Se su questo server ci sono 2 blocchi reali entro 90s (o siamo già a rebuf >= 2 su un pannello con alternative),
+        // passa subito a un altro server libero così anche la Android TV si stabilizza su rebuf:0 drop:0!
+        if (rebufferTimes.size >= 2 || (statsRebufCount >= 2 && hasDifferentHostWaiting())) {
             rebufferTimes.clear()
             handleStreamStutter()
         }
@@ -2391,7 +2395,15 @@ class MainActivity : AppCompatActivity() {
 
     private val bufferingWatchdog = Runnable {
         if (currentUrl.isNotEmpty() && isActivePlayWanted() && isActiveBuffering()) {
-            handleLiveStreamDrop(null, endedByServer = false)
+            // Se non ha MAI iniziato a riprodurre (`!wasPlayingCurrentUrl`), scarta subito l'URL morto/bloccato
+            // e passa istantaneamente al candidato successivo senza sprecare riconnessioni sullo stesso server!
+            if (!wasPlayingCurrentUrl) {
+                markHostUnstable(currentUrl)
+                deprioritizeHost(currentUrl)
+                tryNextCandidate(playGen, firstPlayError)
+            } else {
+                handleLiveStreamDrop(null, endedByServer = false)
+            }
         }
     }
 
@@ -3252,17 +3264,6 @@ class MainActivity : AppCompatActivity() {
     private fun liveCats(section: String): List<FeaturedCategory> =
         Featured.load(prefs, section).map { c ->
             if (LiveFixtures.isAuto(c.name)) c.copy(channels = autoEvents[c.name] ?: emptyList()) else c
-        }
-
-    private fun showLiveCats(cats: List<FeaturedCategory>, name: String) {
-        val all = cats.flatMap { it.channels }
-        setChannels(all, cats.filter { it.channels.isNotEmpty() }.map { it.name })
-        buildLive(cats)
-        listStatus.text = if (all.isEmpty()) "Nessun evento in $name." else "$name · ${all.size} eventi"
-    }
-
-    // Sezione live con categorie automatiche: mostra subito gli eventi dell'admin, poi crea quelli delle partite
-    private fun loadLiveAuto(section: String, nam?: emptyList()) else c
         }
 
     private fun showLiveCats(cats: List<FeaturedCategory>, name: String) {
@@ -4204,9 +4205,8 @@ events:{onError:function(e){Native.onError(e.data)}}});}
         // Fascia 1: Playlist personali inserite dall'utente (avvio diretto HTTP, zero resolver intermedi)
         val tier1UserPlaylists = ArrayList<String>()
         // Fonti condivise (Vavoo/Kool + pannelli Vegeta TV + Daddy):
-        // - teniamo AL MASSIMO 1 URL per ciascun resolver dinamico (1 Vavoo, 1 Kool, 1 Daddy in coda!) così
-        //   su telefono, se vavoo.to/kool.to è bloccato dall'operatore mobile, NON passiamo mai 20 varianti
-        //   dello stesso dominio bloccato in serie (che causava 3 minuti di cerchietto di caricamento!)
+        // - teniamo AL MASSIMO 2 Vavoo, 1 Kool, 1 Daddy in coda così su telefono, se vavoo.to/kool.to è filtrato
+        //   dall'operatore mobile, NON passiamo mai 20 varianti dello stesso dominio bloccato in serie!
         // - alterniamo i flussi HTTP diretti (Vegeta) con i resolver dinamici in round-robin bilanciato per dispositivo!
         val fastPool = ArrayList<String>()
         val slowDaddy = ArrayList<String>()
@@ -5496,7 +5496,20 @@ events:{onError:function(e){Native.onError(e.data)}}});}
     private var vegetaAdminAutoTried = false
 
     private fun triggerVegetaAdminRefresh(force: Boolean) {
-        if (vegetaAdm && adminEditing == null && currentView === adminView) refreshAdmin()
+        if (vegetaAdminRefreshing) return
+        vegetaAdminRefreshing = true
+        vegetaAdminAutoTried = true
+        if (adminTab == 3 && adminEditing == null && currentView === adminView) refreshAdmin()
+        bg {
+            try {
+                VegetaPlaylists.refresh(cacheDir, force = force)
+            } finally {
+                uiSafe {
+                    vegetaAdminRefreshing = false
+                    sortKey = emptyList()
+                    warmEvents.clear()
+                    lastWarmNet = 0L
+                    if (adminTab == 3 && adminEditing == null && currentView === adminView) refreshAdmin()
                 }
             }
         }
@@ -6099,8 +6112,6 @@ events:{onError:function(e){Native.onError(e.data)}}});}
 
         val catLabel = tv("Categoria", 13f, c(MR.attr.colorOnSurfaceVariant)).apply { setPadding(0, dp(16), 0, dp(4)) }
         var pickedCat = ci
-        v{ setPadding(0, dp(16), 0, dp(4)) }
-        var pickedCat = ci
         val group = android.widget.RadioGroup(this).apply { orientation = LinearLayout.VERTICAL }
         cats.forEachIndexed { k, cat ->
             group.addView(MaterialRadioButton(this).apply {
@@ -6566,21 +6577,6 @@ events:{onError:function(e){Native.onError(e.data)}}});}
         // (Samsung One UI, Xiaomi, transizioni tastiera/split) può invocare onStop transitori mentre la finestra
         // PiP è ancora attiva: non fermare né riavviare mai il player finché il PiP è aperto (evita salti di 5s!).
         if (inPip || isInPictureInPictureMode) return
-        val playing = currentUrl.isNotEmpty() && isActivePlayWanted()
-        cancelStreamRecovery()
-        resumeAfterStop = playing && !isFinishing
-        stopActivePlayer()
-    }
-
-    override fun onDestroy() {
-        if (::screenTransition.isInitialized) screenTransition.cancelAll()
-        ui.removeCallbacksAndMessages(null)
-        playerCookies.clear()
-        player.release()
-        super.onDestroy()
-    }
-}
-(inPip || isInPictureInPictureMode) return
         val playing = currentUrl.isNotEmpty() && isActivePlayWanted()
         cancelStreamRecovery()
         resumeAfterStop = playing && !isFinishing
