@@ -434,9 +434,10 @@ class MainActivity : AppCompatActivity() {
         val bg = if (fullscreen) Color.BLACK else c(android.R.attr.colorBackground)
         val onHome = !fullscreen && ::homeView.isInitialized && currentView === homeView
         val onEventDetail = !fullscreen && eventDetailView != null && currentView === eventDetailView
+        val onUser = !fullscreen && ::userView.isInitialized && currentView === userView
         val statusBg = when {
             fullscreen -> Color.BLACK
-            onHome || onEventDetail -> Color.TRANSPARENT
+            onHome || onEventDetail || onUser -> Color.TRANSPARENT
             ::adminView.isInitialized && currentView === adminView -> bg
             else -> c(MR.attr.colorSurfaceContainerLowest)
         }
@@ -450,7 +451,7 @@ class MainActivity : AppCompatActivity() {
             }
         }
         window.statusBarColor = statusBg
-        window.navigationBarColor = if (!fullscreen && (onHome || onEventDetail || fadedNavBarOn())) Color.TRANSPARENT else bg
+        window.navigationBarColor = if (!fullscreen && (onHome || onEventDetail || onUser || fadedNavBarOn())) Color.TRANSPARENT else bg
         applyCurrentInsets()
         if (Build.VERSION.SDK_INT >= 29) {
             window.isStatusBarContrastEnforced = false
