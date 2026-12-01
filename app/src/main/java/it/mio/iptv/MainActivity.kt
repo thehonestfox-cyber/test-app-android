@@ -3149,13 +3149,22 @@ class MainActivity : AppCompatActivity() {
             addView(liveBox)
         }
         // Barra con freccia indietro e nome della sezione (solo nelle sezioni eventi live)
+        val liveBarBg = ColorDrawable(c(MR.attr.colorSurfaceContainer)).mutate().apply { alpha = 0 }
         liveBar = MaterialToolbar(this).apply {
-            setBackgroundColor(Color.TRANSPARENT)
+            background = liveBarBg
             setNavigationIcon(R.drawable.ic_back)
             setNavigationIconTint(c(MR.attr.colorOnSurface))
             setTitleTextColor(c(MR.attr.colorOnSurface))
             setNavigationOnClickListener { goHome() }
             visibility = View.GONE
+        }
+        liveScroll.setOnScrollChangeListener { _, _, scrollY, _, _ ->
+            val offset = (scrollY.toFloat() / dp(120).toFloat()).coerceIn(0f, 1f)
+            liveBarBg.alpha = if (bgGradientOn()) {
+                maxOf(0, -191 + (offset * 255).toInt())
+            } else {
+                (offset * 255).toInt()
+            }
         }
 
         // Pannello con la lista dei canali (a sinistra in orizzontale, sotto in verticale)
@@ -3178,8 +3187,9 @@ class MainActivity : AppCompatActivity() {
             addView(infoRow, LinearLayout.LayoutParams(MATCH, WRAP))
         }
         // Barra in alto quando si apre una singola playlist da "Completa"
+        val userTopBarBg = ColorDrawable(c(MR.attr.colorSurfaceContainer)).mutate().apply { alpha = 0 }
         userTopBar = MaterialToolbar(this).apply {
-            setBackgroundColor(Color.TRANSPARENT)
+            background = userTopBarBg
             setNavigationIcon(R.drawable.ic_back)
             setNavigationIconTint(c(MR.attr.colorOnSurface))
             setTitleTextColor(c(MR.attr.colorOnSurface))
