@@ -2984,80 +2984,9 @@
  ],
  "sky_at": 1796079600000,
  "sport": {
-  "aggiornato": "2026-11-30T23:37:40+01:00",
+  "aggiornato": "2026-12-01T07:34:12+01:00",
   "stato": "ok",
   "eventi": [
-   {
-    "t": "Serie A: Cagliari vs Milan",
-    "c": "Calcio",
-    "s": "Serie A",
-    "i": 1796067900000,
-    "d": 150,
-    "tv": [
-     "DAZN",
-     "DAZN Italia",
-     "DAZN1"
-    ]
-   },
-   {
-    "t": "Serie C: Reggiana vs Ostia Mare Lidocalcio",
-    "c": "Calcio",
-    "s": "Serie C",
-    "i": 1796067900000,
-    "d": 150,
-    "tv": [
-     "Sky Sport 251",
-     "RAI Sport 1",
-     "Sky Sport Uno",
-     "Rai Sport",
-     "Sky Sport 1",
-     "SKY Go Italia",
-     "RaiPlay",
-     "NOW TV"
-    ]
-   },
-   {
-    "t": "Serie A: Lecce vs Atalanta",
-    "c": "Calcio",
-    "s": "Serie A",
-    "i": 1796070600000,
-    "d": 150,
-    "tv": [
-     "DAZN Italia",
-     "DAZN1"
-    ]
-   },
-   {
-    "t": "Serie A: Cagliari vs Milan",
-    "c": "Calcio",
-    "s": "Serie A",
-    "i": 1796077800000,
-    "d": 150,
-    "tv": [
-     "DAZN Italia",
-     "DAZN1"
-    ]
-   },
-   {
-    "t": "NBA: Houston-L.A. Lakers",
-    "c": "Basket",
-    "s": "NBA",
-    "i": 1796085000000,
-    "d": 150,
-    "tv": [
-     "Sky Sport Basket"
-    ]
-   },
-   {
-    "t": "NBA: Chicago Bulls-New York Knicks",
-    "c": "Basket",
-    "s": "NBA",
-    "i": 1796086800000,
-    "d": 150,
-    "tv": [
-     "Sky Sport 1"
-    ]
-   },
    {
     "t": "Qualificazioni Mondiali Brasile: Finlandia-Italia",
     "c": "Calcio",
@@ -3200,8 +3129,9 @@
     "i": 1796266800000,
     "d": 150,
     "tv": [
-     "LAB Channel",
-     "DAZN Italia"
+     "Fox Soccer Plus",
+     "fuboTV",
+     "FOX One"
     ]
    },
    {
@@ -3513,6 +3443,28 @@
     ]
    },
    {
+    "t": "Serie C: Campobasso vs Pescara",
+    "c": "Calcio",
+    "s": "Serie C",
+    "i": 1796477400000,
+    "d": 150,
+    "tv": [
+     "SKY Go Italia",
+     "NOW TV"
+    ]
+   },
+   {
+    "t": "Serie C: Desenzano Calvina vs Athletic Carpi",
+    "c": "Calcio",
+    "s": "Serie C",
+    "i": 1796477400000,
+    "d": 150,
+    "tv": [
+     "SKY Go Italia",
+     "NOW TV"
+    ]
+   },
+   {
     "t": "Serie C: Inter U23-Bari",
     "c": "Calcio",
     "s": "Serie C",
@@ -3625,13 +3577,15 @@
     ]
    },
    {
-    "t": "Serie B: Padova-Vicenza",
+    "t": "Serie B: Calcio Padova vs Vicenza",
     "c": "Calcio",
     "s": "Serie B",
     "i": 1796487300000,
     "d": 150,
     "tv": [
-     "DAZN"
+     "LAB Channel",
+     "DAZN",
+     "DAZN Italia"
     ]
    },
    {
@@ -3757,16 +3711,19 @@
     ]
    },
    {
-    "t": "Serie A: Napoli-Lecce",
+    "t": "Serie A: Napoli vs Lecce",
     "c": "Calcio",
     "s": "Serie A",
     "i": 1796499900000,
     "d": 150,
     "tv": [
-     "Sky",
-     "DAZN",
+     "Sky Sport 251",
      "Sky Sport Calcio",
-     "Sky Sport 1"
+     "DAZN",
+     "Sky Sport 1",
+     "DAZN Italia",
+     "SKY Go Italia",
+     "NOW TV"
     ]
    },
    {
@@ -3831,13 +3788,15 @@
     "tv": []
    },
    {
-    "t": "Serie A: Genoa-Torino",
+    "t": "Serie A: Genoa vs Torino",
     "c": "Calcio",
     "s": "Serie A",
     "i": 1796556600000,
     "d": 150,
     "tv": [
-     "DAZN"
+     "DAZN",
+     "DAZN Italia",
+     "DAZN1"
     ]
    },
    {
@@ -4105,6 +4064,28 @@
     "tv": [
      "LAB Channel",
      "DAZN Italia"
+    ]
+   },
+   {
+    "t": "Serie A: Venezia-Sassuolo",
+    "c": "Calcio",
+    "s": "Serie A",
+    "i": 1796664600000,
+    "d": 150,
+    "tv": [
+     "DAZN"
+    ]
+   },
+   {
+    "t": "Serie A: Fiorentina-Cagliari",
+    "c": "Calcio",
+    "s": "Serie A",
+    "i": 1796672700000,
+    "d": 150,
+    "tv": [
+     "Sky",
+     "DAZN",
+     "Sky Sport Calcio"
     ]
    }
   ]
