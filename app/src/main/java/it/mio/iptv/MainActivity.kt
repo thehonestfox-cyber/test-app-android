@@ -421,7 +421,18 @@ class MainActivity : AppCompatActivity() {
             }
             onUser -> {
                 root.setPadding(0, 0, 0, 0)
-                userView.setPadding(b.left, b.top, b.right, b.bottom)
+                userView.setPadding(b.left, b.top, b.right, 0)
+                if (::liveScroll.isInitialized) {
+                    liveScroll.setPadding(dp(12), dp(4), dp(12), dp(16) + b.bottom)
+                }
+                if (::channelList.isInitialized) {
+                    channelList.setPadding(
+                        channelList.paddingLeft,
+                        channelList.paddingTop,
+                        channelList.paddingRight,
+                        b.bottom
+                    )
+                }
             }
             else -> {
                 root.setPadding(b.left, b.top, b.right, b.bottom)
