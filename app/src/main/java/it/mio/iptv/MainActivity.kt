@@ -3190,7 +3190,12 @@ class MainActivity : AppCompatActivity() {
         userContent = LinearLayout(this).apply { addView(rightColumn) }
         userView = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(c(android.R.attr.colorBackground))
+            val bgColor = c(android.R.attr.colorBackground)
+            background = if (bgGradientOn()) {
+                EchoHomeGradient.create(this@MainActivity, bgColor, focusColor(this@MainActivity))
+            } else {
+                ColorDrawable(bgColor)
+            }
             addView(userTopBar, LinearLayout.LayoutParams(MATCH, WRAP))
             addView(userContent, lp(0, 1f))
         }
