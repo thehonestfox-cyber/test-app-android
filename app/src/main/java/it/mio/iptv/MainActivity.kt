@@ -399,6 +399,7 @@ class MainActivity : AppCompatActivity() {
         val b = lastSystemInsets
         val onHome = !fullscreen && ::homeView.isInitialized && currentView === homeView
         val onEventDetail = !fullscreen && eventDetailView != null && currentView === eventDetailView
+        val onUser = !fullscreen && ::userView.isInitialized && currentView === userView
         when {
             fullscreen -> {
                 root.setPadding(0, 0, 0, 0)
@@ -417,6 +418,10 @@ class MainActivity : AppCompatActivity() {
             onEventDetail -> {
                 root.setPadding(0, 0, 0, 0)
                 applyEventDetailInsets()
+            }
+            onUser -> {
+                root.setPadding(0, 0, 0, 0)
+                userView.setPadding(b.left, b.top, b.right, b.bottom)
             }
             else -> {
                 root.setPadding(b.left, b.top, b.right, b.bottom)
