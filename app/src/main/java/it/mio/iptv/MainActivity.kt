@@ -442,7 +442,13 @@ class MainActivity : AppCompatActivity() {
         }
         window.setBackgroundDrawable(ColorDrawable(bg))
         if (::root.isInitialized) root.setBackgroundColor(bg)
-        if (::userView.isInitialized) userView.setBackgroundColor(bg)
+        if (::userView.isInitialized) {
+            userView.background = if (bgGradientOn()) {
+                EchoHomeGradient.create(this@MainActivity, bg, focusColor(this@MainActivity))
+            } else {
+                ColorDrawable(bg)
+            }
+        }
         window.statusBarColor = statusBg
         window.navigationBarColor = if (!fullscreen && (onHome || onEventDetail || fadedNavBarOn())) Color.TRANSPARENT else bg
         applyCurrentInsets()
