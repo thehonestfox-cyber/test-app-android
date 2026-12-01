@@ -977,10 +977,9 @@ class MainActivity : AppCompatActivity() {
     private fun buildCompletaHub() {
         val bar = MaterialToolbar(this).apply {
             title = "Completa"
-            setBackgroundColor(c(MR.attr.colorSurfaceContainerLowest))
+            setBackgroundColor(Color.TRANSPARENT)
             setNavigationIcon(R.drawable.ic_back)
             setNavigationIconTint(c(MR.attr.colorOnSurface))
-            setContentInsetStartWithNavigation(0)
             setTitleTextColor(c(MR.attr.colorOnSurface))
             setNavigationOnClickListener { goHome() }
         }
@@ -3151,10 +3150,9 @@ class MainActivity : AppCompatActivity() {
         }
         // Barra con freccia indietro e nome della sezione (solo nelle sezioni eventi live)
         liveBar = MaterialToolbar(this).apply {
-            setBackgroundColor(c(MR.attr.colorSurfaceContainerLowest))
+            setBackgroundColor(Color.TRANSPARENT)
             setNavigationIcon(R.drawable.ic_back)
             setNavigationIconTint(c(MR.attr.colorOnSurface))
-            setContentInsetStartWithNavigation(0)   // la punta della freccia sta sul filo dei 16dp, come il testo
             setTitleTextColor(c(MR.attr.colorOnSurface))
             setNavigationOnClickListener { goHome() }
             visibility = View.GONE
@@ -3163,7 +3161,10 @@ class MainActivity : AppCompatActivity() {
         // Pannello con la lista dei canali (a sinistra in orizzontale, sotto in verticale)
         listPanel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            addView(liveBar, LinearLayout.LayoutParams(MATCH, WRAP))
+            addView(liveBar, LinearLayout.LayoutParams(MATCH, WRAP).apply {
+                marginStart = dp(8)
+                marginEnd = dp(8)
+            })
             addView(listStatus)
             addView(chipBar, LinearLayout.LayoutParams(MATCH, WRAP))
             addView(searchField, LinearLayout.LayoutParams(MATCH, WRAP))
@@ -3178,10 +3179,9 @@ class MainActivity : AppCompatActivity() {
         }
         // Barra in alto quando si apre una singola playlist da "Completa"
         userTopBar = MaterialToolbar(this).apply {
-            setBackgroundColor(c(MR.attr.colorSurfaceContainerLowest))
+            setBackgroundColor(Color.TRANSPARENT)
             setNavigationIcon(R.drawable.ic_back)
             setNavigationIconTint(c(MR.attr.colorOnSurface))
-            setContentInsetStartWithNavigation(0)
             setTitleTextColor(c(MR.attr.colorOnSurface))
             setNavigationOnClickListener { leaveUser() }
             visibility = View.GONE
@@ -3196,7 +3196,10 @@ class MainActivity : AppCompatActivity() {
             } else {
                 ColorDrawable(bgColor)
             }
-            addView(userTopBar, LinearLayout.LayoutParams(MATCH, WRAP))
+            addView(userTopBar, LinearLayout.LayoutParams(MATCH, WRAP).apply {
+                marginStart = dp(8)
+                marginEnd = dp(8)
+            })
             addView(userContent, lp(0, 1f))
         }
     }
