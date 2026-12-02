@@ -403,6 +403,9 @@ class MainActivity : AppCompatActivity() {
         when {
             fullscreen -> {
                 root.setPadding(0, 0, 0, 0)
+                if (::userView.isInitialized) {
+                    userView.setPadding(0, 0, 0, 0)
+                }
             }
             onHome -> {
                 root.setPadding(0, 0, 0, 0)
@@ -449,7 +452,7 @@ class MainActivity : AppCompatActivity() {
         window.setBackgroundDrawable(ColorDrawable(bg))
         if (::root.isInitialized) root.setBackgroundColor(bg)
         if (::userView.isInitialized) {
-            userView.background = if (bgGradientOn()) {
+            userView.background = if (!fullscreen && bgGradientOn()) {
                 EchoHomeGradient.create(this@MainActivity, bg, focusColor(this@MainActivity))
             } else {
                 ColorDrawable(bg)
