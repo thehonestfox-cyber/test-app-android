@@ -1682,6 +1682,66 @@
     "h": "Virtus Entella",
     "a": "Empoli",
     "s": 1796581800000
+   },
+   {
+    "r": 16,
+    "h": "Benevento",
+    "a": "Padova",
+    "s": 1796729400000
+   },
+   {
+    "r": 16,
+    "h": "Carrarese",
+    "a": "Pisa",
+    "s": 1796738400000
+   },
+   {
+    "r": 16,
+    "h": "L.R. Vicenza",
+    "a": "Mantova",
+    "s": 1796738400000
+   },
+   {
+    "r": 16,
+    "h": "Ascoli",
+    "a": "Juve Stabia",
+    "s": 1796746500000
+   },
+   {
+    "r": 16,
+    "h": "Sampdoria",
+    "a": "Modena",
+    "s": 1796754600000
+   },
+   {
+    "r": 16,
+    "h": "Hellas Verona",
+    "a": "Avellino",
+    "s": 1796839200000
+   },
+   {
+    "r": 16,
+    "h": "Arezzo",
+    "a": "Cesena",
+    "s": 1796842800000
+   },
+   {
+    "r": 16,
+    "h": "Catanzaro",
+    "a": "Virtus Entella",
+    "s": 1796842800000
+   },
+   {
+    "r": 16,
+    "h": "Empoli",
+    "a": "Südtirol",
+    "s": 1796842800000
+   },
+   {
+    "r": 16,
+    "h": "Palermo",
+    "a": "Cremonese",
+    "s": 1796842800000
    }
   ],
   "C": [
@@ -2982,53 +3042,11 @@
    ]
   }
  ],
- "sky_at": 1796079600000,
+ "sky_at": 1796166000000,
  "sport": {
-  "aggiornato": "2026-12-01T07:34:12+01:00",
+  "aggiornato": "2026-12-02T05:05:07+01:00",
   "stato": "ok",
   "eventi": [
-   {
-    "t": "Qualificazioni Mondiali Brasile: Finlandia-Italia",
-    "c": "Calcio",
-    "s": "Qualificazioni Mondiali Brasile femminile",
-    "i": 1796142600000,
-    "d": 150,
-    "tv": [
-     "Rai 2"
-    ]
-   },
-   {
-    "t": "CEV Champions League: Budapest-Milano",
-    "c": "Volley",
-    "s": "CEV Champions League femminile",
-    "i": 1796146200000,
-    "d": 150,
-    "tv": [
-     "Sky Sport 1",
-     "Sky Sport Arena"
-    ]
-   },
-   {
-    "t": "Coppa Italia: Inter-Genoa",
-    "c": "Calcio",
-    "s": "Coppa Italia",
-    "i": 1796155200000,
-    "d": 150,
-    "tv": [
-     "Mediaset Infinity"
-    ]
-   },
-   {
-    "t": "Premier League: Coventry City-Ipswich Town",
-    "c": "Calcio",
-    "s": "Premier League",
-    "i": 1796155200000,
-    "d": 150,
-    "tv": [
-     "Sky Sport Calcio",
-     "Sky Sport 1"
-    ]
-   },
    {
     "t": "CEV Champions League: Dresdner SC-Conegliano",
     "c": "Volley",
@@ -3129,9 +3147,8 @@
     "i": 1796266800000,
     "d": 150,
     "tv": [
-     "Fox Soccer Plus",
-     "fuboTV",
-     "FOX One"
+     "LAB Channel",
+     "DAZN Italia"
     ]
    },
    {
@@ -3753,8 +3770,9 @@
     "i": 1796508000000,
     "d": 150,
     "tv": [
-     "LAB Channel",
-     "DAZN Italia"
+     "Fox Soccer Plus",
+     "fuboTV",
+     "FOX One"
     ]
    },
    {
@@ -4067,6 +4085,17 @@
     ]
    },
    {
+    "t": "Serie B: Pisa vs Sampdoria",
+    "c": "Calcio",
+    "s": "Serie B",
+    "i": 1796661000000,
+    "d": 150,
+    "tv": [
+     "LAB Channel",
+     "DAZN Italia"
+    ]
+   },
+   {
     "t": "Serie A: Venezia-Sassuolo",
     "c": "Calcio",
     "s": "Serie A",
@@ -4074,6 +4103,17 @@
     "d": 150,
     "tv": [
      "DAZN"
+    ]
+   },
+   {
+    "t": "Serie B: Calcio Padova vs Vicenza",
+    "c": "Calcio",
+    "s": "Serie B",
+    "i": 1796668200000,
+    "d": 150,
+    "tv": [
+     "LAB Channel",
+     "DAZN Italia"
     ]
    },
    {
@@ -4086,6 +4126,201 @@
      "Sky",
      "DAZN",
      "Sky Sport Calcio"
+    ]
+   },
+   {
+    "t": "Serie B: Verona vs Palermo",
+    "c": "Calcio",
+    "s": "Serie B",
+    "i": 1796675400000,
+    "d": 150,
+    "tv": [
+     "LAB Channel",
+     "DAZN Italia"
+    ]
+   },
+   {
+    "t": "Serie B: Benevento-Padova",
+    "c": "Calcio",
+    "s": "Serie B",
+    "i": 1796729400000,
+    "d": 150,
+    "tv": [
+     "DAZN"
+    ]
+   },
+   {
+    "t": "UEFA Youth League: Napoli-Bruges",
+    "c": "Calcio",
+    "s": "UEFA Youth League",
+    "i": 1796734800000,
+    "d": 150,
+    "tv": [
+     "Sky Sport Calcio"
+    ]
+   },
+   {
+    "t": "Serie B: Carrarese-Pisa",
+    "c": "Calcio",
+    "s": "Serie B",
+    "i": 1796738400000,
+    "d": 150,
+    "tv": [
+     "DAZN"
+    ]
+   },
+   {
+    "t": "Serie B: Vicenza-Mantova",
+    "c": "Calcio",
+    "s": "Serie B",
+    "i": 1796738400000,
+    "d": 150,
+    "tv": [
+     "DAZN"
+    ]
+   },
+   {
+    "t": "Coppa Italia Serie C: Campobasso-Spezia",
+    "c": "Calcio",
+    "s": "Coppa Italia Serie C",
+    "i": 1796742000000,
+    "d": 150,
+    "tv": [
+     "Sky Sport Arena"
+    ]
+   },
+   {
+    "t": "Coppa Italia Serie C: Altamura-Desenzano",
+    "c": "Calcio",
+    "s": "Coppa Italia Serie C",
+    "i": 1796743800000,
+    "d": 150,
+    "tv": [
+     "Sky Sport Max"
+    ]
+   },
+   {
+    "t": "Serie B: Ascoli-Juve Stabia",
+    "c": "Calcio",
+    "s": "Serie B",
+    "i": 1796746500000,
+    "d": 150,
+    "tv": [
+     "DAZN"
+    ]
+   },
+   {
+    "t": "UEFA Champions League: Viking-Feyenoord",
+    "c": "Calcio",
+    "s": "UEFA Champions League",
+    "i": 1796751900000,
+    "d": 150,
+    "tv": [
+     "Sky",
+     "Sky Sport Arena"
+    ]
+   },
+   {
+    "t": "UEFA Champions League: Villarreal-Sabah",
+    "c": "Calcio",
+    "s": "UEFA Champions League",
+    "i": 1796751900000,
+    "d": 150,
+    "tv": [
+     "Sky",
+     "Sky Sport Calcio"
+    ]
+   },
+   {
+    "t": "Serie B: Sampdoria-Modena",
+    "c": "Calcio",
+    "s": "Serie B",
+    "i": 1796754600000,
+    "d": 150,
+    "tv": [
+     "DAZN"
+    ]
+   },
+   {
+    "t": "CEV Champions League: Civitanova-Trento",
+    "c": "Volley",
+    "s": "CEV Champions League",
+    "i": 1796758200000,
+    "d": 150,
+    "tv": [
+     "Sky Sport Max"
+    ]
+   },
+   {
+    "t": "UEFA Champions League: AEK Atene-Galatasaray",
+    "c": "Calcio",
+    "s": "UEFA Champions League",
+    "i": 1796760000000,
+    "d": 150,
+    "tv": [
+     "Sky"
+    ]
+   },
+   {
+    "t": "UEFA Champions League: Aston Villa-PSG",
+    "c": "Calcio",
+    "s": "UEFA Champions League",
+    "i": 1796760000000,
+    "d": 150,
+    "tv": [
+     "Sky"
+    ]
+   },
+   {
+    "t": "UEFA Champions League: Barcellona-Manchester City",
+    "c": "Calcio",
+    "s": "UEFA Champions League",
+    "i": 1796760000000,
+    "d": 150,
+    "tv": [
+     "Sky",
+     "Sky Sport Calcio"
+    ]
+   },
+   {
+    "t": "UEFA Champions League: Bayern Monaco-Slavia Praga",
+    "c": "Calcio",
+    "s": "UEFA Champions League",
+    "i": 1796760000000,
+    "d": 150,
+    "tv": [
+     "Sky"
+    ]
+   },
+   {
+    "t": "UEFA Champions League: Manchester United-Lipsia",
+    "c": "Calcio",
+    "s": "UEFA Champions League",
+    "i": 1796760000000,
+    "d": 150,
+    "tv": [
+     "Sky"
+    ]
+   },
+   {
+    "t": "UEFA Champions League: Napoli-Bruges",
+    "c": "Calcio",
+    "s": "UEFA Champions League",
+    "i": 1796760000000,
+    "d": 150,
+    "tv": [
+     "Sky",
+     "Sky Sport Arena"
+    ]
+   },
+   {
+    "t": "UEFA Champions League: Roma-Sporting",
+    "c": "Calcio",
+    "s": "UEFA Champions League",
+    "i": 1796760000000,
+    "d": 150,
+    "tv": [
+     "Sky"
     ]
    }
   ]
