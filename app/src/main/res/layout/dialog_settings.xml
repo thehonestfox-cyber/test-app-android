@@ -43,6 +43,7 @@
                         android:id="@+id/menuCloseButton"
                         style="@style/EchoMenuCloseButton"
                         android:layout_marginStart="-8dp"
+                        android:layout_marginBottom="8dp"
                         android:contentDescription="Chiudi"
                         app:icon="@drawable/ic_close" />
 
