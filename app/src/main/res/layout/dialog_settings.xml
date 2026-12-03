@@ -42,7 +42,7 @@
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/menuCloseButton"
                         style="@style/EchoMenuCloseButton"
-                        android:layout_marginStart="-13dp"
+                        android:layout_marginStart="-8dp"
                         android:contentDescription="Chiudi"
                         app:icon="@drawable/ic_close" />
 
