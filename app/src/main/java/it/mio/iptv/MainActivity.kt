@@ -5382,7 +5382,7 @@ class MainActivity : AppCompatActivity() {
             }
             outlineProvider = ViewOutlineProvider.BACKGROUND
             clipToOutline = true
-            setPadding(dp(20), dp(22), dp(20), dp(22))
+            setPadding(0, dp(22), 0, dp(22))
             layoutParams = LinearLayout.LayoutParams(MATCH, WRAP).apply {
                 bottomMargin = dp(16)
             }
@@ -5399,7 +5399,7 @@ class MainActivity : AppCompatActivity() {
             ContextCompat.getColor(this, R.color.pez_custom_blue_primary)
         }
         return tv(title, 14f, accentCol, true).apply {
-            setPadding(dp(4), 0, dp(4), dp(14))
+            setPadding(dp(24), 0, dp(24), dp(14))
         }
     }
 
@@ -5412,7 +5412,7 @@ class MainActivity : AppCompatActivity() {
     ): View {
         val box = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(4), dp(14), dp(4), dp(14))
+            setPadding(dp(24), dp(14), dp(24), dp(14))
             background = selectableBounded()
             ring(16)
             isClickable = true
@@ -5453,7 +5453,7 @@ class MainActivity : AppCompatActivity() {
         return LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(4), dp(16), dp(4), dp(16))
+            setPadding(dp(24), dp(16), dp(24), dp(16))
             background = selectableBounded()
             ring(16)
             isClickable = true
@@ -5591,17 +5591,11 @@ class MainActivity : AppCompatActivity() {
     // 1) Schermata "Aspetto e stile" (modellata esattamente sugli screenshot Echo Expressive)
     private fun refreshAppearanceSettings() {
         val i = themeKeys.indexOf(prefs.getString("theme", "system")).coerceAtLeast(0)
-        val themeNote = when (themeKeys[i]) {
-            "light" -> "Modalità chiara attiva."
-            "dark" -> "Riposa gli occhi con il tema scuro."
-            else -> "Vuoi accecarti?"
-        }
         adminList.addView(expressiveCard {
             addView(expressiveSectionHeader("Colori"))
             addView(expressiveClickRow(
                 title = "Tema",
-                subtitle = "Valore : ${themeLabels[i]}",
-                note = themeNote
+                subtitle = "Valore : ${themeLabels[i]}"
             ) { themeDialog() })
 
             addView(expressiveSwitchRow(
