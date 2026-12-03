@@ -3,18 +3,6 @@
   "A": [
    {
     "r": 13,
-    "h": "Venezia",
-    "a": "Bologna",
-    "s": 1795808700000
-   },
-   {
-    "r": 13,
-    "h": "Frosinone",
-    "a": "Parma",
-    "s": 1795874400000
-   },
-   {
-    "r": 13,
     "h": "Torino",
     "a": "Lazio",
     "s": 1795885200000
@@ -1565,30 +1553,6 @@
   "B": [
    {
     "r": 14,
-    "h": "Ascoli",
-    "a": "Virtus Entella",
-    "s": 1795874400000
-   },
-   {
-    "r": 14,
-    "h": "Carrarese",
-    "a": "Juve Stabia",
-    "s": 1795874400000
-   },
-   {
-    "r": 14,
-    "h": "Empoli",
-    "a": "Hellas Verona",
-    "s": 1795874400000
-   },
-   {
-    "r": 14,
-    "h": "L.R. Vicenza",
-    "a": "Cesena",
-    "s": 1795882500000
-   },
-   {
-    "r": 14,
     "h": "Palermo",
     "a": "Benevento",
     "s": 1795890600000
@@ -1745,54 +1709,6 @@
    }
   ],
   "C": [
-   {
-    "r": 16,
-    "h": "Cavese",
-    "a": "Scafatese",
-    "s": 1795807800000
-   },
-   {
-    "r": 16,
-    "h": "Foggia",
-    "a": "Casertana",
-    "s": 1795807800000
-   },
-   {
-    "r": 16,
-    "h": "Carpi",
-    "a": "Lecco",
-    "s": 1795872600000
-   },
-   {
-    "r": 16,
-    "h": "Giugliano",
-    "a": "Altamura",
-    "s": 1795872600000
-   },
-   {
-    "r": 16,
-    "h": "Gubbio",
-    "a": "Vado",
-    "s": 1795872600000
-   },
-   {
-    "r": 16,
-    "h": "Guidonia M.",
-    "a": "Campobasso",
-    "s": 1795872600000
-   },
-   {
-    "r": 16,
-    "h": "Novara",
-    "a": "Alcione Milano",
-    "s": 1795872600000
-   },
-   {
-    "r": 16,
-    "h": "Pescara",
-    "a": "Pianese",
-    "s": 1795872600000
-   },
    {
     "r": 16,
     "h": "Lumezzane",
@@ -3042,123 +2958,19 @@
    ]
   }
  ],
- "sky_at": 1796166000000,
+ "sky_at": 1796252400000,
  "sport": {
-  "aggiornato": "2026-12-02T05:05:07+01:00",
+  "aggiornato": "2026-12-03T05:42:47+01:00",
   "stato": "ok",
   "eventi": [
    {
-    "t": "CEV Champions League: Dresdner SC-Conegliano",
-    "c": "Volley",
-    "s": "CEV Champions League femminile",
-    "i": 1796234400000,
-    "d": 150,
-    "tv": [
-     "Sky Sport Arena"
-    ]
-   },
-   {
-    "t": "Premier League: Manchester City-Leeds United",
+    "t": "Amichevole U17: Italia-Francia",
     "c": "Calcio",
-    "s": "Premier League",
-    "i": 1796239800000,
+    "s": "Amichevole U17 femminile",
+    "i": 1796292000000,
     "d": 150,
     "tv": [
-     "Sky Sport Calcio"
-    ]
-   },
-   {
-    "t": "CEV Champions League: Novara-Rzeszow",
-    "c": "Volley",
-    "s": "CEV Champions League femminile",
-    "i": 1796239800000,
-    "d": 150,
-    "tv": [
-     "Sky Sport Max"
-    ]
-   },
-   {
-    "t": "SuperLega: Cisterna-Civitanova",
-    "c": "Volley",
-    "s": "SuperLega",
-    "i": 1796239800000,
-    "d": 150,
-    "tv": [
-     "Rai Sport"
-    ]
-   },
-   {
-    "t": "Coppa Italia: Como-Cremonese",
-    "c": "Calcio",
-    "s": "Coppa Italia",
-    "i": 1796241600000,
-    "d": 150,
-    "tv": [
-     "Mediaset Infinity",
-     "Italia 1"
-    ]
-   },
-   {
-    "t": "Premier League: Brentford-Arsenal",
-    "c": "Calcio",
-    "s": "Premier League",
-    "i": 1796242500000,
-    "d": 150,
-    "tv": [
-     "Sky Sport Arena"
-    ]
-   },
-   {
-    "t": "Serie B: Empoli vs Verona",
-    "c": "Calcio",
-    "s": "Serie B",
-    "i": 1796252400000,
-    "d": 150,
-    "tv": [
-     "LAB Channel",
-     "DAZN Italia"
-    ]
-   },
-   {
-    "t": "NBA: Chicago-New York",
-    "c": "Basket",
-    "s": "NBA",
-    "i": 1796259600000,
-    "d": 150,
-    "tv": [
-     "Sky Sport Basket"
-    ]
-   },
-   {
-    "t": "Serie B: Sampdoria vs Cremonese",
-    "c": "Calcio",
-    "s": "Serie B",
-    "i": 1796259600000,
-    "d": 150,
-    "tv": [
-     "LAB Channel",
-     "DAZN Italia"
-    ]
-   },
-   {
-    "t": "Serie B: Arezzo vs Pisa",
-    "c": "Calcio",
-    "s": "Serie B",
-    "i": 1796266800000,
-    "d": 150,
-    "tv": [
-     "LAB Channel",
-     "DAZN Italia"
-    ]
-   },
-   {
-    "t": "NBA: Golden State Warriors-Utah Jazz",
-    "c": "Basket",
-    "s": "NBA",
-    "i": 1796270400000,
-    "d": 150,
-    "tv": [
-     "Sky Sport Basket"
+     "Sky Sport 1"
     ]
    },
    {
@@ -3200,6 +3012,16 @@
     "d": 150,
     "tv": [
      "Sky Sport 1"
+    ]
+   },
+   {
+    "t": "SuperLega: Piacenza-Monza",
+    "c": "Volley",
+    "s": "SuperLega",
+    "i": 1796327100000,
+    "d": 150,
+    "tv": [
+     "Rai Sport"
     ]
    },
    {
@@ -3319,6 +3141,16 @@
     ]
    },
    {
+    "t": "Serie A1: Roma-Ortigia",
+    "c": "Altri sport",
+    "s": "Pallanuoto maschile",
+    "i": 1796407200000,
+    "d": 150,
+    "tv": [
+     "Rai Sport"
+    ]
+   },
+   {
     "t": "Eurolega: Zalgiris-Dubai Basketball",
     "c": "Basket",
     "s": "Eurolega",
@@ -3396,6 +3228,16 @@
      "DAZN",
      "DAZN Italia",
      "DAZN1"
+    ]
+   },
+   {
+    "t": "Serie A1: Cuneo-Brescia",
+    "c": "Volley",
+    "s": "Serie A1 femminile",
+    "i": 1796413800000,
+    "d": 150,
+    "tv": [
+     "Rai Sport"
     ]
    },
    {
@@ -3606,16 +3448,6 @@
     ]
    },
    {
-    "t": "Coppa del Mondo – Mont-Tremblant: Slalom Gigante F (1a manche): 1a manche",
-    "c": "Altri sport",
-    "s": "Sci alpino",
-    "i": 1796488200000,
-    "d": 150,
-    "tv": [
-     "Eurosport"
-    ]
-   },
-   {
     "t": "Serie C: Casertana-Potenza",
     "c": "Calcio",
     "s": "Serie C",
@@ -3648,6 +3480,17 @@
     ]
    },
    {
+    "t": "Coppa del Mondo: Beaver Creek. Super G M",
+    "c": "Altri sport",
+    "s": "Sci alpino",
+    "i": 1796491800000,
+    "d": 150,
+    "tv": [
+     "Eurosport",
+     "Rai Sport"
+    ]
+   },
+   {
     "t": "Bundesliga: Eintracht Francoforte-Werder Brema",
     "c": "Calcio",
     "s": "Bundesliga",
@@ -3668,16 +3511,6 @@
     ]
    },
    {
-    "t": "Coppa del Mondo: Beaver Creek. Super G M",
-    "c": "Altri sport",
-    "s": "Sci alpino",
-    "i": 1796493600000,
-    "d": 150,
-    "tv": [
-     "Eurosport"
-    ]
-   },
-   {
     "t": "Serie A: Reyer Venezia-Derthona Tortona",
     "c": "Basket",
     "s": "Serie A",
@@ -3695,16 +3528,6 @@
     "d": 150,
     "tv": [
      "DAZN"
-    ]
-   },
-   {
-    "t": "Coppa del Mondo – Mont-Tremblant: Slalom Gigante F (2a manche): 2a manche",
-    "c": "Altri sport",
-    "s": "Sci alpino",
-    "i": 1796499000000,
-    "d": 150,
-    "tv": [
-     "Eurosport"
     ]
    },
    {
@@ -3754,6 +3577,16 @@
     ]
    },
    {
+    "t": "Serie A1: San Giovanni in Marignano-Talmassons",
+    "c": "Volley",
+    "s": "Serie A1 femminile",
+    "i": 1796500800000,
+    "d": 150,
+    "tv": [
+     "Rai Sport"
+    ]
+   },
+   {
     "t": "Qualificazioni Mondiali Brasile: Italia-Finlandia",
     "c": "Calcio",
     "s": "Qualificazioni Mondiali Brasile femminile",
@@ -3770,9 +3603,8 @@
     "i": 1796508000000,
     "d": 150,
     "tv": [
-     "Fox Soccer Plus",
-     "fuboTV",
-     "FOX One"
+     "LAB Channel",
+     "DAZN Italia"
     ]
    },
    {
@@ -4318,6 +4150,189 @@
     "c": "Calcio",
     "s": "UEFA Champions League",
     "i": 1796760000000,
+    "d": 150,
+    "tv": [
+     "Sky"
+    ]
+   },
+   {
+    "t": "Serie B: Vicenza vs Mantova",
+    "c": "Calcio",
+    "s": "Serie B",
+    "i": 1796788800000,
+    "d": 150,
+    "tv": [
+     "LAB Channel",
+     "DAZN Italia"
+    ]
+   },
+   {
+    "t": "UEFA Champions League: Real Betis-Como",
+    "c": "Calcio",
+    "s": "UEFA Champions League",
+    "i": 1796838300000,
+    "d": 150,
+    "tv": [
+     "Sky"
+    ]
+   },
+   {
+    "t": "UEFA Champions League: Slovan Bratislava-Shakhtar Donetsk",
+    "c": "Calcio",
+    "s": "UEFA Champions League",
+    "i": 1796838300000,
+    "d": 150,
+    "tv": [
+     "Sky Sport Calcio"
+    ]
+   },
+   {
+    "t": "UEFA Champions League: Slovan-Shakhtar Donetsk",
+    "c": "Calcio",
+    "s": "UEFA Champions League",
+    "i": 1796838300000,
+    "d": 150,
+    "tv": [
+     "Sky"
+    ]
+   },
+   {
+    "t": "Serie B: Hellas Verona-Avellino",
+    "c": "Calcio",
+    "s": "Serie B",
+    "i": 1796839200000,
+    "d": 150,
+    "tv": [
+     "DAZN"
+    ]
+   },
+   {
+    "t": "Serie B: Arezzo-Cesena",
+    "c": "Calcio",
+    "s": "Serie B",
+    "i": 1796842800000,
+    "d": 150,
+    "tv": [
+     "DAZN"
+    ]
+   },
+   {
+    "t": "Serie B: Catanzaro-Virtus Entella",
+    "c": "Calcio",
+    "s": "Serie B",
+    "i": 1796842800000,
+    "d": 150,
+    "tv": [
+     "DAZN"
+    ]
+   },
+   {
+    "t": "Serie B: Empoli-Sudtirol",
+    "c": "Calcio",
+    "s": "Serie B",
+    "i": 1796842800000,
+    "d": 150,
+    "tv": [
+     "DAZN"
+    ]
+   },
+   {
+    "t": "Serie B: Palermo-Cremonese",
+    "c": "Calcio",
+    "s": "Serie B",
+    "i": 1796842800000,
+    "d": 150,
+    "tv": [
+     "DAZN"
+    ]
+   },
+   {
+    "t": "CEV Champions League: Perugia-Bucarest",
+    "c": "Volley",
+    "s": "CEV Champions League",
+    "i": 1796844600000,
+    "d": 150,
+    "tv": [
+     "Sky Sport Arena"
+    ]
+   },
+   {
+    "t": "CEV Champions League: Verona-Tours Vb",
+    "c": "Volley",
+    "s": "CEV Champions League",
+    "i": 1796844600000,
+    "d": 150,
+    "tv": [
+     "Sky Sport Max"
+    ]
+   },
+   {
+    "t": "UEFA Champions League: Arsenal-Real Madrid",
+    "c": "Calcio",
+    "s": "UEFA Champions League",
+    "i": 1796846400000,
+    "d": 150,
+    "tv": [
+     "Sky",
+     "Sky Sport Calcio",
+     "TV8"
+    ]
+   },
+   {
+    "t": "UEFA Champions League: Borussia Dortmund-Inter",
+    "c": "Calcio",
+    "s": "UEFA Champions League",
+    "i": 1796846400000,
+    "d": 150,
+    "tv": [
+     "Amazon Prime Video"
+    ]
+   },
+   {
+    "t": "UEFA Champions League: LASK-Fenerbahce",
+    "c": "Calcio",
+    "s": "UEFA Champions League",
+    "i": 1796846400000,
+    "d": 150,
+    "tv": [
+     "Sky"
+    ]
+   },
+   {
+    "t": "UEFA Champions League: Lens-Bodo Glimt",
+    "c": "Calcio",
+    "s": "UEFA Champions League",
+    "i": 1796846400000,
+    "d": 150,
+    "tv": [
+     "Sky"
+    ]
+   },
+   {
+    "t": "UEFA Champions League: Liverpool-Porto",
+    "c": "Calcio",
+    "s": "UEFA Champions League",
+    "i": 1796846400000,
+    "d": 150,
+    "tv": [
+     "Sky"
+    ]
+   },
+   {
+    "t": "UEFA Champions League: Psv-Atletico Madrid",
+    "c": "Calcio",
+    "s": "UEFA Champions League",
+    "i": 1796846400000,
+    "d": 150,
+    "tv": [
+     "Sky"
+    ]
+   },
+   {
+    "t": "UEFA Champions League: Stoccarda-Lille",
+    "c": "Calcio",
+    "s": "UEFA Champions League",
+    "i": 1796846400000,
     "d": 150,
     "tv": [
      "Sky"
