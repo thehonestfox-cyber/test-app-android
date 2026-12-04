@@ -3,24 +3,6 @@
   "A": [
    {
     "r": 13,
-    "h": "Udinese",
-    "a": "Fiorentina",
-    "s": 1795951800000
-   },
-   {
-    "r": 13,
-    "h": "Sassuolo",
-    "a": "Napoli",
-    "s": 1795960800000
-   },
-   {
-    "r": 13,
-    "h": "Roma",
-    "a": "Monza",
-    "s": 1795971600000
-   },
-   {
-    "r": 13,
     "h": "Como",
     "a": "Juventus",
     "s": 1795981500000
@@ -1541,24 +1523,6 @@
   "B": [
    {
     "r": 14,
-    "h": "Modena",
-    "a": "Padova",
-    "s": 1795960800000
-   },
-   {
-    "r": 14,
-    "h": "Südtirol",
-    "a": "Mantova",
-    "s": 1795960800000
-   },
-   {
-    "r": 14,
-    "h": "Sampdoria",
-    "a": "Cremonese",
-    "s": 1795968900000
-   },
-   {
-    "r": 14,
     "h": "Arezzo",
     "a": "Pisa",
     "s": 1795977000000
@@ -1691,96 +1655,6 @@
    }
   ],
   "C": [
-   {
-    "r": 16,
-    "h": "Arzignano V.",
-    "a": "Trento",
-    "s": 1795951800000
-   },
-   {
-    "r": 16,
-    "h": "Barletta",
-    "a": "Inter Under 23",
-    "s": 1795951800000
-   },
-   {
-    "r": 16,
-    "h": "Spezia",
-    "a": "Pineto",
-    "s": 1795951800000
-   },
-   {
-    "r": 16,
-    "h": "Casarano",
-    "a": "Catania",
-    "s": 1795959000000
-   },
-   {
-    "r": 16,
-    "h": "Cittadella",
-    "a": "Pro Vercelli",
-    "s": 1795959000000
-   },
-   {
-    "r": 16,
-    "h": "Juventus Next Gen",
-    "a": "Dolomiti Bellunesi",
-    "s": 1795959000000
-   },
-   {
-    "r": 16,
-    "h": "Perugia",
-    "a": "Livorno",
-    "s": 1795959000000
-   },
-   {
-    "r": 16,
-    "h": "Potenza",
-    "a": "Audace Cerignola",
-    "s": 1795959000000
-   },
-   {
-    "r": 16,
-    "h": "Ravenna",
-    "a": "Torres",
-    "s": 1795959000000
-   },
-   {
-    "r": 16,
-    "h": "Albinoleffe",
-    "a": "Treviso",
-    "s": 1795969800000
-   },
-   {
-    "r": 16,
-    "h": "Atalanta Under 23",
-    "a": "Forlì",
-    "s": 1795969800000
-   },
-   {
-    "r": 16,
-    "h": "Bari",
-    "a": "Savoia",
-    "s": 1795969800000
-   },
-   {
-    "r": 16,
-    "h": "Crotone",
-    "a": "Picerno",
-    "s": 1795969800000
-   },
-   {
-    "r": 16,
-    "h": "Renate",
-    "a": "Folgore Caratese",
-    "s": 1795969800000
-   },
-   {
-    "r": 16,
-    "h": "Vis Pesaro",
-    "a": "Sambenedettese",
-    "s": 1795969800000
-   },
    {
     "r": 16,
     "h": "Latina",
@@ -2934,30 +2808,9 @@
  ],
  "sky_at": 1796338800000,
  "sport": {
-  "aggiornato": "2026-12-04T06:49:20+01:00",
+  "aggiornato": "2026-12-04T15:28:09+01:00",
   "stato": "ok",
   "eventi": [
-   {
-    "t": "Formula 1: Abu Dhabi Grand Prix - FP1",
-    "c": "Motori",
-    "s": "Formula 1",
-    "i": 1796376600000,
-    "d": 75,
-    "tv": [
-     "Sky Sport F1",
-     "Sky Sport 1",
-     "Sky Sport 4K",
-     "NOW"
-    ]
-   },
-   {
-    "t": "Formula 2 e Formula 3: F2 - Abu Dhabi GP - Quali",
-    "c": "Motori",
-    "s": "Formula 2 e Formula 3",
-    "i": 1796382000000,
-    "d": 75,
-    "tv": []
-   },
    {
     "t": "Saudi League: Al Khaleej-Al Ittihad",
     "c": "Calcio",
@@ -3486,8 +3339,9 @@
     "i": 1796515200000,
     "d": 150,
     "tv": [
-     "LAB Channel",
-     "DAZN Italia"
+     "Fox Soccer Plus",
+     "fuboTV",
+     "FOX One"
     ]
    },
    {
@@ -3911,9 +3765,8 @@
     "i": 1796675400000,
     "d": 150,
     "tv": [
-     "Fox Soccer Plus",
-     "fuboTV",
-     "FOX One"
+     "LAB Channel",
+     "DAZN Italia"
     ]
    },
    {
@@ -4116,6 +3969,17 @@
     ]
    },
    {
+    "t": "Serie B: Benevento vs Calcio Padova",
+    "c": "Calcio",
+    "s": "Serie B",
+    "i": 1796781600000,
+    "d": 150,
+    "tv": [
+     "LAB Channel",
+     "DAZN Italia"
+    ]
+   },
+   {
     "t": "Serie B: Vicenza vs Mantova",
     "c": "Calcio",
     "s": "Serie B",
@@ -4301,10 +4165,10 @@
     ]
    },
    {
-    "t": "Serie B: Palermo vs Cremonese",
+    "t": "Serie B: Benevento vs Calcio Padova",
     "c": "Calcio",
     "s": "Serie B",
-    "i": 1796873400000,
+    "i": 1796853600000,
     "d": 150,
     "tv": [
      "LAB Channel",
