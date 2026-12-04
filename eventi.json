@@ -3,18 +3,6 @@
   "A": [
    {
     "r": 13,
-    "h": "Torino",
-    "a": "Lazio",
-    "s": 1795885200000
-   },
-   {
-    "r": 13,
-    "h": "Inter",
-    "a": "Genoa",
-    "s": 1795895100000
-   },
-   {
-    "r": 13,
     "h": "Udinese",
     "a": "Fiorentina",
     "s": 1795951800000
@@ -1553,12 +1541,6 @@
   "B": [
    {
     "r": 14,
-    "h": "Palermo",
-    "a": "Benevento",
-    "s": 1795890600000
-   },
-   {
-    "r": 14,
     "h": "Modena",
     "a": "Padova",
     "s": 1795960800000
@@ -1709,36 +1691,6 @@
    }
   ],
   "C": [
-   {
-    "r": 16,
-    "h": "Lumezzane",
-    "a": "Desenzano",
-    "s": 1795883400000
-   },
-   {
-    "r": 16,
-    "h": "Ospitaletto F.",
-    "a": "Union Brescia",
-    "s": 1795883400000
-   },
-   {
-    "r": 16,
-    "h": "Pergolettese",
-    "a": "Giana Erminio",
-    "s": 1795883400000
-   },
-   {
-    "r": 16,
-    "h": "Salernitana",
-    "a": "Monopoli",
-    "s": 1795883400000
-   },
-   {
-    "r": 16,
-    "h": "Sorrento",
-    "a": "Cosenza",
-    "s": 1795883400000
-   },
    {
     "r": 16,
     "h": "Arzignano V.",
@@ -2390,6 +2342,206 @@
  },
  "sky": [
   {
+   "t": "LIVORNO-VIS PESARO",
+   "c": [
+    "Sky Sport Uno",
+    "Sky Sport 251"
+   ]
+  },
+  {
+   "t": "AUDACE CERIGNOLA-SORRENTO",
+   "c": [
+    "Sky Sport Arena",
+    "Sky Sport 252"
+   ]
+  },
+  {
+   "t": "PRO VERCELLI-LUMEZZANE",
+   "c": [
+    "Sky Sport Max",
+    "Sky Sport 253"
+   ]
+  },
+  {
+   "t": "INTER U23-BARI",
+   "c": [
+    "Sky Sport Calcio",
+    "Sky Sport 251"
+   ]
+  },
+  {
+   "t": "SAMBENEDETTESE-RAVENNA",
+   "c": [
+    "Sky Sport 252"
+   ]
+  },
+  {
+   "t": "DOLOMITI BELLUNESI-CITTADELLA",
+   "c": [
+    "Sky Sport 253"
+   ]
+  },
+  {
+   "t": "CAMPOBASSO-PESCARA",
+   "c": [
+    "Sky Sport 254"
+   ]
+  },
+  {
+   "t": "TORRES-GUBBIO",
+   "c": [
+    "Sky Sport 255"
+   ]
+  },
+  {
+   "t": "DESENZANO CALVINA-CARPI",
+   "c": [
+    "Sky Sport 256"
+   ]
+  },
+  {
+   "t": "CASERTANA-POTENZA",
+   "c": [
+    "Sky Sport Calcio",
+    "Sky Sport 252"
+   ]
+  },
+  {
+   "t": "FORLÌ-SPEZIA",
+   "c": [
+    "Sky Sport Arena",
+    "Sky Sport 251"
+   ]
+  },
+  {
+   "t": "SAVOIA-BARLETTA",
+   "c": [
+    "Sky Sport 253"
+   ]
+  },
+  {
+   "t": "PERUGIA-LATINA",
+   "c": [
+    "Sky Sport 254"
+   ]
+  },
+  {
+   "t": "TEAM ALTAMURA-CROTONE",
+   "c": [
+    "Sky Sport 255"
+   ]
+  },
+  {
+   "t": "CATANIA-CAVESE",
+   "c": [
+    "Sky Sport Calcio",
+    "Sky Sport 257"
+   ]
+  },
+  {
+   "t": "PIANESE-REGGIANA",
+   "c": [
+    "Sky Sport Arena",
+    "Sky Sport 258"
+   ]
+  },
+  {
+   "t": "TREVISO-ARZIGNANO VALCHIAMPO",
+   "c": [
+    "Sky Sport Mix",
+    "Sky Sport 259"
+   ]
+  },
+  {
+   "t": "UNION BRESCIA-JUVENTUS NEXT GEN",
+   "c": [
+    "Sky Sport Calcio",
+    "Sky Sport 251"
+   ]
+  },
+  {
+   "t": "COSENZA-SALERNITANA",
+   "c": [
+    "Sky Sport 252"
+   ]
+  },
+  {
+   "t": "AZ PICERNO-FOGGIA",
+   "c": [
+    "Sky Sport 253"
+   ]
+  },
+  {
+   "t": "TRENTO-RENATE",
+   "c": [
+    "Sky Sport 254"
+   ]
+  },
+  {
+   "t": "GIANA ERMINIO-NOVARA",
+   "c": [
+    "Sky Sport 255"
+   ]
+  },
+  {
+   "t": "FOLGORE CARATESE-ALBINOLEFFE",
+   "c": [
+    "Sky Sport 256"
+   ]
+  },
+  {
+   "t": "GROSSETO-ATALANTE U23",
+   "c": [
+    "Sky Sport Max",
+    "Sky Sport 252"
+   ]
+  },
+  {
+   "t": "SCAFATESE-CASARANO",
+   "c": [
+    "Sky Sport Mix",
+    "Sky Sport 253"
+   ]
+  },
+  {
+   "t": "LECCO-OSPITALETTO FRANCIACORTA",
+   "c": [
+    "Sky Sport 254"
+   ]
+  },
+  {
+   "t": "VADO-GUIDONIA MONTECELIO",
+   "c": [
+    "Sky Sport 255"
+   ]
+  },
+  {
+   "t": "OSTIAMARE-PINETO",
+   "c": [
+    "Sky Sport 256"
+   ]
+  },
+  {
+   "t": "ALCIONE MILANO-PERGOLETTESE",
+   "c": [
+    "Sky Sport 257"
+   ]
+  },
+  {
+   "t": "MONOPOLI-GIUGLIANO",
+   "c": [
+    "Sky Sport Uno",
+    "Sky Sport 252"
+   ]
+  },
+  {
+   "t": "POTENZA-SAVOIA",
+   "c": [
+    "Sky Sport Uno",
+    "Sky Sport 251"
+   ]
+  },
+  {
    "t": "FOGGIA-CASERTANA",
    "c": [
     "Sky Sport Uno",
@@ -2778,293 +2930,13 @@
     "Sky Sport Max",
     "Sky Sport 255"
    ]
-  },
-  {
-   "t": "LATINA-CAMPOBASSO",
-   "c": [
-    "Sky Sport Max",
-    "Sky Sport 251"
-   ]
-  },
-  {
-   "t": "OSPITALETTO-DOLOMITI BELLUNESI",
-   "c": [
-    "Sky Sport 252"
-   ]
-  },
-  {
-   "t": "REGGIANA-LIVORNO",
-   "c": [
-    "Sky Sport Calcio",
-    "Sky Sport 252"
-   ]
-  },
-  {
-   "t": "ALBINOLEFFE-UNION BRESCIA",
-   "c": [
-    "Sky Sport 251"
-   ]
-  },
-  {
-   "t": "CASARANO-AZ PICERNO",
-   "c": [
-    "Sky Sport 253"
-   ]
-  },
-  {
-   "t": "VIS PESARO-PIANESE",
-   "c": [
-    "Sky Sport 254"
-   ]
-  },
-  {
-   "t": "ARZIGNANO VALCHIAMPO-ALCIONE MILANO",
-   "c": [
-    "Sky Sport 255"
-   ]
-  },
-  {
-   "t": "RENATE-DESENZANO CALVINA",
-   "c": [
-    "Sky Sport 256"
-   ]
-  },
-  {
-   "t": "BARI-FOGGIA",
-   "c": [
-    "Sky Sport Calcio",
-    "Sky Sport 251"
-   ]
-  },
-  {
-   "t": "LUMEZZANE-TRENTO",
-   "c": [
-    "Sky Sport 252"
-   ]
-  },
-  {
-   "t": "GUBBIO-GROSSETO",
-   "c": [
-    "Sky Sport 253"
-   ]
-  },
-  {
-   "t": "CARPI-GIANA ERMINIO",
-   "c": [
-    "Sky Sport 254"
-   ]
-  },
-  {
-   "t": "NOVARA-LECCO",
-   "c": [
-    "Sky Sport Calcio",
-    "Sky Sport 257"
-   ]
-  },
-  {
-   "t": "GIUGLIANO-SAVOIA",
-   "c": [
-    "Sky Sport Arena",
-    "Sky Sport 258"
-   ]
-  },
-  {
-   "t": "SALERNITANA-CATANIA",
-   "c": [
-    "Sky Sport Calcio",
-    "Sky Sport 251"
-   ]
-  },
-  {
-   "t": "PESCARA-SAMBENEDETTESE",
-   "c": [
-    "Sky Sport 252"
-   ]
-  },
-  {
-   "t": "SPEZIA-VADO",
-   "c": [
-    "Sky Sport 253"
-   ]
-  },
-  {
-   "t": "POTENZA-SCAFATESE",
-   "c": [
-    "Sky Sport 254"
-   ]
-  },
-  {
-   "t": "GUIDONIA MONTECELIO-OSTIAMARE",
-   "c": [
-    "Sky Sport 255"
-   ]
-  },
-  {
-   "t": "CAVESE-CROTONE",
-   "c": [
-    "Sky Sport 256"
-   ]
-  },
-  {
-   "t": "RAVENNA-FORLÌ",
-   "c": [
-    "Sky Sport Calcio",
-    "Sky Sport 251",
-    "Sky Sport E"
-   ]
-  },
-  {
-   "t": "JUVENTUS NEXT GEN-TREVISO",
-   "c": [
-    "Sky Sport 252"
-   ]
-  },
-  {
-   "t": "CITTADELLA-FOLGORE CARATESE",
-   "c": [
-    "Sky Sport 253"
-   ]
-  },
-  {
-   "t": "BARLETTA-TEAM ALTAMURA",
-   "c": [
-    "Sky Sport 254"
-   ]
-  },
-  {
-   "t": "COSENZA-CASERTANA",
-   "c": [
-    "Sky Sport 255"
-   ]
-  },
-  {
-   "t": "PERGOLETTESE-PRO VERCELLI",
-   "c": [
-    "Sky Sport 256"
-   ]
-  },
-  {
-   "t": "SORRENTO-MONOPOLI",
-   "c": [
-    "Sky Sport Mix",
-    "Sky Sport 252"
-   ]
-  },
-  {
-   "t": "PERUGIA-TORRES",
-   "c": [
-    "Sky Sport Max",
-    "Sky Sport 251"
-   ]
   }
  ],
- "sky_at": 1796252400000,
+ "sky_at": 1796338800000,
  "sport": {
-  "aggiornato": "2026-12-03T05:42:47+01:00",
+  "aggiornato": "2026-12-04T06:49:20+01:00",
   "stato": "ok",
   "eventi": [
-   {
-    "t": "Amichevole U17: Italia-Francia",
-    "c": "Calcio",
-    "s": "Amichevole U17 femminile",
-    "i": 1796292000000,
-    "d": 150,
-    "tv": [
-     "Sky Sport 1"
-    ]
-   },
-   {
-    "t": "Saudi League: Al Hilal-Al Diriyah",
-    "c": "Calcio",
-    "s": "Saudi League",
-    "i": 1796319000000,
-    "d": 150,
-    "tv": [
-     "Sportitalia"
-    ]
-   },
-   {
-    "t": "Coppa del Mondo: Beaver Creek. Discesa Libera M",
-    "c": "Altri sport",
-    "s": "Sci alpino",
-    "i": 1796320800000,
-    "d": 150,
-    "tv": [
-     "Eurosport",
-     "Rai 2"
-    ]
-   },
-   {
-    "t": "CEV Champions League: Tent Obrenovac-Scandicci",
-    "c": "Volley",
-    "s": "CEV Champions League femminile",
-    "i": 1796320800000,
-    "d": 150,
-    "tv": [
-     "Sky Sport Arena"
-    ]
-   },
-   {
-    "t": "Eurolega: Hapoel Tel Aviv-Olimpia Milano",
-    "c": "Basket",
-    "s": "Eurolega",
-    "i": 1796323500000,
-    "d": 150,
-    "tv": [
-     "Sky Sport 1"
-    ]
-   },
-   {
-    "t": "SuperLega: Piacenza-Monza",
-    "c": "Volley",
-    "s": "SuperLega",
-    "i": 1796327100000,
-    "d": 150,
-    "tv": [
-     "Rai Sport"
-    ]
-   },
-   {
-    "t": "Eurolega: Virtus Bologna-Partizan",
-    "c": "Basket",
-    "s": "Eurolega",
-    "i": 1796328000000,
-    "d": 150,
-    "tv": [
-     "Sky Sport Basket"
-    ]
-   },
-   {
-    "t": "Coppa Italia: Juventus-Sassuolo",
-    "c": "Calcio",
-    "s": "Coppa Italia",
-    "i": 1796328000000,
-    "d": 150,
-    "tv": [
-     "Mediaset Infinity",
-     "Italia 1"
-    ]
-   },
-   {
-    "t": "Premier League: Tottenham-Fulham",
-    "c": "Calcio",
-    "s": "Premier League",
-    "i": 1796328000000,
-    "d": 150,
-    "tv": [
-     "Sky Sport Calcio"
-    ]
-   },
-   {
-    "t": "Eurolega: Virtus Bologna-Partizan Belgrado",
-    "c": "Basket",
-    "s": "Eurolega",
-    "i": 1796330700000,
-    "d": 150,
-    "tv": [
-     "Sky Sport 1"
-    ]
-   },
    {
     "t": "Formula 1: Abu Dhabi Grand Prix - FP1",
     "c": "Motori",
@@ -3638,6 +3510,16 @@
     "tv": []
    },
    {
+    "t": "Primavera 1: Milan-Genoa",
+    "c": "Calcio",
+    "s": "Primavera 1",
+    "i": 1796551200000,
+    "d": 150,
+    "tv": [
+     "Sportitalia"
+    ]
+   },
+   {
     "t": "Serie A: Genoa vs Torino",
     "c": "Calcio",
     "s": "Serie A",
@@ -3680,6 +3562,16 @@
     ]
    },
    {
+    "t": "Primavera 1: Atalanta-Sassuolo",
+    "c": "Calcio",
+    "s": "Primavera 1",
+    "i": 1796558400000,
+    "d": 150,
+    "tv": [
+     "Sportitalia"
+    ]
+   },
+   {
     "t": "Bundesliga 2: Wolfsburg-Magdegburg",
     "c": "Calcio",
     "s": "Bundesliga 2",
@@ -3687,6 +3579,16 @@
     "d": 150,
     "tv": [
      "Sky Sport Max"
+    ]
+   },
+   {
+    "t": "Serie A Elite: Viadana-Valorugby",
+    "c": "Altri sport",
+    "s": "Rugby",
+    "i": 1796562000000,
+    "d": 150,
+    "tv": [
+     "Rai Sport"
     ]
    },
    {
@@ -3850,7 +3752,8 @@
     "i": 1796576400000,
     "d": 150,
     "tv": [
-     "Eurosport"
+     "Eurosport",
+     "Rai Sport"
     ]
    },
    {
@@ -3902,7 +3805,18 @@
     "i": 1796587200000,
     "d": 150,
     "tv": [
-     "Eurosport"
+     "Eurosport",
+     "Rai Sport"
+    ]
+   },
+   {
+    "t": "Liga Profesional: River Plate-Independiente",
+    "c": "Calcio",
+    "s": "Liga Profesional",
+    "i": 1796594400000,
+    "d": 150,
+    "tv": [
+     "Sportitalia"
     ]
    },
    {
@@ -3917,6 +3831,36 @@
     ]
    },
    {
+    "t": "Liga Profesional: Rosario Central-Boca Juniors",
+    "c": "Calcio",
+    "s": "Liga Profesional",
+    "i": 1796605200000,
+    "d": 150,
+    "tv": [
+     "Sportitalia"
+    ]
+   },
+   {
+    "t": "Primavera 1: Cesena-Juventus",
+    "c": "Calcio",
+    "s": "Primavera 1",
+    "i": 1796652000000,
+    "d": 150,
+    "tv": [
+     "Sportitalia"
+    ]
+   },
+   {
+    "t": "Serie A1: Schio-Venezia",
+    "c": "Basket",
+    "s": "Serie A1 femminile",
+    "i": 1796661000000,
+    "d": 150,
+    "tv": [
+     "Rai Sport"
+    ]
+   },
+   {
     "t": "Serie B: Pisa vs Sampdoria",
     "c": "Calcio",
     "s": "Serie B",
@@ -3925,16 +3869,6 @@
     "tv": [
      "LAB Channel",
      "DAZN Italia"
-    ]
-   },
-   {
-    "t": "Serie A: Venezia-Sassuolo",
-    "c": "Calcio",
-    "s": "Serie A",
-    "i": 1796664600000,
-    "d": 150,
-    "tv": [
-     "DAZN"
     ]
    },
    {
@@ -3949,15 +3883,25 @@
     ]
    },
    {
-    "t": "Serie A: Fiorentina-Cagliari",
+    "t": "Serie C: Monopoli-Giugliano",
     "c": "Calcio",
-    "s": "Serie A",
+    "s": "Serie C",
     "i": 1796672700000,
     "d": 150,
     "tv": [
-     "Sky",
+     "Rai Sport"
+    ]
+   },
+   {
+    "t": "Serie A: Venezia vs Sassuolo",
+    "c": "Calcio",
+    "s": "Serie A",
+    "i": 1796675400000,
+    "d": 150,
+    "tv": [
      "DAZN",
-     "Sky Sport Calcio"
+     "DAZN Italia",
+     "DAZN1"
     ]
    },
    {
@@ -3967,8 +3911,24 @@
     "i": 1796675400000,
     "d": 150,
     "tv": [
-     "LAB Channel",
-     "DAZN Italia"
+     "Fox Soccer Plus",
+     "fuboTV",
+     "FOX One"
+    ]
+   },
+   {
+    "t": "Serie A: Fiorentina vs Cagliari",
+    "c": "Calcio",
+    "s": "Serie A",
+    "i": 1796682600000,
+    "d": 150,
+    "tv": [
+     "Sky Sport 251",
+     "Sky Sport Calcio",
+     "DAZN",
+     "DAZN Italia",
+     "SKY Go Italia",
+     "NOW TV"
     ]
    },
    {
@@ -4167,6 +4127,17 @@
     ]
    },
    {
+    "t": "Serie B: Benevento vs Calcio Padova",
+    "c": "Calcio",
+    "s": "Serie B",
+    "i": 1796796000000,
+    "d": 150,
+    "tv": [
+     "LAB Channel",
+     "DAZN Italia"
+    ]
+   },
+   {
     "t": "UEFA Champions League: Real Betis-Como",
     "c": "Calcio",
     "s": "UEFA Champions League",
@@ -4177,23 +4148,14 @@
     ]
    },
    {
-    "t": "UEFA Champions League: Slovan Bratislava-Shakhtar Donetsk",
-    "c": "Calcio",
-    "s": "UEFA Champions League",
-    "i": 1796838300000,
-    "d": 150,
-    "tv": [
-     "Sky Sport Calcio"
-    ]
-   },
-   {
     "t": "UEFA Champions League: Slovan-Shakhtar Donetsk",
     "c": "Calcio",
     "s": "UEFA Champions League",
     "i": 1796838300000,
     "d": 150,
     "tv": [
-     "Sky"
+     "Sky",
+     "Sky Sport Calcio"
     ]
    },
    {
@@ -4333,6 +4295,208 @@
     "c": "Calcio",
     "s": "UEFA Champions League",
     "i": 1796846400000,
+    "d": 150,
+    "tv": [
+     "Sky"
+    ]
+   },
+   {
+    "t": "Serie B: Palermo vs Cremonese",
+    "c": "Calcio",
+    "s": "Serie B",
+    "i": 1796873400000,
+    "d": 150,
+    "tv": [
+     "LAB Channel",
+     "DAZN Italia"
+    ]
+   },
+   {
+    "t": "UEFA Conference League: Riga-Atalanta",
+    "c": "Calcio",
+    "s": "UEFA Conference League",
+    "i": 1796924700000,
+    "d": 150,
+    "tv": [
+     "Sky",
+     "Sky Sport Arena"
+    ]
+   },
+   {
+    "t": "UEFA Europa League: AZ Alkmaar-Sturm Graz",
+    "c": "Calcio",
+    "s": "UEFA Europa League",
+    "i": 1796924700000,
+    "d": 150,
+    "tv": [
+     "Sky"
+    ]
+   },
+   {
+    "t": "UEFA Europa League: Anderlecht-Hoffenheim",
+    "c": "Calcio",
+    "s": "UEFA Europa League",
+    "i": 1796924700000,
+    "d": 150,
+    "tv": [
+     "Sky"
+    ]
+   },
+   {
+    "t": "UEFA Europa League: Ararat Armenia-NEC",
+    "c": "Calcio",
+    "s": "UEFA Europa League",
+    "i": 1796924700000,
+    "d": 150,
+    "tv": [
+     "Sky"
+    ]
+   },
+   {
+    "t": "UEFA Europa League: Hapoel Beer Sheva-Juventus",
+    "c": "Calcio",
+    "s": "UEFA Europa League",
+    "i": 1796924700000,
+    "d": 150,
+    "tv": [
+     "Sky"
+    ]
+   },
+   {
+    "t": "UEFA Europa League: Jagiellonia Bialystok-Crystal Palace",
+    "c": "Calcio",
+    "s": "UEFA Europa League",
+    "i": 1796924700000,
+    "d": 150,
+    "tv": [
+     "Sky"
+    ]
+   },
+   {
+    "t": "UEFA Europa League: Marsiglia-Celta Vigo",
+    "c": "Calcio",
+    "s": "UEFA Europa League",
+    "i": 1796924700000,
+    "d": 150,
+    "tv": [
+     "Sky"
+    ]
+   },
+   {
+    "t": "UEFA Europa League: Omonia Nicosia-Celtic",
+    "c": "Calcio",
+    "s": "UEFA Europa League",
+    "i": 1796924700000,
+    "d": 150,
+    "tv": [
+     "Sky"
+    ]
+   },
+   {
+    "t": "UEFA Europa League: Rennes-Dinamo Zagabria",
+    "c": "Calcio",
+    "s": "UEFA Europa League",
+    "i": 1796924700000,
+    "d": 150,
+    "tv": [
+     "Sky"
+    ]
+   },
+   {
+    "t": "UEFA Europa League: Bayer Leverkusen-Besiktas",
+    "c": "Calcio",
+    "s": "UEFA Europa League",
+    "i": 1796932800000,
+    "d": 150,
+    "tv": [
+     "Sky"
+    ]
+   },
+   {
+    "t": "UEFA Europa League: Benfica-OFI",
+    "c": "Calcio",
+    "s": "UEFA Europa League",
+    "i": 1796932800000,
+    "d": 150,
+    "tv": [
+     "Sky"
+    ]
+   },
+   {
+    "t": "UEFA Europa League: Bournemouth-Viktoria Plzen",
+    "c": "Calcio",
+    "s": "UEFA Europa League",
+    "i": 1796932800000,
+    "d": 150,
+    "tv": [
+     "Sky"
+    ]
+   },
+   {
+    "t": "UEFA Europa League: Celje-Olympiacos",
+    "c": "Calcio",
+    "s": "UEFA Europa League",
+    "i": 1796932800000,
+    "d": 150,
+    "tv": [
+     "Sky"
+    ]
+   },
+   {
+    "t": "UEFA Europa League: Lech Poznan-Ferencvaros",
+    "c": "Calcio",
+    "s": "UEFA Europa League",
+    "i": 1796932800000,
+    "d": 150,
+    "tv": [
+     "Sky"
+    ]
+   },
+   {
+    "t": "UEFA Europa League: Levski Sofia-Lillestrom",
+    "c": "Calcio",
+    "s": "UEFA Europa League",
+    "i": 1796932800000,
+    "d": 150,
+    "tv": [
+     "Sky"
+    ]
+   },
+   {
+    "t": "UEFA Europa League: Lione-Union Saint Gilloise",
+    "c": "Calcio",
+    "s": "UEFA Europa League",
+    "i": 1796932800000,
+    "d": 150,
+    "tv": [
+     "Sky"
+    ]
+   },
+   {
+    "t": "UEFA Europa League: Milan-Sunderland",
+    "c": "Calcio",
+    "s": "UEFA Europa League",
+    "i": 1796932800000,
+    "d": 150,
+    "tv": [
+     "Sky"
+    ]
+   },
+   {
+    "t": "UEFA Europa League: Real Sociedad-Torreense",
+    "c": "Calcio",
+    "s": "UEFA Europa League",
+    "i": 1796932800000,
+    "d": 150,
+    "tv": [
+     "Sky"
+    ]
+   },
+   {
+    "t": "UEFA Europa League: Salisburgo-Sparta Praga",
+    "c": "Calcio",
+    "s": "UEFA Europa League",
+    "i": 1796932800000,
     "d": 150,
     "tv": [
      "Sky"
