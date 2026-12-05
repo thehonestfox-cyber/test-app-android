@@ -63,13 +63,13 @@
 
             </androidx.constraintlayout.widget.ConstraintLayout>
 
+            <!-- Rientro lato Altro: 4dp di base + 4dp per allineare l’icona a Echo. -->
             <com.google.android.material.appbar.MaterialToolbar
                 android:id="@+id/eventToolBar"
                 android:layout_width="match_parent"
                 android:layout_height="?attr/actionBarSize"
                 android:background="@android:color/transparent"
-                android:paddingEnd="4dp"
-                android:theme="@style/ThemeOverlay.Echo.EventToolbar"
+                android:paddingEnd="8dp"
                 app:layout_collapseMode="pin"
                 app:menu="@menu/echo_more_menu"
                 app:navigationContentDescription="Indietro"
