@@ -221,25 +221,25 @@
                     android:id="@+id/menuUpdates"
                     style="@style/EchoMenuSideBarButton"
                     android:text="Aggiornamenti"
-                    app:icon=\"@drawable/ic_refresh\" />
+                    app:icon="@drawable/ic_refresh" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/menuAbout"
-                    style=\"@style/EchoMenuSideBarButton\"
-                    android:text=\"Informazioni app\"
-                    app:icon=\"@drawable/ic_person\" />
+                    style="@style/EchoMenuSideBarButton"
+                    android:text="Informazioni app"
+                    app:icon="@drawable/ic_person" />
             </com.google.android.material.button.MaterialButtonGroup>
 
             <TextView
                 android:id="@+id/menuVersion"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:ellipsize=\"end\"
-                android:gravity=\"center\"
-                android:maxLines=\"3\"
-                android:paddingVertical=\"20dp\"
-                android:textAlignment=\"center\"
-                android:textColor=\"?attr/colorOnSurfaceVariant\" />
+                android:ellipsize="end"
+                android:gravity="center"
+                android:maxLines="3"
+                android:paddingVertical="20dp"
+                android:textAlignment="center"
+                android:textColor="?attr/colorOnSurfaceVariant" />
 
         </LinearLayout>
     </androidx.core.widget.NestedScrollView>
