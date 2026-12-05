@@ -1,10 +1,5 @@
-# Keep app classes (including WebView @JavascriptInterface bridges & internal data models)
--keep class it.mio.iptv.** { *; }
-
-# Keep WebView JavaScript interfaces
--keepclassmembers class * {
-    @android.webkit.JavascriptInterface <methods>;
-}
+# Keep app classes and internal data models.
+-keep class it.pez8.** { *; }
 
 # Keep Material3 Expressive reflection hook used for filter chips width animation
 -keepclassmembers class com.google.android.material.button.MaterialButton {

@@ -1,4 +1,4 @@
-package it.mio.iptv
+package it.pez8
 
 import android.content.Context
 import android.content.SharedPreferences
@@ -462,9 +462,6 @@ object LiveFixtures {
      * Canale della playlist col nome della squadra. Prima il nome uguale, poi (se [partial]) quello che contiene
      * o e' contenuto (es. squadra "L.R. Vicenza", canale "Vicenza"). Tra i canali trovati: fonte migliore, poi FHD/HD.
      */
-    fun findChannel(team: String, playlist: List<Channel>, partial: Boolean): Channel? =
-        findChannels(team, playlist, partial).firstOrNull()
-
     /**
      * Gli eventi (come Channel) di una categoria automatica; chi non ha un canale ha url vuoto.
      * Serie C: prima il canale Sky indicato da Sky per la partita, poi quello della squadra di casa.

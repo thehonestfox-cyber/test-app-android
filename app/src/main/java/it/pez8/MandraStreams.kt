@@ -1,4 +1,4 @@
-package it.mio.iptv
+package it.pez8
 
 import android.util.Base64
 import android.util.Log
@@ -929,9 +929,6 @@ object MandraStreams {
 
     private fun httpPostJson(url: String, jsonBody: String, headers: Map<String, String>, timeoutMs: Int): String? =
         httpPost(url, jsonBody, "application/json; charset=utf-8", headers, timeoutMs)
-
-    private fun httpPostForm(url: String, formBody: String, headers: Map<String, String>, timeoutMs: Int): String? =
-        httpPost(url, formBody, "application/x-www-form-urlencoded", headers, timeoutMs)
 
     private fun httpPost(
         url: String, body: String, contentType: String,

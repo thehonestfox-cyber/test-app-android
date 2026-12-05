@@ -1,4 +1,4 @@
-package it.mio.iptv
+package it.pez8
 
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
@@ -8,7 +8,6 @@ import android.graphics.drawable.StateListDrawable
 import android.view.View
 import com.google.android.material.card.MaterialCardView
 import com.google.android.material.color.MaterialColors
-import com.google.android.material.R as MR
 
 /** Giallo del bordo di focus, uguale in tema chiaro e scuro. */
 fun focusColor(ctx: android.content.Context): Int = androidx.core.content.ContextCompat.getColor(ctx, R.color.pez_focus)

@@ -1,4 +1,4 @@
-IPTV Player per Android 15 (API 35)
+PEZ8 per Android (target API 35, ID applicazione it.pez8)
 
 1. Installa Android Studio (ultima versione stabile): developer.android.com/studio
 2. File > Open, scegli questa cartella e aspetta la sincronizzazione Gradle
@@ -10,6 +10,13 @@ IPTV Player per Android 15 (API 35)
 Per ottenere un file APK da installare/condividere:
 Build > Build Bundle(s) / APK(s) > Build APK(s)
 Il file e' in app/build/outputs/apk/debug/app-debug.apk
+
+Release GitHub
+- Il workflow Build APK compila, verifica e pubblica un solo pez8.apk universale ARM64/ARMv7.
+- Il numero della nuova build è il massimo numero già pubblicato più uno, indipendentemente
+  dal contatore di GitHub Actions. Una compilazione fallita non consuma un numero di release.
+- Android considera il nuovo ID una nuova app: l'installazione non sovrascrive le build precedenti
+  e non trasferisce automaticamente impostazioni e playlist locali.
 
 Sezione "MandraKodi" (tutti gli sport)
 - Sta in sezioni.json, quindi arriva a tutte le installazioni, e si riempie da sola col calendario multisport

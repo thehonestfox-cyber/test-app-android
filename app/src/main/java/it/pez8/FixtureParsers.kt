@@ -1,4 +1,4 @@
-package it.mio.iptv
+package it.pez8
 
 import java.text.Normalizer
 import java.time.ZoneId

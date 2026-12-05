@@ -1,4 +1,4 @@
-package it.mio.iptv
+package it.pez8
 
 import android.content.Context
 import android.content.SharedPreferences

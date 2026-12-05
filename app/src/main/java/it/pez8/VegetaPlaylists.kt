@@ -1,4 +1,4 @@
-package it.mio.iptv
+package it.pez8
 
 import android.os.SystemClock
 import android.util.JsonReader
@@ -110,18 +110,6 @@ object VegetaPlaylists {
                 maxCons > 0 -> maxCons
                 else -> -1
             }
-
-        fun connSummary(): String = when {
-            maxCons == 0 && activeCons >= 0 -> "${activeCons}/∞ conn."
-            maxCons == 0 -> "∞ conn."
-            maxCons > 0 && activeCons >= 0 -> {
-                val free = (maxCons - activeCons).coerceAtLeast(0)
-                if (free == 0) "$activeCons/$maxCons conn. (PIENO)"
-                else "$activeCons/$maxCons conn. ($free libere)"
-            }
-            maxCons > 0 -> "max $maxCons conn."
-            else -> ""
-        }
     }
 
     private data class ServerFetchResult(

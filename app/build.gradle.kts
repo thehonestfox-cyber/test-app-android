@@ -3,16 +3,18 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
+val buildNumber = providers.environmentVariable("BUILD_NUMBER").map(String::toInt).orElse(1)
+
 android {
-    namespace = "it.mio.iptv"
+    namespace = "it.pez8"
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "it.mio.iptv"
+        applicationId = "it.pez8"
         minSdk = 26
         targetSdk = 35
-        versionCode = (System.getenv("BUILD_NUMBER") ?: "1").toInt()
-        versionName = "1.0.${System.getenv("BUILD_NUMBER") ?: "0"}"
+        versionCode = buildNumber.get()
+        versionName = "1.0.$versionCode"
         resourceConfigurations += listOf("it", "en")
         ndk {
             // Unico APK universale (64-bit + 32-bit insieme): compatibile al 100% con tutti i telefoni

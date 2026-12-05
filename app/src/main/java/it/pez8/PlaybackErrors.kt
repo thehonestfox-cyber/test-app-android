@@ -1,4 +1,4 @@
-package it.mio.iptv
+package it.pez8
 
 import androidx.media3.common.PlaybackException
 

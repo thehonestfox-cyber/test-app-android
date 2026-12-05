@@ -1,4 +1,4 @@
-package it.mio.iptv
+package it.pez8
 
 import android.app.PictureInPictureParams
 import android.content.ClipData
@@ -77,7 +77,6 @@ import androidx.media3.exoplayer.drm.DefaultDrmSessionManager
 import androidx.media3.exoplayer.drm.FrameworkMediaDrm
 import androidx.media3.exoplayer.drm.LocalMediaDrmCallback
 import androidx.media3.exoplayer.hls.HlsMediaSource
-import androidx.media3.exoplayer.hls.playlist.DefaultHlsPlaylistParserFactory
 import androidx.media3.exoplayer.hls.playlist.DefaultHlsPlaylistTracker
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.source.LoadEventInfo
@@ -94,14 +93,12 @@ import com.google.android.material.appbar.MaterialToolbar
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.card.MaterialCardView
 import com.google.android.material.chip.Chip
-import com.google.android.material.color.DynamicColors
 import com.google.android.material.color.MaterialColors
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.floatingactionbutton.ExtendedFloatingActionButton
 import com.google.android.material.materialswitch.MaterialSwitch
 import com.google.android.material.progressindicator.CircularProgressIndicator
 import com.google.android.material.radiobutton.MaterialRadioButton
-import com.google.android.material.tabs.TabLayout
 import com.google.android.material.textfield.TextInputEditText
 import com.google.android.material.textfield.TextInputLayout
 import okhttp3.ConnectionPool
@@ -5394,98 +5391,6 @@ class MainActivity : AppCompatActivity() {
         prefs.edit().putBoolean(key, on).apply()
         // il cambio si applica subito, senza ricreare l'activity (il player non si ferma)
         ui.post { applyThemeInPlace() }
-    }
-
-    // Contenitore arrotondato (24dp) che raggruppa le righe, con 2dp di spazio tra l'una e l'altra
-    private fun roundedGroup(rows: List<View>): View {
-        val group = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            background = GradientDrawable().apply {
-                cornerRadius = dp(24).toFloat()
-                setColor(c(MR.attr.colorSurface))
-            }
-            outlineProvider = ViewOutlineProvider.BACKGROUND
-            clipToOutline = true
-            layoutParams = LinearLayout.LayoutParams(MATCH, WRAP).apply {
-                topMargin = dp(8)
-                bottomMargin = dp(8)
-            }
-        }
-        rows.forEachIndexed { n, r ->
-            group.addView(r, LinearLayout.LayoutParams(MATCH, WRAP).apply { if (n > 0) topMargin = dp(2) })
-        }
-        return group
-    }
-
-    // Riga dentro il contenitore arrotondato: icona tonale + titolo + descrizione + elemento finale (es. interruttore)
-    private fun groupRow(icon: Int, title: String, desc: String?, trailing: View?, onClick: () -> Unit): LinearLayout {
-        val texts = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            addView(tv(title, 16f, c(MR.attr.colorOnSurface), true))
-            if (desc != null) addView(tv(desc, 13f, c(MR.attr.colorOnSurfaceVariant)))
-        }
-        val badge = FrameLayout(this).apply {
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                setColor(c(MR.attr.colorPrimaryContainer))
-            }
-            addView(ImageView(context).apply {
-                setImageResource(icon)
-                imageTintList = ColorStateList.valueOf(c(MR.attr.colorOnPrimaryContainer))
-            }, FrameLayout.LayoutParams(dp(24), dp(24), Gravity.CENTER))
-        }
-        return LinearLayout(this).apply {
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(16), dp(14), dp(16), dp(14))
-            background = android.graphics.drawable.RippleDrawable(
-                ColorStateList.valueOf((c(MR.attr.colorOnSurface) and 0x00FFFFFF) or 0x1F000000),
-                ColorDrawable(c(MR.attr.colorSurfaceContainerHigh)),
-                null
-            )
-            ring(4)
-            isClickable = true
-            isFocusable = true
-            setOnClickListener { onClick() }
-            addView(badge, LinearLayout.LayoutParams(dp(40), dp(40)).apply { rightMargin = dp(16) })
-            addView(texts, LinearLayout.LayoutParams(0, WRAP, 1f))
-            if (trailing != null) addView(trailing, LinearLayout.LayoutParams(WRAP, WRAP).apply { leftMargin = dp(12) })
-        }
-    }
-
-    // Riga con interruttore (come IconToggleItem): si può toccare tutta la riga
-    private fun toggleRow(icon: Int, title: String, desc: String, checked: Boolean, onChange: (Boolean) -> Unit): View {
-        val sw = MaterialSwitch(this).apply {
-            isChecked = checked
-            isClickable = false
-            isFocusable = false
-        }
-        return groupRow(icon, title, desc, sw) {
-            sw.toggle()
-            onChange(sw.isChecked)
-        }
-    }
-
-    // Riga di impostazione senza riquadro: icona + titolo + valore attuale
-    private fun settingRow(icon: Int, title: String, value: String, onClick: () -> Unit): View {
-        val texts = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            addView(tv(title, 16f, c(MR.attr.colorOnSurface), true))
-            addView(tv(value, 13f, c(MR.attr.colorOnSurfaceVariant)))
-        }
-        return LinearLayout(this).apply {
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(4), dp(14), dp(4), dp(14))
-            background = selectableBounded()
-            ring(12)
-            isClickable = true
-            isFocusable = true
-            setOnClickListener { onClick() }
-            addView(ImageView(context).apply {
-                setImageResource(icon)
-                imageTintList = ColorStateList.valueOf(c(androidx.appcompat.R.attr.colorPrimary))
-            }, LinearLayout.LayoutParams(dp(28), dp(28)).apply { rightMargin = dp(16) })
-            addView(texts, LinearLayout.LayoutParams(0, WRAP, 1f))
-        }
     }
 
     // Menu con le tre modalità: scegliendone una si applica e si chiude

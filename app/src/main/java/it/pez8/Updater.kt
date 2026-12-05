@@ -1,4 +1,4 @@
-package it.mio.iptv
+package it.pez8
 
 import android.app.Activity
 import android.app.ProgressDialog
@@ -39,7 +39,6 @@ object Updater {
                     return@thread
                 }
                 val assets = json.getJSONArray("assets")
-                if (assets.length() == 0) return@thread
                 val (apkUrl, expectedSize) = pickApkAsset(assets) ?: return@thread
                 val notes = if (json.isNull("body")) "" else json.optString("body", "").trim()
                 val displayNotes = notes.ifEmpty { "Nessuna nota di rilascio disponibile." }
@@ -55,21 +54,14 @@ object Updater {
     }
 
     private fun pickApkAsset(assets: JSONArray): Pair<String, Long>? {
-        val is64BitRuntime = android.os.Process.is64Bit()
-        val preferredName = if (is64BitRuntime) "pez8.apk" else "pez8_armv7.apk"
-        var fallback: Pair<String, Long>? = null
         for (i in 0 until assets.length()) {
-            val a = assets.optJSONObject(i) ?: continue
-            val name = a.optString("name", "")
-            val url = a.optString("browser_download_url", "")
-            val size = a.optLong("size", 0L)
-            if (url.isEmpty()) continue
-            if (name.equals(preferredName, ignoreCase = true)) return url to size
-            if (fallback == null && name.endsWith(".apk", ignoreCase = true)) fallback = url to size
+            val asset = assets.getJSONObject(i)
+            val url = asset.optString("browser_download_url")
+            if (asset.optString("name") == "pez8.apk" && url.isNotEmpty()) {
+                return url to asset.optLong("size")
+            }
         }
-        val first = assets.optJSONObject(0)
-        val firstUrl = first?.optString("browser_download_url")?.takeIf { it.isNotEmpty() }
-        return fallback ?: (firstUrl?.let { it to first.optLong("size", 0L) })
+        return null
     }
 
     private fun ask(act: Activity, build: Long, notes: String, apkUrl: String, expectedSize: Long) {

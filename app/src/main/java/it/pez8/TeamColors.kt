@@ -1,4 +1,4 @@
-package it.mio.iptv
+package it.pez8
 
 import android.graphics.Color
 import java.text.Normalizer
