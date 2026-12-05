@@ -3,12 +3,6 @@
   "A": [
    {
     "r": 13,
-    "h": "Como",
-    "a": "Juventus",
-    "s": 1795981500000
-   },
-   {
-    "r": 13,
     "h": "Lecce",
     "a": "Atalanta",
     "s": 1796059800000
@@ -1523,12 +1517,6 @@
   "B": [
    {
     "r": 14,
-    "h": "Arezzo",
-    "a": "Pisa",
-    "s": 1795977000000
-   },
-   {
-    "r": 14,
     "h": "Catanzaro",
     "a": "Avellino",
     "s": 1796067000000
@@ -2206,6 +2194,24 @@
     "h": "Treviso",
     "a": "Carpi",
     "s": 1797784200000
+   },
+   {
+    "r": 20,
+    "h": "Novara",
+    "a": "Juventus Next Gen",
+    "s": 1798896600000
+   },
+   {
+    "r": 20,
+    "h": "Pianese",
+    "a": "Campobasso",
+    "s": 1798896600000
+   },
+   {
+    "r": 20,
+    "h": "Sorrento",
+    "a": "Salernitana",
+    "s": 1798896600000
    }
   ]
  },
@@ -2806,85 +2812,11 @@
    ]
   }
  ],
- "sky_at": 1796338800000,
+ "sky_at": 1796425200000,
  "sport": {
-  "aggiornato": "2026-12-04T15:28:09+01:00",
+  "aggiornato": "2026-12-04T23:24:07+01:00",
   "stato": "ok",
   "eventi": [
-   {
-    "t": "Saudi League: Al Khaleej-Al Ittihad",
-    "c": "Calcio",
-    "s": "Saudi League",
-    "i": 1796388900000,
-    "d": 150,
-    "tv": [
-     "Sportitalia"
-    ]
-   },
-   {
-    "t": "Formula 1: Abu Dhabi Grand Prix - FP2",
-    "c": "Motori",
-    "s": "Formula 1",
-    "i": 1796389200000,
-    "d": 75,
-    "tv": [
-     "Sky Sport F1",
-     "Sky Sport 1",
-     "Sky Sport 4K",
-     "NOW"
-    ]
-   },
-   {
-    "t": "Primavera 1: Roma-Bologna",
-    "c": "Calcio",
-    "s": "Primavera 1",
-    "i": 1796396400000,
-    "d": 150,
-    "tv": [
-     "Sportitalia"
-    ]
-   },
-   {
-    "t": "Saudi League: Al Nassr-Al Qadsiah",
-    "c": "Calcio",
-    "s": "Saudi League",
-    "i": 1796405400000,
-    "d": 150,
-    "tv": [
-     "Sportitalia"
-    ]
-   },
-   {
-    "t": "Coppa del Mondo: Beaver Creek. Discesa Libera M",
-    "c": "Altri sport",
-    "s": "Sci alpino",
-    "i": 1796407200000,
-    "d": 150,
-    "tv": [
-     "Eurosport",
-     "Rai 2"
-    ]
-   },
-   {
-    "t": "Serie A1: Roma-Ortigia",
-    "c": "Altri sport",
-    "s": "Pallanuoto maschile",
-    "i": 1796407200000,
-    "d": 150,
-    "tv": [
-     "Rai Sport"
-    ]
-   },
-   {
-    "t": "Eurolega: Zalgiris-Dubai Basketball",
-    "c": "Basket",
-    "s": "Eurolega",
-    "i": 1796407200000,
-    "d": 150,
-    "tv": [
-     "Sky Sport Basket"
-    ]
-   },
    {
     "t": "Bundesliga: Bayern Monaco-Paderborn",
     "c": "Calcio",
@@ -2896,63 +2828,44 @@
     ]
    },
    {
-    "t": "Serie B: Pisa vs Sampdoria",
+    "t": "Serie B: Pisa-Sampdoria",
     "c": "Calcio",
     "s": "Serie B",
     "i": 1796412600000,
     "d": 150,
     "tv": [
-     "LAB Channel",
-     "DAZN",
-     "DAZN Italia"
+     "DAZN"
     ]
    },
    {
-    "t": "Serie C: Audace Cerignola vs Sorrento",
+    "t": "Serie C: Audace Cerignola-Sorrento",
     "c": "Calcio",
     "s": "Serie C",
     "i": 1796412600000,
     "d": 150,
     "tv": [
      "Sky Sport Max",
-     "Sky Sport Arena",
-     "SKY Go Italia",
-     "NOW TV"
+     "Sky Sport Arena"
     ]
    },
    {
-    "t": "Serie C: Livorno vs Vis Pesaro",
+    "t": "Serie C: Livorno-Vis Pesaro",
     "c": "Calcio",
     "s": "Serie C",
     "i": 1796412600000,
     "d": 150,
     "tv": [
-     "Sky Sport 1",
-     "SKY Go Italia",
-     "NOW TV"
+     "Sky Sport 1"
     ]
    },
    {
-    "t": "Serie C: Pro Vercelli vs Lumezzane",
-    "c": "Calcio",
-    "s": "Serie C",
-    "i": 1796412600000,
-    "d": 150,
-    "tv": [
-     "SKY Go Italia",
-     "NOW TV"
-    ]
-   },
-   {
-    "t": "Serie A: Bologna vs Roma",
+    "t": "Serie A: Bologna-Roma",
     "c": "Calcio",
     "s": "Serie A",
     "i": 1796413500000,
     "d": 150,
     "tv": [
-     "DAZN",
-     "DAZN Italia",
-     "DAZN1"
+     "DAZN"
     ]
    },
    {
@@ -3049,13 +2962,37 @@
     ]
    },
    {
-    "t": "Serie C: Inter U23-Bari",
+    "t": "Serie C: Dolomiti Bellunesi vs Cittadella",
     "c": "Calcio",
     "s": "Serie C",
     "i": 1796477400000,
     "d": 150,
     "tv": [
-     "Sky Sport Calcio"
+     "SKY Go Italia",
+     "NOW TV"
+    ]
+   },
+   {
+    "t": "Serie C: Inter II vs Bari 1908",
+    "c": "Calcio",
+    "s": "Serie C",
+    "i": 1796477400000,
+    "d": 150,
+    "tv": [
+     "Sky Sport Calcio",
+     "SKY Go Italia",
+     "NOW TV"
+    ]
+   },
+   {
+    "t": "Serie C: Sambenedettese vs Ravenna",
+    "c": "Calcio",
+    "s": "Serie C",
+    "i": 1796477400000,
+    "d": 150,
+    "tv": [
+     "SKY Go Italia",
+     "NOW TV"
     ]
    },
    {
@@ -3246,13 +3183,15 @@
     ]
    },
    {
-    "t": "Serie B: Juve Stabia-Benevento",
+    "t": "Serie B: Juve Stabia vs Benevento",
     "c": "Calcio",
     "s": "Serie B",
     "i": 1796495400000,
     "d": 150,
     "tv": [
-     "DAZN"
+     "LAB Channel",
+     "DAZN",
+     "DAZN Italia"
     ]
    },
    {
@@ -3480,13 +3419,15 @@
     ]
    },
    {
-    "t": "Serie A: Lazio-Atalanta",
+    "t": "Serie A: Lazio vs Atalanta",
     "c": "Calcio",
     "s": "Serie A",
     "i": 1796565600000,
     "d": 150,
     "tv": [
-     "DAZN"
+     "DAZN",
+     "DAZN Italia",
+     "DAZN1"
     ]
    },
    {
