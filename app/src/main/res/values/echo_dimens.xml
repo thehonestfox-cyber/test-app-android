@@ -3,6 +3,7 @@
     <dimen name="echo_home_gutter">20dp</dimen>
     <dimen name="echo_home_vertical_padding">8dp</dimen>
     <dimen name="echo_home_header_gap">4dp</dimen>
+    <dimen name="echo_home_header_action_slot">48dp</dimen>
     <dimen name="echo_menu_row_min_height">64dp</dimen>
     <dimen name="echo_tab_outer_padding">24dp</dimen>
     <dimen name="echo_tab_spacing">4dp</dimen>

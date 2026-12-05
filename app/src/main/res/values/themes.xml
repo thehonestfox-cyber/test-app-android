@@ -96,7 +96,7 @@
         <item name="strokeWidth">0dp</item>
         <item name="android:textColor">?attr/colorOnSurface</item>
         <item name="iconTint">?attr/colorOnSurface</item>
-        <item name="android:backgroundTint">?attr/colorSurfaceContainerHigh</item>
+        <item name="android:backgroundTint">@color/pez_menu_button</item>
     </style>
 
     <style name="EchoMenuIconButtonTonal" parent="Widget.Material3Expressive.Button.IconButton.Tonal">
@@ -119,30 +119,6 @@
         <item name="iconPadding">0dp</item>
         <item name="android:backgroundTint">@color/pez_menu_accent</item>
         <item name="iconTint">@color/pez_menu_on_accent</item>
-    </style>
-
-    <style name="EchoShortcutCard" parent="Widget.Material3.CardView.Filled">
-        <item name="android:layout_width">wrap_content</item>
-        <item name="android:layout_height">wrap_content</item>
-        <item name="android:layout_margin">4dp</item>
-        <item name="android:clickable">true</item>
-        <item name="android:focusable">true</item>
-        <item name="cardBackgroundColor">@color/pez_menu_sheet</item>
-        <item name="cardCornerRadius">24dp</item>
-        <item name="contentPadding">4dp</item>
-        <item name="strokeWidth">0dp</item>
-    </style>
-
-    <style name="EchoShortcutIcon">
-        <item name="android:layout_width">32dp</item>
-        <item name="android:layout_height">32dp</item>
-        <item name="android:importantForAccessibility">no</item>
-    </style>
-
-    <style name="EchoTabButtonOverlay" parent="ThemeOverlay.Material3Expressive.Button.Filled">
-        <item name="colorContainerChecked">?attr/colorSurfaceInverse</item>
-        <item name="colorContainerUnchecked">@color/pez_menu_divider</item>
-        <item name="colorOnContainerChecked">?attr/colorOnSurfaceInverse</item>
     </style>
 
     <style name="EchoAppBarOutline">
