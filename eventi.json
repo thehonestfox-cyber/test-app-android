@@ -2197,6 +2197,12 @@
    },
    {
     "r": 20,
+    "h": "Forlì",
+    "a": "Sambenedettese",
+    "s": 1798896600000
+   },
+   {
+    "r": 20,
     "h": "Novara",
     "a": "Juventus Next Gen",
     "s": 1798896600000
@@ -2212,6 +2218,36 @@
     "h": "Sorrento",
     "a": "Salernitana",
     "s": 1798896600000
+   },
+   {
+    "r": 20,
+    "h": "Spezia",
+    "a": "Grosseto",
+    "s": 1798896600000
+   },
+   {
+    "r": 20,
+    "h": "Torres",
+    "a": "Livorno",
+    "s": 1798896600000
+   },
+   {
+    "r": 20,
+    "h": "Monopoli",
+    "a": "Altamura",
+    "s": 1798907400000
+   },
+   {
+    "r": 20,
+    "h": "Lumezzane",
+    "a": "Ospitaletto F.",
+    "s": 1798975800000
+   },
+   {
+    "r": 20,
+    "h": "Dolomiti Bellunesi",
+    "a": "Folgore Caratese",
+    "s": 1798983000000
    }
   ]
  },
@@ -2814,32 +2850,9 @@
  ],
  "sky_at": 1796425200000,
  "sport": {
-  "aggiornato": "2026-12-05T05:10:43+01:00",
+  "aggiornato": "2026-12-05T15:12:12+01:00",
   "stato": "ok",
   "eventi": [
-   {
-    "t": "Primavera 1: Fiorentina-Cagliari",
-    "c": "Calcio",
-    "s": "Primavera 1",
-    "i": 1796463000000,
-    "d": 150,
-    "tv": [
-     "Sportitalia"
-    ]
-   },
-   {
-    "t": "Formula 1: Abu Dhabi Grand Prix - FP3",
-    "c": "Motori",
-    "s": "Formula 1",
-    "i": 1796466600000,
-    "d": 75,
-    "tv": [
-     "Sky Sport F1",
-     "Sky Sport 1",
-     "Sky Sport 4K",
-     "NOW"
-    ]
-   },
    {
     "t": "Bundesliga 2: 1. FC Norimberga-Bochum",
     "c": "Calcio",
