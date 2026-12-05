@@ -87,7 +87,11 @@ object EchoHomeGradient {
 
                     val primaryOverlay = LinearGradient(
                         0f, 0f, 0f, h.toFloat(),
-                        intArrayOf(ColorUtils.setAlphaComponent(overlayColor, 84), Color.TRANSPARENT),
+                        intArrayOf(
+                            if (overlayColor == Color.TRANSPARENT) Color.TRANSPARENT
+                            else ColorUtils.setAlphaComponent(overlayColor, 84),
+                            Color.TRANSPARENT
+                        ),
                         floatArrayOf(0f, 1f),
                         Shader.TileMode.CLAMP
                     )

@@ -11,6 +11,8 @@ import android.content.Intent
 import android.content.res.ColorStateList
 import android.content.res.Configuration
 import android.net.Uri
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.ColorDrawable
@@ -49,7 +51,9 @@ import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.content.ContextCompat
+import androidx.core.graphics.drawable.toBitmap
 import androidx.core.view.ViewCompat
+import androidx.core.view.doOnLayout
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -84,6 +88,8 @@ import androidx.media3.extractor.DefaultExtractorsFactory
 import androidx.media3.ui.PlayerView
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import com.google.android.material.appbar.AppBarLayout
+import com.google.android.material.appbar.CollapsingToolbarLayout
 import com.google.android.material.appbar.MaterialToolbar
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.card.MaterialCardView
@@ -394,6 +400,7 @@ class MainActivity : AppCompatActivity() {
         if (!::root.isInitialized) return
         val b = lastSystemInsets
         val onHome = !fullscreen && ::homeView.isInitialized && currentView === homeView
+        val onEventDetail = !fullscreen && eventDetailView != null && currentView === eventDetailView
         val onUser = !fullscreen && ::userView.isInitialized && currentView === userView
         when {
             fullscreen -> {
@@ -407,6 +414,10 @@ class MainActivity : AppCompatActivity() {
                 if (::homeContent.isInitialized) {
                     updateHomeContentPadding(homeContent)
                 }
+            }
+            onEventDetail -> {
+                root.setPadding(0, 0, 0, 0)
+                applyEventDetailInsets()
             }
             onUser -> {
                 root.setPadding(0, 0, 0, 0)
@@ -2332,6 +2343,16 @@ class MainActivity : AppCompatActivity() {
 
     // Tasti multimediali del telecomando (play/pausa) funzionano ovunque
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
+        if (keyCode == KeyEvent.KEYCODE_DPAD_UP || keyCode == KeyEvent.KEYCODE_DPAD_DOWN) {
+            val detail = eventDetailView
+            if (detail != null && currentView === detail) {
+                if (event?.repeatCount == 0) {
+                    detail.findViewById<AppBarLayout>(R.id.eventAppBar)
+                        .setExpanded(keyCode == KeyEvent.KEYCODE_DPAD_UP, true)
+                }
+                return true
+            }
+        }
         if (currentChannel != null) when (keyCode) {
             KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE -> { togglePlay(); showControls(); return true }
             KeyEvent.KEYCODE_MEDIA_PLAY -> { if (!isActivePlaying()) togglePlay(); return true }
@@ -3244,7 +3265,7 @@ class MainActivity : AppCompatActivity() {
             else LinearLayout.LayoutParams(MATCH, if (playerOnly) MATCH else WRAP)
     }
 
-    // Primo tocco: seleziona e riproduce. Per gli eventi terminati apre la schermata con il solo titolo.
+    // Primo tocco: seleziona e riproduce. Per gli eventi terminati apre la copertina con il titolo.
     private fun onChannelTap(ch: Channel) {
         if (userLive && isEventFinished(ch)) {
             showEventDetail(ch, NavDir.FORWARD)
@@ -3441,7 +3462,26 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    // ---------- Titolo dell'evento terminato ----------
+    // ---------- Copertina e titolo dell'evento terminato ----------
+
+    private fun applyEventDetailInsets() {
+        val detail = eventDetailView ?: return
+        val b = lastSystemInsets
+        detail.findViewById<View>(R.id.eventCoverWrap)
+            .setPadding(dp(24) + b.left, dp(64) + b.top, dp(24) + b.right, dp(80))
+        val toolbar = detail.findViewById<MaterialToolbar>(R.id.eventToolBar)
+        val params = toolbar.layoutParams as CollapsingToolbarLayout.LayoutParams
+        if (params.topMargin != b.top || params.leftMargin != b.left || params.rightMargin != b.right) {
+            params.topMargin = b.top
+            params.leftMargin = b.left
+            params.rightMargin = b.right
+            toolbar.layoutParams = params
+        }
+        detail.findViewById<CollapsingToolbarLayout>(R.id.eventCollapsingToolbar).apply {
+            expandedTitleMarginStart = dp(24) + if (layoutDirection == View.LAYOUT_DIRECTION_RTL) b.right else b.left
+            expandedTitleMarginEnd = dp(24) + if (layoutDirection == View.LAYOUT_DIRECTION_RTL) b.left else b.right
+        }
+    }
 
     private fun closeEventDetail() {
         val lastEvent = eventDetailChannel
@@ -3457,11 +3497,73 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showEventDetail(ch: Channel, dir: NavDir = NavDir.FORWARD) {
-        val title = layoutInflater.inflate(R.layout.view_event_detail, root, false) as TextView
-        title.text = ch.name
+        val detail = layoutInflater.inflate(R.layout.view_event_detail, root, false)
         eventDetailChannel = ch
-        eventDetailView = title
-        show(title, dir)
+        eventDetailView = detail
+
+        val appBar = detail.findViewById<AppBarLayout>(R.id.eventAppBar)
+        val collapsing = detail.findViewById<CollapsingToolbarLayout>(R.id.eventCollapsingToolbar)
+        val coverWrap = detail.findViewById<View>(R.id.eventCoverWrap)
+        val coverHost = detail.findViewById<FrameLayout>(R.id.eventCoverHost)
+        collapsing.title = ch.name
+        appBar.addOnOffsetChangedListener(AppBarLayout.OnOffsetChangedListener { layout, offset ->
+            val fraction = (-offset.toFloat() / layout.totalScrollRange.coerceAtLeast(1)).coerceIn(0f, 1f)
+            coverWrap.alpha = 1f - (fraction * 3f).coerceAtMost(1f)
+        })
+
+        val fallbackLogo = ImageView(this).apply {
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            setPadding(dp(36), dp(36), dp(36), dp(36))
+            background = logoBackground(context, 24)
+            clipToOutline = true
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
+        coverHost.addView(fallbackLogo, FrameLayout.LayoutParams(MATCH, MATCH))
+        val bgColor = c(android.R.attr.colorBackground)
+        var matchCover: View? = null
+        var logoReady = false
+        var refreshPosted = false
+
+        fun refreshBackdrop() {
+            if (!bgGradientOn() || refreshPosted || eventDetailView !== detail) return
+            refreshPosted = true
+            coverHost.postOnAnimation {
+                refreshPosted = false
+                if (eventDetailView !== detail) return@postOnAnimation
+                val cover = matchCover
+                val sample = if (cover != null && cover.width > 0 && cover.height > 0) {
+                    // Campiona la copertina a bassa risoluzione: lo sfondo non richiede un bitmap a schermo intero.
+                    val width = cover.width.coerceAtMost(160)
+                    val height = (cover.height * width.toFloat() / cover.width).toInt().coerceAtLeast(1)
+                    Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).also { bitmap ->
+                        val canvas = Canvas(bitmap)
+                        canvas.scale(width.toFloat() / cover.width, height.toFloat() / cover.height)
+                        cover.draw(canvas)
+                    }
+                } else if (logoReady) {
+                    fallbackLogo.drawable?.toBitmap(160, 112, Bitmap.Config.ARGB_8888)
+                } else null
+                if (sample != null) {
+                    detail.background = EchoHomeGradient.createBlurred(this, bgColor, Color.TRANSPARENT, sample)
+                }
+            }
+        }
+
+        val key = if (ch.url.isEmpty()) ch.copy(url = "evento:" + ch.name) else ch
+        loadChannelLogo(fallbackLogo, key) {
+            logoReady = true
+            refreshBackdrop()
+        }
+        SportsDb.loadThumb(fallbackLogo, key) { home, away, league ->
+            if (eventDetailView !== detail || matchCover != null) return@loadThumb
+            val cover = MatchThumb.build(this, home, away, league, ch.name, 24, onImageReady = ::refreshBackdrop)
+            cover.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+            matchCover = cover
+            coverHost.removeView(fallbackLogo)
+            coverHost.addView(cover, FrameLayout.LayoutParams(MATCH, MATCH))
+            cover.doOnLayout { refreshBackdrop() }
+        }
+        show(detail, dir)
     }
 
     // Riga sotto il nome dell'evento: la qualità del canale trovato, oppure (calendario MandraKodi) i canali della

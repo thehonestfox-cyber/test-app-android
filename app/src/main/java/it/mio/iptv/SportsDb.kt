@@ -245,6 +245,7 @@ object SportsDb {
             size(BADGE_PX)          // parte subito, senza aspettare che la vista sia misurata, e decodifica piccolo
             crossfade(false)
             if (onReady != null) {
+                allowHardware(false) // Lo stemma entra nella copertina acquisita su Canvas software.
                 listener(onSuccess = { _, _ -> iv.post { onReady() } })
             }
         }

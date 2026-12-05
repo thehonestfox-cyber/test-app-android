@@ -48,16 +48,16 @@ private const val BAD_MS = 10 * 60_000L
  * Ricorda il logo che ha funzionato (si riparte da quello) e salta per 10 minuti quelli falliti,
  * cosi' non si rifanno richieste inutili a ogni riga o card che si ricostruisce.
  */
-fun loadChannelLogo(iv: ImageView, ch: Channel) {
+fun loadChannelLogo(iv: ImageView, ch: Channel, onImageReady: (() -> Unit)? = null) {
     iv.tag = ch.url
     val good = logoGood[ch.url]
     val now = System.currentTimeMillis()
     val list = if (good != null) listOf(good)
     else logoCandidates(ch).filter { (logoBad[it] ?: 0L) + BAD_MS < now }
-    showLogo(iv, ch, list, 0)
+    showLogo(iv, ch, list, 0, onImageReady)
 }
 
-private fun showLogo(iv: ImageView, ch: Channel, list: List<String>, idx: Int) {
+private fun showLogo(iv: ImageView, ch: Channel, list: List<String>, idx: Int, onImageReady: (() -> Unit)?) {
     if (idx >= list.size) {
         iv.dispose()
         iv.imageTintList = ColorStateList.valueOf(0xFF777777.toInt())
@@ -70,12 +70,16 @@ private fun showLogo(iv: ImageView, ch: Channel, list: List<String>, idx: Int) {
         crossfade(false)
         size(160, 112)   // loghi piccoli: decodifica leggera, scorrimento fluido
         allowRgb565(true)
+        if (onImageReady != null) allowHardware(false) // Copertina acquisita su Canvas software.
         listener(
-            onSuccess = { _, _ -> logoGood[ch.url] = url },
+            onSuccess = { _, _ ->
+                logoGood[ch.url] = url
+                if (iv.tag == ch.url) onImageReady?.invoke()
+            },
             onError = { _, _ ->
                 logoBad[url] = System.currentTimeMillis()
                 if (logoGood[ch.url] == url) logoGood.remove(ch.url)
-                if (iv.tag == ch.url) showLogo(iv, ch, list, idx + 1)
+                if (iv.tag == ch.url) showLogo(iv, ch, list, idx + 1, onImageReady)
             }
         )
     }
