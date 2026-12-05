@@ -17,7 +17,7 @@
 
         <com.google.android.material.appbar.CollapsingToolbarLayout
             android:id="@+id/eventCollapsingToolbar"
-            style="@style/Widget.Material3.CollapsingToolbar.Large"
+            style="@style/EchoEventCollapsingBar"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:background="@android:color/transparent"
@@ -27,7 +27,6 @@
             app:expandedTitleMarginEnd="24dp"
             app:expandedTitleMarginStart="24dp"
             app:expandedTitleMarginBottom="20dp"
-            app:layout_scrollFlags="scroll|exitUntilCollapsed|snap"
             app:titleCollapseMode="scale"
             app:expandedTitleTextColor="?attr/colorOnSurface"
             app:maxLines="3">
@@ -79,6 +78,14 @@
         </com.google.android.material.appbar.CollapsingToolbarLayout>
 
     </com.google.android.material.appbar.AppBarLayout>
+
+    <View
+        android:id="@+id/eventAppBarOutline"
+        style="@style/EchoAppBarOutline"
+        android:alpha="0"
+        android:importantForAccessibility="no"
+        app:layout_anchor="@id/eventAppBar"
+        app:layout_anchorGravity="bottom" />
 
     <!-- Superficie di scorrimento senza contenuti aggiuntivi. -->
     <androidx.core.widget.NestedScrollView

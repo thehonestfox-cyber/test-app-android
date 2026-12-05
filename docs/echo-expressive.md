@@ -13,3 +13,7 @@ La texture `grain_noise.png` viene dall'APK di riferimento. Restano di PEZ8 il m
 ## Rifinitura dal confronto su telefono
 
 Il confronto tra le due immagini su telefono mantiene l'altezza di apertura della #312 e corregge il marchio visibile (58dp nella cornice da 96dp), l'allineamento della chiusura, gli inset orizzontali da 4dp e la larghezza delle azioni laterali. I campioni neutri della schermata Echo in modalità chiara guidano la palette del solo menu. La Home conserva soltanto l’ingranaggio a destra con il titolo al centro. Nel menu non ci sono scorciatoie flottanti: Playlist e Aspetto e stile restano nelle rispettive righe. Non vengono aggiunte estensioni o filtri fittizi.
+
+## Scorrimento della copertina evento
+
+Il filmato mostra il collasso e la riapertura durante il trascinamento verticale. Nel codice compilato di Echo, l’avanzamento `p = -offset / corsa` guida anche la dissolvenza: opacità copertina `1 - p`, separatore `p`, sfondo della barra `max(0, int(255 × p) − 191)` con sfumatura attiva (senza sfumatura non si sottrae 191). La barra usa lo snap in verticale ma non in orizzontale. PEZ8 applica le stesse regole senza aggiungere i contenuti musicali del video.

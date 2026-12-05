@@ -3505,12 +3505,19 @@ class MainActivity : AppCompatActivity() {
 
         val appBar = detail.findViewById<AppBarLayout>(R.id.eventAppBar)
         val collapsing = detail.findViewById<CollapsingToolbarLayout>(R.id.eventCollapsingToolbar)
-        val coverWrap = detail.findViewById<View>(R.id.eventCoverWrap)
+        val coverCard = detail.findViewById<View>(R.id.eventCoverContainer)
+        val outline = detail.findViewById<View>(R.id.eventAppBarOutline)
         val coverHost = detail.findViewById<FrameLayout>(R.id.eventCoverHost)
+        // Echo usa la posizione reale del gesto, senza un animatore separato per la copertina.
+        val barBackdrop = ColorDrawable(getColor(R.color.pez_menu_sheet)).apply { alpha = 0 }
+        appBar.background = barBackdrop
+        val backdropOffset = if (bgGradientOn()) -191 else 0
         collapsing.title = ch.name
         appBar.addOnOffsetChangedListener(AppBarLayout.OnOffsetChangedListener { layout, offset ->
             val fraction = (-offset.toFloat() / layout.totalScrollRange.coerceAtLeast(1)).coerceIn(0f, 1f)
-            coverWrap.alpha = 1f - (fraction * 3f).coerceAtMost(1f)
+            coverCard.alpha = 1f - fraction
+            outline.alpha = fraction
+            barBackdrop.alpha = ((255f * fraction).toInt() + backdropOffset).coerceAtLeast(0)
         })
 
         detail.findViewById<MaterialToolbar>(R.id.eventToolBar).apply {
