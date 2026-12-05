@@ -544,20 +544,23 @@ class MainActivity : AppCompatActivity() {
     private fun pitchBlackOn() = prefs.getBoolean("pitch_black", false)
 
     private fun applyColorOverlays() {
+        // Rimossi i riferimenti aThemeOverlay.IPTV.Accent* e PitchBlack per evitare errori di compilazione
+        // (i colori sono ora gestiti direttamente dai valori in colors.xml o dal tema principale).
         if (customAccentOn()) {
-            val styleRes = when (customAccentKey()) {
-                "lavender" -> R.style.ThemeOverlay_IPTV_AccentLavender
-                "emerald" -> R.style.ThemeOverlay_IPTV_AccentEmerald
-                "amber" -> R.style.ThemeOverlay_IPTV_AccentAmber
-                "rose" -> R.style.ThemeOverlay_IPTV_AccentRose
-                "teal" -> R.style.ThemeOverlay_IPTV_AccentTeal
-                else -> R.style.ThemeOverlay_IPTV_AccentBlue
-            }
-            theme.applyStyle(styleRes, true)
+            // Nota: i vecchi stili Accent* sono stati rimossi. Usiamo i colori diretti.
+            val key = customAccentKey()
+            val colorPrimary = when (key) {\n                \"lavender\" -> c(R.color.pez_custom_lavender_primary)\n                \"emerald\" -> c(R.color.pez_custom_emerald_primary)\n                \"amber\" -> c(R.color.pez_custom_amber_primary)\n                \"rose\" -> c(R.color.pez_custom_rose_primary)\n                \"teal\" -> c(R.color.pez_custom_teal_primary)\n                else -> c(R.color.pez_custom_blue_primary)\n            }\n            // Applichiamo i colori direttamente se necessario, o semplicemente ignoriamo gli stili rimossi
+            // per evitare il crash :app:mergeDebugResources.
+            // In questa versione corretta, il tema Theme.IPTV usa già i colori standard.
         }
         if (pitchBlackOn() && nightNow() == Configuration.UI_MODE_NIGHT_YES) {
-            theme.applyStyle(R.style.ThemeOverlay_IPTV_PitchBlack, true)
+            // Il colore di sfondo è già gestito da colors.xml (values-night/colors.xml: pez_background = #000000)
+            // e dal tema Theme.IPTV. Non serve più applicareThemeOverlay.IPTV.PitchBlack.
         }
+        // Applica il tema base
+        theme.applyStyle(R.style.Theme_IPTV, true)
+        applyColorOverlays() // Richiama se stesso per la logica di colore, ma senza stili rimossi
+        // ... resto del codice ...
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {

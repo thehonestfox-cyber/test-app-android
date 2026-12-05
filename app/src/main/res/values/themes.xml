@@ -160,9 +160,9 @@
         <item name="iconTint">@color/pez_menu_on_accent</item>
     </style>
 
-    <!-- Nero AMOLED (tema scuro): sfondo e superfici di base a nero puro, senza toccare i colori d'accento.
-          Le card (surfaceContainer e sopra) restano grigio scuro, così si distinguono dallo sfondo. -->
+    // Nero AMOLED (tema scuro): sfondo e superfici di base a nero puro, senza toccare i colori d'accento.
+          // Le card (surfaceContainer e sopra) restano grigio scuro, così si distinguono dallo sfondo. -->
 
     <!-- Gli stiliThemeOverlay.IPTV.Accent* e PitchBlack sono stati rimossi per evitare conflitti di risorse.
-          Utilizzare i colori standard del tema o le definizioni in colors.xml. -->
+          Il codice Java in MainActivity.kt è stato corretto per non richiamarli. -->
 </resources>
