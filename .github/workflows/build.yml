@@ -3,6 +3,11 @@ on:
   push:
     branches: [ main ]
   workflow_dispatch:
+    inputs:
+      publish_build_276:
+        description: 'Compila e pubblica la release finale Build #276'
+        type: boolean
+        default: false
 
 jobs:
   build:
@@ -24,7 +29,12 @@ jobs:
             exit 1
           fi
         env:
-          BUILD_NUMBER: ${{ github.run_number }}
+          BUILD_NUMBER: ${{ inputs.publish_build_276 && '276' || github.run_number }}
+      - name: Verifica versione APK finale
+        if: inputs.publish_build_276
+        run: |
+          jq -e '.elements[] | select(.outputFile == "app-release.apk") | .versionCode == 276 and .versionName == "1.0.276"' \
+            app/build/outputs/apk/release/output-metadata.json
       - name: Prepara APK
         id: meta
         run: |
@@ -41,7 +51,7 @@ jobs:
             pez8.apk
             pez8_armv7.apk
       - name: Pubblica APK
-        if: github.ref == 'refs/heads/main'
+        if: github.ref == 'refs/heads/main' && !inputs.publish_build_276
         uses: softprops/action-gh-release@v2
         with:
           tag_name: build-${{ github.run_number }}
@@ -53,3 +63,22 @@ jobs:
           generate_release_notes: false
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  publish-build-276:
+    if: github.event_name == 'workflow_dispatch' && inputs.publish_build_276
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: pez8
+      - name: Pubblica Build #276
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release create build-276 pez8.apk pez8_armv7.apk \
+            --target "$GITHUB_SHA" --title 'Build #276 — Release finale' --latest \
+            --notes 'Layout compatto Echo Expressive, ripristino degli stili richiesti da AAPT e gestione delle note di rilascio mancanti. APK universale ARM64/ARMv7.'

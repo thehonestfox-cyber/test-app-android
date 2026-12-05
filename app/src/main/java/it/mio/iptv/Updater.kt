@@ -41,8 +41,9 @@ object Updater {
                 val assets = json.getJSONArray("assets")
                 if (assets.length() == 0) return@thread
                 val (apkUrl, expectedSize) = pickApkAsset(assets) ?: return@thread
-                val notes = json.optString("body", "").trim()
-                act.runOnUiThread { if (!act.isFinishing) ask(act, remote, notes, apkUrl, expectedSize) }
+                val notes = if (json.isNull("body")) "" else json.optString("body", "").trim()
+                val displayNotes = notes.ifEmpty { "Nessuna nota di rilascio disponibile." }
+                act.runOnUiThread { if (!act.isFinishing) ask(act, remote, displayNotes, apkUrl, expectedSize) }
             } catch (_: Exception) {
                 if (manual) act.runOnUiThread {
                     if (!act.isFinishing && !act.isDestroyed) {

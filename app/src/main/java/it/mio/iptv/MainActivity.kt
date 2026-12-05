@@ -546,17 +546,17 @@ class MainActivity : AppCompatActivity() {
     private fun applyColorOverlays() {
         if (customAccentOn()) {
             val styleRes = when (customAccentKey()) {
-                "lavender" -> R.style.ThemeOverlay_IPTV_AccentLavender
-                "emerald" -> R.style.ThemeOverlay_IPTV_AccentEmerald
-                "amber" -> R.style.ThemeOverlay_IPTV_AccentAmber
-                "rose" -> R.style.ThemeOverlay_IPTV_AccentRose
-                "teal" -> R.style.ThemeOverlay_IPTV_AccentTeal
-                else -> R.style.ThemeOverlay_IPTV_AccentBlue
+                "lavender" -> R.style.PezAccentLavender
+                "emerald" -> R.style.PezAccentEmerald
+                "amber" -> R.style.PezAccentAmber
+                "rose" -> R.style.PezAccentRose
+                "teal" -> R.style.PezAccentTeal
+                else -> R.style.PezAccentBlue
             }
             theme.applyStyle(styleRes, true)
         }
         if (pitchBlackOn() && nightNow() == Configuration.UI_MODE_NIGHT_YES) {
-            theme.applyStyle(R.style.ThemeOverlay_IPTV_PitchBlack, true)
+            theme.applyStyle(R.style.PezPitchBlack, true)
         }
     }
 

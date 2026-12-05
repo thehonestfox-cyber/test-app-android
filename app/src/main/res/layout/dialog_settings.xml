@@ -10,13 +10,13 @@
         android:layout_height="wrap_content"
         android:scrollbars="none">
 
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:clipToPadding="false"
-                android:orientation="vertical"
-                android:paddingHorizontal="16dp"
-                android:paddingBottom="32dp">
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:clipToPadding="false"
+            android:orientation="vertical"
+            android:paddingHorizontal="16dp"
+            android:paddingBottom="32dp">
 
             <!-- Intestazione identica a dialog_settings.xml di Echo Expressive 4.1.2 -->
             <LinearLayout
@@ -105,7 +105,7 @@
                 style="@style/Widget.Material3.MaterialButtonGroup.Connected"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginBottom="12dp"
+                android:layout_marginBottom="8dp"
                 android:orientation="vertical"
                 android:spacing="-4dp">
 
@@ -151,11 +151,11 @@
                     android:layout_height="wrap_content"
                     android:layout_weight="0"
                     android:contentDescription="Nuova sezione"
-                    android:minHeight="64dp"
+                    android:minHeight="56dp"
                     android:paddingStart="16dp"
-                    android:paddingEnd="20dp"
+                    android:paddingEnd="16dp"
                     app:icon="@drawable/ic_settings_outline"
-                    app:iconSize="24dp" />
+                    app:iconSize="12sp" />
             </com.google.android.material.button.MaterialButtonGroup>
 
             <!-- Riga divisa 2: Playlist + pulsante "+" (come Estensioni + "+" in Echo Expressive) -->
@@ -181,11 +181,11 @@
                     android:layout_height="wrap_content"
                     android:layout_weight="0"
                     android:contentDescription="Aggiungi playlist"
-                    android:minHeight="64dp"
+                    android:minHeight="56dp"
                     android:paddingStart="16dp"
-                    android:paddingEnd="20dp"
+                    android:paddingEnd="16dp"
                     app:icon="@drawable/ic_add_circle"
-                    app:iconSize="24dp" />
+                    app:iconSize="12sp" />
             </com.google.android.material.button.MaterialButtonGroup>
 
             <!-- Gruppo 2: Informazioni -->
