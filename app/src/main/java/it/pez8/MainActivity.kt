@@ -62,6 +62,7 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.Timeline
 import androidx.media3.common.VideoSize
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultDataSource
@@ -124,6 +125,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.util.Collections
 import java.util.concurrent.Callable
+import java.util.concurrent.CompletableFuture
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
@@ -187,6 +189,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var screenTransition: ScreenTransition
     private lateinit var player: ExoPlayer
     private lateinit var playerView: PlayerView
+    private lateinit var videoBlackout: View
     private lateinit var playerBox: Ratio
     private lateinit var controls: FrameLayout
     private lateinit var titleView: TextView
@@ -1979,7 +1982,10 @@ class MainActivity : AppCompatActivity() {
         ui.removeCallbacks(statsUpdateRun)
         if (::statsView.isInitialized) statsView.visibility = View.GONE
         player.stop()
-        if (clearMedia) player.clearMediaItems()
+        if (clearMedia) {
+            if (::videoBlackout.isInitialized) videoBlackout.visibility = View.VISIBLE
+            player.clearMediaItems()
+        }
     }
 
     private fun newExo(): ExoPlayer {
@@ -2181,6 +2187,18 @@ class MainActivity : AppCompatActivity() {
             }
         })
         player.addAnalyticsListener(object : AnalyticsListener {
+            private val window = Timeline.Window()
+
+            override fun onRenderedFirstFrame(
+                eventTime: AnalyticsListener.EventTime, output: Any, renderTimeMs: Long
+            ) {
+                if (!::videoBlackout.isInitialized || videoBlackout.visibility != View.VISIBLE) return
+                if (eventTime.windowIndex !in 0 until eventTime.timeline.windowCount) return
+                val renderedId = eventTime.timeline.getWindow(eventTime.windowIndex, window).mediaItem.mediaId
+                // Un fotogramma consegnato in ritardo dal vecchio canale non scopre il player.
+                if (renderedId == startSeq.toString()) videoBlackout.visibility = View.GONE
+            }
+
             override fun onBandwidthEstimate(
                 eventTime: AnalyticsListener.EventTime,
                 totalLoadTimeMs: Int,
@@ -2303,9 +2321,14 @@ class MainActivity : AppCompatActivity() {
             isFocusable = false
             visibility = View.GONE
         }
+        videoBlackout = View(this).apply {
+            setBackgroundColor(Color.BLACK)
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
         playerBox = Ratio(this).apply {
             setBackgroundColor(Color.BLACK)
             addView(playerView, FrameLayout.LayoutParams(MATCH, MATCH))
+            addView(videoBlackout, FrameLayout.LayoutParams(MATCH, MATCH))
             addView(controls, FrameLayout.LayoutParams(MATCH, MATCH))
             addView(statsView, FrameLayout.LayoutParams(WRAP, WRAP, Gravity.TOP or Gravity.START).apply {
                 setMargins(dp(10), dp(10), dp(10), 0)
@@ -2565,37 +2588,13 @@ class MainActivity : AppCompatActivity() {
             tryNextCandidate(gen, null)
             return
         }
-        val chName = currentChannel?.name.orEmpty()
-        val autoOn = mandraAutoOn()
-        val vegetaOn = vegetaAutoOn()
-        if (!mandraRescueDone && chName.isNotEmpty() && (autoOn || vegetaOn)) {
-            mandraRescueDone = true
-            bg {
-                val extra = ArrayList<String>()
-                if (vegetaOn) {
-                    if (!VegetaPlaylists.isFresh()) {
-                        try { VegetaPlaylists.refresh(cacheDir) } catch (_: Exception) {}
-                    }
-                    extra.addAll(VegetaPlaylists.fallbacksForName(cacheDir, chName))
-                }
-                if (autoOn) {
-                    if (!MandraStreams.isFresh()) {
-                        try { MandraStreams.refresh(cacheDir) } catch (_: Exception) {}
-                    }
-                    extra.addAll(MandraStreams.fallbacksForName(cacheDir, chName))
-                }
-                uiSafe {
-                    if (gen != playGen || currentUrl != activeUrl) return@uiSafe
-                    var added = 0
-                    for (rawU in extra) {
-                        val u = toXtreamHlsOnly(rawU)
-                        if (u !in triedUrls && u !in fallbackQueue) {
-                            fallbackQueue.add(u)
-                            added++
-                        }
-                    }
+        val attempt = candidateAttempt
+        if (requestAlternateSources(
+                name = currentChannel?.name.orEmpty(),
+                stillCurrent = { gen == playGen && attempt == candidateAttempt && currentUrl == activeUrl },
+                onComplete = { added ->
                     updateStreamControls()
-                    if (added > 0) {
+                    if (added) {
                         markHostUnstable(activeUrl)
                         setError("Server lento: passo a una fonte alternativa…")
                         tryNextCandidate(gen, null)
@@ -2603,9 +2602,7 @@ class MainActivity : AppCompatActivity() {
                         setError("Server lento o saturo: tocca ↻ Fonte sul video o prova un altro canale.")
                     }
                 }
-            }
-            return
-        }
+            )) return
         setError("Server lento o saturo: tocca ↻ Fonte sul video o prova un altro canale.")
     }
 
@@ -2825,7 +2822,7 @@ class MainActivity : AppCompatActivity() {
         headers.keys.removeAll { it.equals("Connection", ignoreCase = true) }
         httpFactory.setUserAgent(ua)
         httpFactory.setDefaultRequestProperties(headers)
-        val itemBuilder = MediaItem.Builder().setUri(effectiveUrl)
+        val itemBuilder = MediaItem.Builder().setUri(effectiveUrl).setMediaId(startSeq.toString())
         when {
             isDash -> itemBuilder.setMimeType(MimeTypes.APPLICATION_MPD)
             useHls -> itemBuilder.setMimeType(MimeTypes.APPLICATION_M3U8)
@@ -2879,20 +2876,7 @@ class MainActivity : AppCompatActivity() {
                 player.setMediaSource(src)
             }
             useHls -> {
-                // Nuova istanza fresca di HlsMediaSource per ogni avvio/riconnessione (evita stato residuo tra stream)
-                val src = HlsMediaSource.Factory(dsFactory)
-                    .setAllowChunklessPreparation(false)
-                    .setLoadErrorHandlingPolicy(loadErrorPolicy)
-                    .setPlaylistTrackerFactory { dataSourceFactory, loadErrorHandlingPolicy, playlistParserFactory, cmcdConfiguration ->
-                        DefaultHlsPlaylistTracker(
-                            dataSourceFactory,
-                            loadErrorHandlingPolicy,
-                            playlistParserFactory,
-                            cmcdConfiguration,
-                            /* playlistStuckTargetDurationCoefficient = */ 5.5
-                        )
-                    }
-                    .createMediaSource(item)
+                val src = hlsFactory.createMediaSource(item)
                 player.setMediaSource(src, /* resetPosition = */ true)
             }
             else -> player.setMediaItem(item, /* resetPosition = */ true)
@@ -3285,8 +3269,8 @@ class MainActivity : AppCompatActivity() {
             return
         }
         if (userLive) {
-            setFullscreen(true)
             playChannel(ch)
+            setFullscreen(true)
         } else if (currentChannel?.url == ch.url) setFullscreen(true) else playChannel(ch)
     }
 
@@ -4275,6 +4259,68 @@ class MainActivity : AppCompatActivity() {
 
     private val triedUrls = HashSet<String>()
     private var mandraRescueDone = false
+    private var cachedSourcesChecked = false
+    private var candidateAttempt = 0
+    private val sourceResolvers = Executors.newFixedThreadPool(3, bgFactory)
+    private data class SourceLookahead(
+        val url: String,
+        val startedAt: Long,
+        val result: CompletableFuture<List<String>>
+    )
+
+    private var nextResolution: SourceLookahead? = null
+
+    private fun resolveSource(gen: Int, url: String): CompletableFuture<List<String>> =
+        CompletableFuture.supplyAsync({
+            if (gen == playGen && !Thread.currentThread().isInterrupted) MandraStreams.resolve(url) else emptyList()
+        }, sourceResolvers)
+
+    private fun enqueueAlternates(urls: List<String>): Boolean {
+        var added = false
+        for (raw in urls) {
+            val url = toXtreamHlsOnly(raw)
+            if (!XtreamHls.isExplicitTs(url) && url !in triedUrls && url !in fallbackQueue) {
+                fallbackQueue.add(url)
+                added = true
+            }
+        }
+        return added
+    }
+
+    private fun requestAlternateSources(
+        name: String,
+        stillCurrent: () -> Boolean,
+        onComplete: (Boolean) -> Unit
+    ): Boolean {
+        val autoOn = mandraAutoOn()
+        val vegetaOn = vegetaAutoOn()
+        if (mandraRescueDone || name.isEmpty() || (!autoOn && !vegetaOn)) return false
+        val useCache = !cachedSourcesChecked
+        cachedSourcesChecked = true
+        if (!useCache) mandraRescueDone = true
+        bg {
+            val urls = buildList {
+                if (vegetaOn) {
+                    if (!useCache && !VegetaPlaylists.isFresh()) runCatching { VegetaPlaylists.refresh(cacheDir) }
+                    addAll(VegetaPlaylists.fallbacksForName(cacheDir, name))
+                }
+                if (autoOn) {
+                    if (!useCache && !MandraStreams.isFresh()) runCatching { MandraStreams.refresh(cacheDir) }
+                    addAll(MandraStreams.fallbacksForName(cacheDir, name))
+                }
+            }
+            uiSafe {
+                if (!stillCurrent()) return@uiSafe
+                val added = enqueueAlternates(urls)
+                if (added) {
+                    onComplete(true)
+                } else if (!useCache || !requestAlternateSources(name, stillCurrent, onComplete)) {
+                    onComplete(false)
+                }
+            }
+        }
+        return true
+    }
 
     // Chiave della "linea" (host + eventuale username Xtream): due server diversi o due account diversi
     // sullo stesso canale hanno chiavi distinte e possono riprodurre in parallelo su più dispositivi!
@@ -4342,6 +4388,8 @@ class MainActivity : AppCompatActivity() {
     private fun playChannel(ch: Channel) {
         val gen = ++playGen
         cancelStreamRecovery()
+        nextResolution = null
+        videoBlackout.visibility = View.VISIBLE
         currentChannel = ch
         currentUrl = ""
         wasPlayingCurrentUrl = false
@@ -4350,18 +4398,15 @@ class MainActivity : AppCompatActivity() {
         behindLiveRetries = 0
         queueRecycles = 0
         shortDropCount = 0
-        resetStreamStats()
         lastRebufferMarkAt = 0L
         rebufferTimes.clear()
         hadAnyPlaybackInSession = false
         triedUrls.clear()
         mandraRescueDone = false
+        cachedSourcesChecked = false
         fallbackQueue.clear()
         fallbackQueue.addAll(collectChannelCandidates(ch))
-        playerCookies.clear()
-        abortPlayerHttpCalls()
-        player.stop()
-        player.clearMediaItems()
+        stopActivePlayer()
         showNowPlaying(ch)
         updateStreamControls()
         spinner.visibility = View.VISIBLE
@@ -4373,6 +4418,7 @@ class MainActivity : AppCompatActivity() {
     // Prova il prossimo flusso disponibile: se è un indirizzo dinamico Mandra (mandra://...) lo risolve in background
     private fun tryNextCandidate(gen: Int, lastErr: PlaybackException?) {
         if (gen != playGen) return
+        val attempt = ++candidateAttempt
         var next: String? = null
         while (fallbackQueue.isNotEmpty()) {
             val cand = fallbackQueue.removeFirst()
@@ -4382,36 +4428,13 @@ class MainActivity : AppCompatActivity() {
             }
         }
         if (next == null) {
-            val chName = currentChannel?.name.orEmpty()
-            val autoOn = mandraAutoOn()
-            val vegetaOn = vegetaAutoOn()
-            if (!mandraRescueDone && chName.isNotEmpty() && (autoOn || vegetaOn)) {
-                mandraRescueDone = true
+            if (requestAlternateSources(
+                    name = currentChannel?.name.orEmpty(),
+                    stillCurrent = { gen == playGen && attempt == candidateAttempt },
+                    onComplete = { tryNextCandidate(gen, lastErr) }
+                )) {
                 spinner.visibility = View.VISIBLE
                 playBtn.visibility = View.INVISIBLE
-                bg {
-                    val extra = ArrayList<String>()
-                    if (vegetaOn) {
-                        if (!VegetaPlaylists.isFresh()) {
-                            try { VegetaPlaylists.refresh(cacheDir) } catch (_: Exception) {}
-                        }
-                        extra.addAll(VegetaPlaylists.fallbacksForName(cacheDir, chName))
-                    }
-                    if (autoOn) {
-                        if (!MandraStreams.isFresh()) {
-                            try { MandraStreams.refresh(cacheDir) } catch (_: Exception) {}
-                        }
-                        extra.addAll(MandraStreams.fallbacksForName(cacheDir, chName))
-                    }
-                    uiSafe {
-                        if (gen != playGen) return@uiSafe
-                        for (rawU in extra) {
-                            val hlsU = toXtreamHlsOnly(rawU)
-                            if (hlsU !in triedUrls && hlsU !in fallbackQueue) fallbackQueue.add(hlsU)
-                        }
-                        tryNextCandidate(gen, lastErr)
-                    }
-                }
                 return
             }
             // Se durante questa visione il canale aveva già trasmesso, riprova un nuovo giro dei server dopo una breve pausa
@@ -4463,20 +4486,29 @@ class MainActivity : AppCompatActivity() {
         val dynUrl = next
         var finished = false
         val resolveTimeoutRun = Runnable {
-            if (gen != playGen || finished) return@Runnable
+            if (gen != playGen || attempt != candidateAttempt || finished) return@Runnable
             finished = true
             markHostUnstable(dynUrl)
             deprioritizeHost(dynUrl)
             tryNextCandidate(gen, lastErr)
         }
-        ui.postDelayed(resolveTimeoutRun, 4_500L)
-        bg {
-            val resolved = MandraStreams.resolve(dynUrl)
+        val now = SystemClock.elapsedRealtime()
+        val prefetched = nextResolution?.takeIf {
+            it.url == dynUrl && now - it.startedAt < 4_500L
+        }
+        val resolution = prefetched?.result ?: resolveSource(gen, dynUrl)
+        val elapsed = if (prefetched == null) 0L else now - prefetched.startedAt
+        ui.postDelayed(resolveTimeoutRun, 4_500L - elapsed)
+        // Prepara solo il prossimo resolver indipendente, senza aprire altri flussi video.
+        nextResolution = fallbackQueue.firstOrNull()
+            ?.takeIf { MandraStreams.isDynamic(it) && hostOf(it) != hostOf(dynUrl) && it !in triedUrls }
+            ?.let { SourceLookahead(it, now, resolveSource(gen, it)) }
+        resolution.whenComplete { resolved, _ ->
             uiSafe {
                 ui.removeCallbacks(resolveTimeoutRun)
-                if (gen != playGen || finished) return@uiSafe
+                if (gen != playGen || attempt != candidateAttempt || finished) return@uiSafe
                 finished = true
-                val fresh = resolved.map { toXtreamHlsOnly(it) }
+                val fresh = resolved.orEmpty().map { toXtreamHlsOnly(it) }
                     .filter { !XtreamHls.isExplicitTs(it) && it !in triedUrls }
                 if (fresh.isEmpty()) {
                     markHostUnstable(dynUrl)
@@ -6602,6 +6634,7 @@ class MainActivity : AppCompatActivity() {
     override fun onDestroy() {
         if (::screenTransition.isInitialized) screenTransition.cancelAll()
         ui.removeCallbacksAndMessages(null)
+        sourceResolvers.shutdownNow()
         playerCookies.clear()
         player.release()
         super.onDestroy()
