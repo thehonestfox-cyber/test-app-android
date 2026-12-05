@@ -240,36 +240,4 @@
         </LinearLayout>
     </androidx.core.widget.NestedScrollView>
 
-    <LinearLayout
-        android:id="@+id/menuFloatingShortcuts"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_gravity="bottom|end"
-        android:layout_marginEnd="8dp"
-        android:layout_marginBottom="8dp"
-        android:background="@drawable/echo_settings_pill"
-        android:elevation="3dp"
-        android:gravity="center_vertical"
-        android:padding="12dp">
-
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/menuPlaylistShortcut"
-            style="@style/EchoMenuFloatingButton"
-            android:layout_marginEnd="8dp"
-            android:contentDescription="Playlist"
-            app:backgroundTint="@color/echo_settings_floating"
-            app:icon="@drawable/echo_ic_extension_32dp"
-            app:iconTint="@color/echo_settings_text"
-            app:strokeColor="@color/echo_settings_text"
-            app:strokeWidth="1dp" />
-
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/menuAppearanceShortcut"
-            style="@style/EchoMenuFloatingButton"
-            android:contentDescription="Aspetto e stile"
-            app:backgroundTint="@color/echo_settings_tonal"
-            app:icon="@drawable/ic_settings_outline"
-            app:iconTint="@color/echo_settings_on_tonal" />
-    </LinearLayout>
-
 </FrameLayout>

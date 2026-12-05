@@ -742,18 +742,15 @@ class MainActivity : AppCompatActivity() {
         val gutter = resources.getDimensionPixelSize(R.dimen.echo_home_gutter)
         val headerGap = resources.getDimensionPixelSize(R.dimen.echo_home_header_gap)
         val header = layoutInflater.inflate(R.layout.item_main_header, null)
-        fun bindHeaderAction(id: Int, onClick: () -> Unit) = header.findViewById<MaterialCardView>(id).apply {
+        header.findViewById<MaterialCardView>(R.id.homeSettingsCard).apply {
             val normalStroke = c(MR.attr.colorOutline)
             val focusStroke = focusColor(context)
             onFocusChangeListener = View.OnFocusChangeListener { _, hasFocus ->
                 strokeColor = if (hasFocus) focusStroke else normalStroke
                 strokeWidth = if (hasFocus) dp(3) else dp(1)
             }
-            setOnClickListener { onClick() }
+            setOnClickListener { showMenu() }
         }
-
-        bindHeaderAction(R.id.homeLibraryCard) { openCompleta() }
-        bindHeaderAction(R.id.homeSettingsCard) { showMenu() }
 
         val cards = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -1140,10 +1137,6 @@ class MainActivity : AppCompatActivity() {
             clipToOutline = true
         }
 
-        val shortcuts = view.findViewById<View>(R.id.menuFloatingShortcuts)
-        view.findViewById<View>(R.id.menuPlaylistShortcut).ring(20).setOnClickListener { openCategory(3) }
-        view.findViewById<View>(R.id.menuAppearanceShortcut).ring(20).setOnClickListener { openCategory(1) }
-
         // Gruppo 1: Impostazioni
         view.findViewById<View>(R.id.menuPlayer).setOnClickListener { openCategory(0) }
         view.findViewById<View>(R.id.menuLookAndFeel).setOnClickListener { openCategory(1) }
@@ -1208,15 +1201,6 @@ class MainActivity : AppCompatActivity() {
             }
             val sheet = dialog.findViewById<FrameLayout>(MR.id.design_bottom_sheet) ?: return@setOnShowListener
             sheet.layoutParams = sheet.layoutParams.apply { height = ViewGroup.LayoutParams.MATCH_PARENT }
-            fun pinShortcutsToVisibleBottom() {
-                val parent = sheet.parent as? View ?: return
-                if (parent.height == 0 || view.height == 0) return
-                val nav = ViewCompat.getRootWindowInsets(parent)
-                    ?.getInsets(WindowInsetsCompat.Type.navigationBars())?.bottom ?: lastSystemInsets.bottom
-                val visibleBottom = parent.height - nav - sheet.top - view.top
-                shortcuts.translationY = (visibleBottom - view.height).coerceAtMost(0).toFloat()
-            }
-            view.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> pinShortcutsToVisibleBottom() }
             dialog.behavior.apply {
                 // EchoBottomSheetStyle usa esattamente peekHeight = 512dp (e su TV 90% dello schermo).
                 // Quando è espanso a tutto schermo (STATE_EXPANDED), disattiviamo isHideable così uno swipe
@@ -1228,7 +1212,6 @@ class MainActivity : AppCompatActivity() {
                 state = com.google.android.material.bottomsheet.BottomSheetBehavior.STATE_COLLAPSED
                 addBottomSheetCallback(object : com.google.android.material.bottomsheet.BottomSheetBehavior.BottomSheetCallback() {
                     override fun onStateChanged(bottomSheet: View, newState: Int) {
-                        pinShortcutsToVisibleBottom()
                         when (newState) {
                             com.google.android.material.bottomsheet.BottomSheetBehavior.STATE_EXPANDED -> {
                                 isHideable = false
@@ -1240,12 +1223,9 @@ class MainActivity : AppCompatActivity() {
                             else -> {}
                         }
                     }
-                    override fun onSlide(bottomSheet: View, slideOffset: Float) {
-                        pinShortcutsToVisibleBottom()
-                    }
+                    override fun onSlide(bottomSheet: View, slideOffset: Float) {}
                 })
             }
-            view.post { pinShortcutsToVisibleBottom() }
         }
         dialog.show()
     }

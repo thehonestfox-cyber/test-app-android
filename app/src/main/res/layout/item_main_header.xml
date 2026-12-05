@@ -8,27 +8,10 @@
     android:gravity="center"
     android:paddingHorizontal="@dimen/echo_home_gutter">
 
-    <com.google.android.material.card.MaterialCardView
-        android:id="@+id/homeLibraryCard"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_margin="4dp"
-        android:clickable="true"
-        android:focusable="true"
-        app:cardBackgroundColor="@color/pez_menu_sheet"
-        app:cardCornerRadius="24dp"
-        app:cardElevation="0dp"
-        app:contentPadding="4dp"
-        app:strokeColor="?attr/colorOutline"
-        app:strokeWidth="1dp">
-
-        <ImageView
-            android:layout_width="32dp"
-            android:layout_height="32dp"
-            android:contentDescription="Completa"
-            android:src="@drawable/echo_ic_extension_32dp"
-            app:tint="?attr/colorControlNormal" />
-    </com.google.android.material.card.MaterialCardView>
+    <!-- Mantiene il titolo centrato rispetto alla card Impostazioni. -->
+    <Space
+        android:layout_width="@dimen/echo_home_header_action_slot"
+        android:layout_height="0dp" />
 
     <TextView
         android:id="@+id/homeTitle"
