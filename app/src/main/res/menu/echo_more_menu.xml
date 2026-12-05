@@ -6,6 +6,7 @@
         android:id="@+id/menu_more"
         android:icon="@drawable/ic_more_horiz"
         android:title="Altro"
-        app:showAsAction="ifRoom" />
+        app:iconTint="?attr/colorOnSurface"
+        app:showAsAction="always" />
 
 </menu>

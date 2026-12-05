@@ -69,8 +69,12 @@
                 android:layout_width="match_parent"
                 android:layout_height="?attr/actionBarSize"
                 android:background="@android:color/transparent"
-                app:contentInsetStart="24dp"
-                app:layout_collapseMode="pin" />
+                android:paddingEnd="4dp"
+                app:layout_collapseMode="pin"
+                app:menu="@menu/echo_more_menu"
+                app:navigationContentDescription="Indietro"
+                app:navigationIcon="@drawable/echo_ic_back"
+                app:navigationIconTint="?attr/colorOnSurface" />
 
         </com.google.android.material.appbar.CollapsingToolbarLayout>
 

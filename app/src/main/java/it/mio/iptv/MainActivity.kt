@@ -3471,10 +3471,12 @@ class MainActivity : AppCompatActivity() {
             .setPadding(dp(24) + b.left, dp(64) + b.top, dp(24) + b.right, dp(80))
         val toolbar = detail.findViewById<MaterialToolbar>(R.id.eventToolBar)
         val params = toolbar.layoutParams as CollapsingToolbarLayout.LayoutParams
-        if (params.topMargin != b.top || params.leftMargin != b.left || params.rightMargin != b.right) {
+        val left = dp(8) + b.left
+        val right = dp(8) + b.right
+        if (params.topMargin != b.top || params.leftMargin != left || params.rightMargin != right) {
             params.topMargin = b.top
-            params.leftMargin = b.left
-            params.rightMargin = b.right
+            params.leftMargin = left
+            params.rightMargin = right
             toolbar.layoutParams = params
         }
         detail.findViewById<CollapsingToolbarLayout>(R.id.eventCollapsingToolbar).apply {
@@ -3510,6 +3512,20 @@ class MainActivity : AppCompatActivity() {
             val fraction = (-offset.toFloat() / layout.totalScrollRange.coerceAtLeast(1)).coerceIn(0f, 1f)
             coverWrap.alpha = 1f - (fraction * 3f).coerceAtMost(1f)
         })
+
+        detail.findViewById<MaterialToolbar>(R.id.eventToolBar).apply {
+            setNavigationOnClickListener { closeEventDetail() }
+            setOnMenuItemClickListener { item ->
+                if (item.itemId != R.id.menu_more) return@setOnMenuItemClickListener false
+                showEventMoreDialog(ch)
+                true
+            }
+            for (i in 0 until childCount) {
+                val child = getChildAt(i)
+                if (child is ImageButton) child.ring(24)
+            }
+            post { findViewById<View>(R.id.menu_more)?.ring(24) }
+        }
 
         val fallbackLogo = ImageView(this).apply {
             scaleType = ImageView.ScaleType.FIT_CENTER
@@ -3564,6 +3580,51 @@ class MainActivity : AppCompatActivity() {
             cover.doOnLayout { refreshBackdrop() }
         }
         show(detail, dir)
+    }
+
+    private fun shareEventInfo(ch: Channel) {
+        val zone = ZoneId.systemDefault()
+        val whenTxt = if (ch.start > 0L) {
+            Instant.ofEpochMilli(ch.start).atZone(zone)
+                .format(DateTimeFormatter.ofPattern("d MMM yyyy HH:mm", Locale.ITALIAN))
+        } else ""
+        val lines = listOfNotNull(
+            ch.name,
+            ch.category.takeIf { it.isNotBlank() },
+            whenTxt.takeIf { it.isNotBlank() }?.let { "Calcio d'inizio: $it" },
+            ch.tv.takeIf { it.isNotBlank() }?.let { "TV: $it" }
+        ).joinToString("\n")
+        val send = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_TEXT, lines)
+        }
+        startActivity(Intent.createChooser(send, ch.name))
+    }
+
+    private fun showEventMoreDialog(ch: Channel) {
+        val items = mutableListOf("Copia nome evento", "Condividi dettagli")
+        if (ch.tv.isNotBlank() || ch.rawName.isNotBlank()) items.add("Cerca canale in Completa")
+        MaterialAlertDialogBuilder(this)
+            .setTitle(ch.name)
+            .setItems(items.toTypedArray()) { _, which ->
+                when (items[which]) {
+                    "Copia nome evento" -> {
+                        val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                        cm.setPrimaryClip(ClipData.newPlainText("evento", ch.name))
+                        toast("Nome evento copiato")
+                    }
+                    "Condividi dettagli" -> shareEventInfo(ch)
+                    "Cerca canale in Completa" -> {
+                        val q = ch.tv.split("·").firstOrNull()?.trim()?.takeIf { it.isNotEmpty() }
+                            ?: ch.rawName
+                        eventDetailView = null
+                        eventDetailChannel = null
+                        showUser(null, source = null, fromHub = false, dir = NavDir.FORWARD)
+                        searchField.editText?.setText(q)
+                    }
+                }
+            }
+            .show()
     }
 
     // Riga sotto il nome dell'evento: la qualità del canale trovato, oppure (calendario MandraKodi) i canali della

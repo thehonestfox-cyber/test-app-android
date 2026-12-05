@@ -8,7 +8,7 @@ Riferimento: `Echo_4.1.2_Expressive.apk`, pacchetto `dev.brahmkshatriya.echo.exp
 | `dialog_settings`, `SideBarButton`, `EchoBottomSheetStyle` | Padding esterno 20dp orizzontale e 72dp in fondo; logo PEZ8 96dp, titolo 28sp, chiusura con stile Outlined Expressive e stroke 0dp; righe minime 64dp, icone laterali 24dp, pulsanti con spaziatura −4dp; apertura 512dp su telefono, lasciato l'adattamento TV di PEZ8. |
 | `item_tab`, `item_tab_container` | Padding laterale 24dp, spaziatura e margini verticali 4dp, pulsanti checkable Material3Expressive. Sulle liste molto grandi PEZ8 conserva il proprio RecyclerView. |
 
-La texture `grain_noise.png` viene dall'APK di riferimento. Restano di PEZ8 il marchio, la palette, le azioni e i contenuti; le icone del player a schermo intero non sono state sostituite. La scheda degli eventi terminati mantiene la copertina, il titolo che si compatta scorrendo e una sfumatura ricavata dalla copertina. Non mostra azioni, descrizioni o punteggio; si torna alla lista con il comando Indietro di sistema.
+La texture `grain_noise.png` viene dall'APK di riferimento. Restano di PEZ8 il marchio, la palette, le azioni e i contenuti; le icone del player a schermo intero non sono state sostituite. La scheda degli eventi terminati mantiene la copertina, il titolo che si compatta scorrendo e una sfumatura ricavata dalla copertina. La barra in alto contiene solo Indietro e Altro; sotto il titolo non ci sono pulsanti, descrizioni o punteggio.
 
 ## Rifinitura dal confronto su telefono
 
