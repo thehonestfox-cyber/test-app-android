@@ -240,10 +240,13 @@ object SportsDb {
     }
 
     /** Stemma di una squadra (versione ridotta) in un ImageView. */
-    fun loadBadge(iv: ImageView, url: String) {
+    fun loadBadge(iv: ImageView, url: String, onReady: (() -> Unit)? = null) {
         iv.load(badgeUrl(url)) {
             size(BADGE_PX)          // parte subito, senza aspettare che la vista sia misurata, e decodifica piccolo
             crossfade(false)
+            if (onReady != null) {
+                listener(onSuccess = { _, _ -> iv.post { onReady() } })
+            }
         }
     }
 

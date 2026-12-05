@@ -89,6 +89,8 @@ object MandraStreams {
     private val refreshLock = Any()
     private val sigLock = Any()
     @Volatile private var memCatalog: List<Channel>? = null
+    @Volatile private var memIndexByMergeKey: Map<String, Channel>? = null
+    @Volatile private var memIndexSource: List<Channel>? = null
     @Volatile private var memFetchedAt = 0L
     @Volatile private var vavooSig: String? = null
     @Volatile private var vavooSigAt = 0L
@@ -130,6 +132,26 @@ object MandraStreams {
         val target = mergeKey(channelName)
         if (target.isEmpty()) return emptyList()
         val ch = cached(cacheDir).firstOrNull { mergeKey(it.name) == target } ?: return emptyList()
+        return (listOf(ch.url) + ch.fallbacks).filter { it.isNotEmpty() }.distinct()
+    }
+
+    /** Versione O(1) solo da RAM (sicura sul thread UI, zero I/O su disco e zero `synchronized`). */
+    fun fastFallbacksForName(channelName: String): List<String> {
+        val list = memCatalog ?: return emptyList()
+        val target = mergeKey(channelName)
+        if (target.isEmpty()) return emptyList()
+        var idx = memIndexByMergeKey
+        if (idx == null || memIndexSource !== list) {
+            val built = HashMap<String, Channel>(list.size * 2)
+            for (c in list) {
+                val k = mergeKey(c.name)
+                if (k.isNotEmpty() && !built.containsKey(k)) built[k] = c
+            }
+            memIndexByMergeKey = built
+            memIndexSource = list
+            idx = built
+        }
+        val ch = idx[target] ?: return emptyList()
         return (listOf(ch.url) + ch.fallbacks).filter { it.isNotEmpty() }.distinct()
     }
 
@@ -326,14 +348,33 @@ object MandraStreams {
 
     // ---------- Unione dei doppioni (un solo canale in lista, tutti i server nei fallbacks) ----------
 
+    // Chiave di deduplica a singola passata (zero regex ripetute su liste da 100.000+ canali)
     private fun mergeKey(name: String): String {
-        val shifted = plusShiftRe.replace(name) { " plus${it.groupValues[1]} " }
-        val tokens = nonAlnumRe.replace(FixtureParsers.fold(shifted), " ").trim().split(' ')
-            .filter { it.isNotEmpty() && it !in qualityTok }
-            .flatMap { w -> tokRe.findAll(w).map { it.value }.toList() }
-            .filter { it.isNotEmpty() }
-            .map { numWords[it] ?: it }
-        val compact = tokens.joinToString("")
+        val folded = FixtureParsers.fold(if (name.indexOf('+') >= 0) plusShiftRe.replace(name) { " plus${it.groupValues[1]} " } else name)
+        val n = folded.length
+        val sb = StringBuilder(n)
+        var i = 0
+        while (i < n) {
+            val c = folded[i]
+            if ((c in 'a'..'z') || (c in '0'..'9')) {
+                val start = i
+                val isDigit = c in '0'..'9'
+                i++
+                while (i < n) {
+                    val cc = folded[i]
+                    val match = if (isDigit) (cc in '0'..'9') else (cc in 'a'..'z')
+                    if (!match) break
+                    i++
+                }
+                val tok = folded.substring(start, i)
+                if (tok !in qualityTok) {
+                    sb.append(numWords[tok] ?: tok)
+                }
+            } else {
+                i++
+            }
+        }
+        val compact = sb.toString()
         return if (compact == "20mediaset") "20" else compact
     }
 
@@ -342,22 +383,39 @@ object MandraStreams {
     }
 
     private fun mergeByChannel(list: List<Channel>): List<Channel> {
-        val groups = LinkedHashMap<String, MutableList<Channel>>()
+        val groups = LinkedHashMap<String, MutableList<Channel>>(list.size)
         for (ch in list) {
             val k = mergeKey(ch.name)
             if (k.isEmpty()) continue
-            groups.getOrPut(k) { ArrayList() }.add(ch)
+            var bucket = groups[k]
+            if (bucket == null) {
+                bucket = ArrayList(1)
+                groups[k] = bucket
+            }
+            bucket.add(ch)
         }
         val out = ArrayList<Channel>(groups.size)
-        for ((_, chs) in groups) {
+        for (chs in groups.values) {
+            if (chs.size == 1) {
+                out.add(chs[0])
+                continue
+            }
             val sorted = chs.sortedWith(compareBy<Channel>({ it.sourceRank }, { qualityOrder(it.quality) }))
             val best = sorted.first()
-            val allUrls = sorted.flatMap { listOf(it.url) + it.fallbacks }.filter { it.isNotEmpty() }.distinct()
-            val allLogos = sorted.flatMap { it.logos }.filter { it.isNotEmpty() }.distinct()
+            val chosenCat = sorted.firstOrNull { it.category != Categorizer.ALTRI }?.category ?: best.category
+            val allUrls = LinkedHashSet<String>()
+            val allLogos = LinkedHashSet<String>()
+            for (c in sorted) {
+                if (c.url.isNotEmpty()) allUrls.add(c.url)
+                for (fb in c.fallbacks) if (fb.isNotEmpty()) allUrls.add(fb)
+                for (lg in c.logos) if (lg.isNotEmpty()) allLogos.add(lg)
+            }
+            allUrls.remove(best.url)
             out.add(
                 best.copy(
-                    logos = allLogos,
-                    fallbacks = allUrls.filter { it != best.url }
+                    category = chosenCat,
+                    logos = ArrayList(allLogos),
+                    fallbacks = ArrayList(allUrls)
                 )
             )
         }
@@ -405,12 +463,13 @@ object MandraStreams {
                     else -> 3
                 }
             }
+            val savedCat = o.optString("c", Categorizer.ALTRI)
             out.add(
                 Channel(
                     name = n,
                     rawName = o.optString("rn", n),
                     quality = o.optString("q", ""),
-                    category = o.optString("c", Categorizer.ALTRI),
+                    category = Categorizer.categorize(n, savedCat),
                     url = reordered.first(),
                     logos = List(lg.length()) { lg.optString(it, "") }.filter { it.isNotEmpty() },
                     fallbacks = reordered.drop(1),
@@ -574,22 +633,8 @@ object MandraStreams {
         }
     }
 
-    private fun resolveVavooTsFallback(playUrl: String): String? {
-        if (playUrl.length <= 12 || !playUrl.contains("vavoo-iptv")) return null
-        val form = "vec=" + URLEncoder.encode(LOKKE_VEC, "UTF-8")
-        val resp = httpPostForm(URL_LOKKE_PING, form, mapOf("User-Agent" to "MediaHubMX/2"), 7_000) ?: return null
-        val signed = try {
-            JSONObject(resp).optJSONObject("response")?.optString("signed", "")?.trim()
-        } catch (_: Exception) {
-            null
-        }
-        if (signed.isNullOrEmpty()) return null
-        val base = playUrl.replace("vavoo-iptv", "live2").dropLast(12)
-        return withHeaders("$base.ts?n=1&b=5&vavoo_auth=$signed", "User-Agent" to "VAVOO/2.6")
-    }
-
     private fun resolveVavoo(playUrl: String): List<String> {
-        val out = ArrayList<String>(4)
+        val out = ArrayList<String>(1)
         var resolved: String? = null
         val sig = getVavooSignature(force = false)
         if (!sig.isNullOrEmpty()) {
@@ -601,7 +646,7 @@ object MandraStreams {
                 }
             }
         }
-        if (resolved != null) {
+        if (resolved != null && !XtreamHls.isExplicitTs(resolved)) {
             out.add(
                 withHeaders(
                     resolved,
@@ -618,20 +663,18 @@ object MandraStreams {
                     "Origin" to "https://vavoo.to"
                 )
             )
-            out.add(resolved)
         }
-        resolveVavooTsFallback(playUrl)?.let { out.add(it) }
         return out.distinct()
     }
 
     // --- 3) Kool.to Resolver ---
 
     private fun resolveKool(id: String): List<String> {
-        val out = ArrayList<String>(3)
-        val resp = httpGet(URL_KOOL_RESOLVE + id, mapOf("User-Agent" to "Mozilla/5.0"), 8_000)
+        val out = ArrayList<String>(2)
+        val resp = httpGet(URL_KOOL_RESOLVE + id, mapOf("User-Agent" to "Mozilla/5.0"), 5_000)
         if (resp != null) {
             val u = try { JSONObject(resp).optString("url", "").trim() } catch (_: Exception) { "" }
-            if (u.startsWith("http")) {
+            if (u.startsWith("http") && !XtreamHls.isExplicitTs(u)) {
                 out.add(
                     withHeaders(
                         u,
@@ -641,8 +684,10 @@ object MandraStreams {
                     )
                 )
                 out.add(u)
+                return out.distinct()
             }
         }
+        // Fallback diretto singolo (senza mai accodare domini morti come oha.to che causano timeout multipli)
         out.add(
             withHeaders(
                 "https://www.kool.to/play/$id/index.m3u8",
@@ -651,15 +696,7 @@ object MandraStreams {
                 "User-Agent" to "ipad"
             )
         )
-        out.add(
-            withHeaders(
-                "https://oha.to/play/$id/index.m3u8",
-                "Referer" to "https://oha.to/",
-                "Origin" to "https://oha.to",
-                "User-Agent" to "ipad"
-            )
-        )
-        return out.distinct()
+        return out
     }
 
     // --- 4) DaddyLive Resolver (port di daddyCode + daddyPremium da myResolver.py di MandraKodi) ---
@@ -768,20 +805,23 @@ object MandraStreams {
     }
 
     private fun resolveDaddy(codeIn: String): List<String> {
-        val out = ArrayList<String>(3)
-        val origins = listOf("https://thedaddy.li", "https://thedaddy.pk", "https://dlhd.st", "https://dlhd.pk")
-        val players = if (codeIn == "861") listOf("stream", "cast", "watch", "plus", "player")
-        else listOf("cast", "stream", "watch", "plus", "player")
+        val out = ArrayList<String>(2)
+        val startedMono = android.os.SystemClock.elapsedRealtime()
+        val deadlineMono = startedMono + 5_500L
+        val origins = listOf("https://thedaddy.li", "https://thedaddy.pk", "https://dlhd.st")
+        val players = if (codeIn == "861") listOf("stream", "cast") else listOf("cast", "stream")
         val seenIframes = HashSet<String>()
 
         outer@ for (origin in origins) {
+            if (android.os.SystemClock.elapsedRealtime() >= deadlineMono) break
             var originReachable = false
             for (pl in players) {
+                if (android.os.SystemClock.elapsedRealtime() >= deadlineMono) break@outer
                 val pUrl = "$origin/$pl/stream-$codeIn.php"
                 val page = httpGet(
                     pUrl,
                     mapOf("User-Agent" to DADDY_UA, "Accept" to "*/*", "Referer" to "$origin/"),
-                    5_000
+                    2_500
                 ) ?: continue
                 originReachable = true
                 val rawIframe = iframeRe.find(page)?.groupValues?.get(1) ?: continue
@@ -791,10 +831,10 @@ object MandraStreams {
                 val iframeHtml = httpGet(
                     iframe,
                     mapOf("User-Agent" to DADDY_UA, "Accept" to "*/*", "Referer" to pUrl, "Origin" to origin),
-                    5_000
+                    2_500
                 ) ?: continue
                 var cand = decodeDaddyPlayerPage(iframeHtml)
-                if (cand == null) {
+                if (cand == null && android.os.SystemClock.elapsedRealtime() < deadlineMono) {
                     val rawIframe2 = iframeRe.find(iframeHtml)?.groupValues?.get(1)
                     if (rawIframe2 != null) {
                         val iframe2 = resolveRelative(iframe, rawIframe2)
@@ -802,7 +842,7 @@ object MandraStreams {
                             val html2 = httpGet(
                                 iframe2,
                                 mapOf("User-Agent" to DADDY_UA, "Accept" to "*/*", "Referer" to iframe),
-                                5_000
+                                2_500
                             )
                             if (html2 != null) {
                                 cand = decodeDaddyPlayerPage(html2)
@@ -822,7 +862,7 @@ object MandraStreams {
                         "Referer" to "$refOrigin/",
                         "Origin" to refOrigin
                     ),
-                    5_000
+                    2_500
                 )
                 if (master != null && "#EXTM3U" in master.take(4096) && !isDefacedManifest(master)) {
                     out.add(
@@ -839,24 +879,26 @@ object MandraStreams {
             if (originReachable && out.isNotEmpty()) break
         }
 
-        // Fallback daddyPremium (dokoplay server_lookup)
-        val lookup = httpGet(
-            "https://dokoplay.xyz/server_lookup.php?channel_id=premium$codeIn",
-            mapOf("User-Agent" to CHROME_UA),
-            5_000
-        )
-        if (lookup != null) {
-            val server = try { JSONObject(lookup).optString("server_key", "").trim() } catch (_: Exception) { "" }
-            if (server.isNotEmpty()) {
-                val link = "https://${server}new.kiko2.ru/$server/premium$codeIn/mono.m3u8"
-                out.add(
-                    withHeaders(
-                        link,
-                        "Referer" to "https://dokoplay.xyz/",
-                        "Origin" to "https://dokoplay.xyz",
-                        "User-Agent" to CHROME_UA
+        // Fallback daddyPremium rapido solo se non abbiamo già trovato il flusso principale
+        if (out.isEmpty() && android.os.SystemClock.elapsedRealtime() < deadlineMono) {
+            val lookup = httpGet(
+                "https://dokoplay.xyz/server_lookup.php?channel_id=premium$codeIn",
+                mapOf("User-Agent" to CHROME_UA),
+                2_500
+            )
+            if (lookup != null) {
+                val server = try { JSONObject(lookup).optString("server_key", "").trim() } catch (_: Exception) { "" }
+                if (server.isNotEmpty()) {
+                    val link = "https://${server}new.kiko2.ru/$server/premium$codeIn/mono.m3u8"
+                    out.add(
+                        withHeaders(
+                            link,
+                            "Referer" to "https://dokoplay.xyz/",
+                            "Origin" to "https://dokoplay.xyz",
+                            "User-Agent" to CHROME_UA
+                        )
                     )
-                )
+                }
             }
         }
         return out.distinct()
@@ -867,10 +909,12 @@ object MandraStreams {
     private fun httpGet(url: String, headers: Map<String, String>, timeoutMs: Int): String? {
         var conn: HttpURLConnection? = null
         return try {
+            val connMs = minOf(timeoutMs, 3_500)
+            val readMs = minOf(timeoutMs, 4_500)
             conn = (URL(url).openConnection() as HttpURLConnection).apply {
                 requestMethod = "GET"
-                connectTimeout = timeoutMs
-                readTimeout = timeoutMs
+                connectTimeout = connMs
+                readTimeout = readMs
                 instanceFollowRedirects = true
                 headers.forEach { (k, v) -> setRequestProperty(k, v) }
             }
@@ -895,11 +939,13 @@ object MandraStreams {
     ): String? {
         var conn: HttpURLConnection? = null
         return try {
+            val connMs = minOf(timeoutMs, 3_500)
+            val readMs = minOf(timeoutMs, 4_500)
             conn = (URL(url).openConnection() as HttpURLConnection).apply {
                 requestMethod = "POST"
                 doOutput = true
-                connectTimeout = timeoutMs
-                readTimeout = timeoutMs
+                connectTimeout = connMs
+                readTimeout = readMs
                 instanceFollowRedirects = true
                 setRequestProperty("Content-Type", contentType)
                 headers.forEach { (k, v) -> setRequestProperty(k, v) }

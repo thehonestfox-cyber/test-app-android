@@ -27,6 +27,41 @@
     <color name="pez_on_error">#FFFFFF</color>
     <color name="pez_outline">#6B777F</color>
     <color name="pez_outline_variant">#D5DADD</color>
-    <color name="pez_menu_sheet">#EFEEF5</color>   <!-- sfondo della scheda del menu -->
-    <color name="pez_menu_button">#E6E5ED</color>   <!-- pulsanti del menu -->
+    <color name="pez_menu_sheet">#F3F2F8</color>   <!-- sfondo della scheda del menu -->
+    <color name="pez_menu_button">#E5E4EC</color>   <!-- pulsanti del menu -->
+    <color name="pez_menu_divider">#14000000</color> <!-- linea AppBarOutline di Echo Expressive -->
+    <color name="pez_menu_accent">#E9D5E8</color>   <!-- pulsante azione rosa pastello del menu -->
+    <color name="pez_menu_on_accent">#2C132D</color>
+    <color name="pez_settings_card">#F2F3F7</color> <!-- contenitore arrotondato impostazioni -->
+
+    <!-- Palette accenti personalizzati (tema chiaro) -->
+    <color name="pez_custom_blue_primary">#3B5BA9</color>
+    <color name="pez_custom_blue_on_primary">#FFFFFF</color>
+    <color name="pez_custom_blue_container">#DAE2FF</color>
+    <color name="pez_custom_blue_on_container">#001848</color>
+
+    <color name="pez_custom_lavender_primary">#6B538C</color>
+    <color name="pez_custom_lavender_on_primary">#FFFFFF</color>
+    <color name="pez_custom_lavender_container">#EDDCFF</color>
+    <color name="pez_custom_lavender_on_container">#250E44</color>
+
+    <color name="pez_custom_emerald_primary">#286A48</color>
+    <color name="pez_custom_emerald_on_primary">#FFFFFF</color>
+    <color name="pez_custom_emerald_container">#ADF2C6</color>
+    <color name="pez_custom_emerald_on_container">#002111</color>
+
+    <color name="pez_custom_amber_primary">#7D5700</color>
+    <color name="pez_custom_amber_on_primary">#FFFFFF</color>
+    <color name="pez_custom_amber_container">#FFDEAA</color>
+    <color name="pez_custom_amber_on_container">#271900</color>
+
+    <color name="pez_custom_rose_primary">#8E4958</color>
+    <color name="pez_custom_rose_on_primary">#FFFFFF</color>
+    <color name="pez_custom_rose_container">#FFD9DF</color>
+    <color name="pez_custom_rose_on_container">#3A0717</color>
+
+    <color name="pez_custom_teal_primary">#006970</color>
+    <color name="pez_custom_teal_on_primary">#FFFFFF</color>
+    <color name="pez_custom_teal_container">#9DF0F8</color>
+    <color name="pez_custom_teal_on_container">#002022</color>
 </resources>

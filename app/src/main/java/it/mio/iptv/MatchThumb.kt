@@ -19,13 +19,21 @@ object MatchThumb {
     private const val BASE_L = 0xFF3A3F4B.toInt()
     private const val BASE_R = 0xFF272B34.toInt()
 
-    fun build(ctx: Context, home: String, away: String, league: String, eventName: String): View {
+    fun build(
+        ctx: Context,
+        home: String,
+        away: String,
+        league: String,
+        eventName: String,
+        cornerRadiusDp: Int = 12,
+        onImageReady: (() -> Unit)? = null
+    ): View {
         val density = ctx.resources.displayMetrics.density
         fun dp(v: Int) = (v * density).toInt()
 
         val root = FrameLayout(ctx)
         root.background = GradientDrawable().apply {
-            cornerRadius = dp(12).toFloat()
+            cornerRadius = dp(cornerRadiusDp).toFloat()
             setColor(BASE_L)
         }
         root.clipToOutline = true      // arrotonda anche i due colori dello sfondo
@@ -44,7 +52,7 @@ object MatchThumb {
         fun badge(url: String): ImageView = ImageView(ctx).apply {
             scaleType = ImageView.ScaleType.FIT_CENTER
             setPadding(dp(14), dp(14), dp(14), dp(14))
-            if (url.isNotEmpty()) SportsDb.loadBadge(this, url)
+            if (url.isNotEmpty()) SportsDb.loadBadge(this, url, onImageReady)
         }
 
         val row = LinearLayout(ctx).apply {
@@ -61,7 +69,7 @@ object MatchThumb {
                         scaleType = ImageView.ScaleType.FIT_CENTER
                         setPadding(dp(6), dp(6), dp(6), dp(6))
                     }
-                    SportsDb.loadBadge(lg, league)
+                    SportsDb.loadBadge(lg, league, onImageReady)
                     addView(lg, FrameLayout.LayoutParams(MATCH, MATCH))
                 }
                 addView(box, LinearLayout.LayoutParams(dp(48), dp(48)))

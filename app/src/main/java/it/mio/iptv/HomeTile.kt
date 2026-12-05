@@ -349,7 +349,7 @@ class MenuButton(
 ) : PressTile(
     context, fillColor,
     context.resources.displayMetrics.density.let { dd ->
-        val big = 20 * dd
+        val big = 22 * dd
         val small = 4 * dd
         val top = if (first) big else small
         val bottom = if (last) big else small
@@ -362,14 +362,14 @@ class MenuButton(
 ) {
     init {
         contentDescription = label
-        minimumHeight = (60 * d).toInt()
+        minimumHeight = (56 * d).toInt()
         val row = LinearLayout(context).apply {
             gravity = Gravity.CENTER_VERTICAL
-            setPadding((24 * d).toInt(), (8 * d).toInt(), (16 * d).toInt(), (8 * d).toInt())
+            setPadding((20 * d).toInt(), (6 * d).toInt(), (16 * d).toInt(), (6 * d).toInt())
             addView(ImageView(context).apply {
                 setImageResource(iconRes)
                 imageTintList = ColorStateList.valueOf(textColor)
-            }, LinearLayout.LayoutParams((24 * d).toInt(), (24 * d).toInt()).apply {
+            }, LinearLayout.LayoutParams((20 * d).toInt(), (20 * d).toInt()).apply {
                 rightMargin = (16 * d).toInt()
             })
             addView(TextView(context).apply {
@@ -380,6 +380,167 @@ class MenuButton(
                 maxLines = 1
                 ellipsize = TextUtils.TruncateAt.END
             }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        }
+        addView(row, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT, Gravity.CENTER_VERTICAL))
+    }
+}
+
+/**
+ * Riga divisa in due pulsanti stile Echo Expressive:
+ * - a sinistra il pulsante principale (angoli sinistri arrotondati 28dp, destri 6dp);
+ * - a destra il pulsante azione rapida (angoli sinistri 6dp, destri 28dp).
+ */
+class SplitMenuMainButton(
+    context: Context,
+    iconRes: Int,
+    label: String,
+    fillColor: Int,
+    textColor: Int,
+    onTap: () -> Unit
+) : PressTile(
+    context, fillColor,
+    context.resources.displayMetrics.density.let { dd ->
+        val big = 28 * dd
+        val small = 6 * dd
+        floatArrayOf(big, small, small, big)
+    },
+    veilColor = if (isNight(context)) Color.WHITE else Color.BLACK,
+    veilStrength = if (isNight(context)) 0.14f else 0.10f,
+    onTap = onTap
+) {
+    init {
+        contentDescription = label
+        minimumHeight = (56 * d).toInt()
+        val row = LinearLayout(context).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding((20 * d).toInt(), (6 * d).toInt(), (16 * d).toInt(), (6 * d).toInt())
+            addView(ImageView(context).apply {
+                setImageResource(iconRes)
+                imageTintList = ColorStateList.valueOf(textColor)
+            }, LinearLayout.LayoutParams((20 * d).toInt(), (20 * d).toInt()).apply {
+                rightMargin = (16 * d).toInt()
+            })
+            addView(TextView(context).apply {
+                text = label
+                textSize = 14f
+                setTextColor(textColor)
+                typeface = mediumFont()
+                maxLines = 1
+                ellipsize = TextUtils.TruncateAt.END
+            }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        }
+        addView(row, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT, Gravity.CENTER_VERTICAL))
+    }
+}
+
+class SplitMenuActionButton(
+    context: Context,
+    iconRes: Int,
+    description: String,
+    fillColor: Int,
+    iconColor: Int,
+    onTap: () -> Unit
+) : PressTile(
+    context, fillColor,
+    context.resources.displayMetrics.density.let { dd ->
+        val big = 28 * dd
+        val small = 6 * dd
+        floatArrayOf(small, big, big, small)
+    },
+    veilColor = if (isNight(context)) Color.WHITE else Color.BLACK,
+    veilStrength = if (isNight(context)) 0.14f else 0.10f,
+    onTap = onTap
+) {
+    init {
+        contentDescription = description
+        minimumHeight = (56 * d).toInt()
+        minimumWidth = (60 * d).toInt()
+        addView(ImageView(context).apply {
+            setImageResource(iconRes)
+            imageTintList = ColorStateList.valueOf(iconColor)
+        }, LayoutParams((22 * d).toInt(), (22 * d).toInt(), Gravity.CENTER))
+    }
+}
+
+/**
+ * Pulsante grande a tutta larghezza (1 per riga) per le sezioni/playlist di "Completa",
+ * modellato su "Explore all categories" (pillola morbida pastello/tonale, cerchio icona a sinistra,
+ * titolo + sottotitolo al centro, freccia a destra).
+ */
+class ExploreBannerTile(
+    context: Context,
+    iconRes: Int,
+    title: String,
+    sub: String,
+    fillColor: Int,
+    badgeColor: Int,
+    textColor: Int,
+    subColor: Int,
+    iconColor: Int,
+    chevronColor: Int,
+    onTap: () -> Unit
+) : PressTile(
+    context,
+    fillColor,
+    uniform(context, 28),
+    veilColor = if (isNight(context)) Color.WHITE else Color.BLACK,
+    veilStrength = if (isNight(context)) 0.14f else 0.08f,
+    onTap = onTap
+) {
+    init {
+        contentDescription = title
+        minimumHeight = (78 * d).toInt()
+
+        val badge = FrameLayout(context).apply {
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(badgeColor)
+            }
+            addView(ImageView(context).apply {
+                setImageResource(iconRes)
+                imageTintList = ColorStateList.valueOf(iconColor)
+            }, LayoutParams((22 * d).toInt(), (22 * d).toInt(), Gravity.CENTER))
+        }
+
+        val texts = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(TextView(context).apply {
+                text = title
+                textSize = 16.5f
+                setTextColor(textColor)
+                typeface = mediumFont()
+                maxLines = 1
+                ellipsize = TextUtils.TruncateAt.END
+            })
+            if (sub.isNotBlank()) addView(TextView(context).apply {
+                text = sub
+                textSize = 12.5f
+                setTextColor(subColor)
+                maxLines = 1
+                ellipsize = TextUtils.TruncateAt.END
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { topMargin = (2 * d).toInt() }
+            })
+        }
+
+        val chevron = ImageView(context).apply {
+            setImageResource(R.drawable.ic_chevron_left)
+            rotation = 180f
+            imageTintList = ColorStateList.valueOf(chevronColor)
+        }
+
+        val row = LinearLayout(context).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding((16 * d).toInt(), (14 * d).toInt(), (16 * d).toInt(), (14 * d).toInt())
+            addView(badge, LinearLayout.LayoutParams((48 * d).toInt(), (48 * d).toInt()).apply {
+                marginEnd = (16 * d).toInt()
+            })
+            addView(texts, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                marginEnd = (12 * d).toInt()
+            })
+            addView(chevron, LinearLayout.LayoutParams((22 * d).toInt(), (22 * d).toInt()))
         }
         addView(row, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT, Gravity.CENTER_VERTICAL))
     }

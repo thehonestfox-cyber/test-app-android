@@ -37,6 +37,9 @@ import com.google.android.material.progressindicator.CircularProgressIndicator
 class MultiState {
     companion object {
         const val MAX = 4
+
+        fun toHlsIfXtream(url: String): String =
+            XtreamHls.normalize(url).substringBefore('|')
     }
 
     var count = 1
@@ -128,6 +131,8 @@ class MultiPlayerOverlay(
     private val tiles = arrayOfNulls<Tile>(MultiState.MAX)
     private val players = arrayOfNulls<ExoPlayer>(MultiState.MAX)
     private val playingUrl = arrayOfNulls<String>(MultiState.MAX)
+    private val tileCandidates = Array(MultiState.MAX) { emptyList<String>() }
+    private val tileCandIndex = IntArray(MultiState.MAX)
     private val triedHls = BooleanArray(MultiState.MAX)
     private val firstErr = arrayOfNulls<PlaybackException>(MultiState.MAX)
     private val countBtns = mutableListOf<TextView>()
@@ -307,6 +312,8 @@ class MultiPlayerOverlay(
         }
         val spin = CircularProgressIndicator(context).apply {
             isIndeterminate = true
+            setIndicatorColor(Color.WHITE)
+            trackColor = Color.argb(64, 255, 255, 255)
             visibility = View.GONE
         }
         val vol = ImageView(context).apply {
@@ -390,13 +397,33 @@ class MultiPlayerOverlay(
         if (st.slots[i] == null) pickEvent(i) else setAudio(i)
     }
 
-    /** Allinea il riquadro i con l'evento assegnato (avvia, cambia o ferma il player). */
+    private fun lineKeyOf(url: String): String {
+        val raw = url.substringBefore('|')
+        return try {
+            val u = java.net.URI(raw)
+            val host = (u.host ?: "").lowercase()
+            val port = if (u.port > 0) ":${u.port}" else ""
+            val segs = (u.path ?: "").split('/').filter { it.isNotEmpty() }
+            val user = when {
+                segs.size >= 4 && segs[0].equals("live", ignoreCase = true) -> segs[1].lowercase()
+                segs.size == 3 -> segs[0].lowercase()
+                else -> ""
+            }
+            if (user.isNotEmpty()) "$host$port/$user" else "$host$port"
+        } catch (_: Exception) {
+            raw
+        }
+    }
+
+    /** Allinea il riquadro i con l'evento assegnato, evitando di usare la stessa linea Xtream già occupata da un altro riquadro! */
     private fun bind(i: Int) {
         val t = tiles[i] ?: return
         val ch = st.slots[i]
         if (ch == null) {
             t.pv.player = null
             releasePlayer(i)
+            tileCandidates[i] = emptyList()
+            tileCandIndex[i] = 0
             t.title.visibility = View.GONE
             t.spin.visibility = View.GONE
             t.hint.text = "+ Scegli un evento"
@@ -408,9 +435,25 @@ class MultiPlayerOverlay(
         t.hint.visibility = View.GONE
         val p = players[i] ?: newTilePlayer(i).also { players[i] = it }
         t.pv.player = p
-        if (playingUrl[i] != ch.url) {
+
+        val rawAll = (listOf(ch.url) + ch.fallbacks)
+            .filter { it.isNotEmpty() && !MandraStreams.isDynamic(it) }
+            .map { MultiState.toHlsIfXtream(it) }
+            .filter { !XtreamHls.isExplicitTs(it) }
+            .distinct()
+        val usedLines = (0 until st.count)
+            .filter { it != i }
+            .mapNotNull { playingUrl[it]?.let(::lineKeyOf) }
+            .toSet()
+        // Metti davanti i server NON ancora impegnati dagli altri riquadri del multi-schermo!
+        val ordered = rawAll.sortedBy { if (lineKeyOf(it) in usedLines) 1 else 0 }
+        val playUrl = ordered.firstOrNull() ?: MultiState.toHlsIfXtream(ch.url)
+        tileCandidates[i] = if (ordered.isNotEmpty()) ordered else listOf(playUrl)
+        val cur = playingUrl[i]
+        if (cur == null || cur !in tileCandidates[i]) {
+            tileCandIndex[i] = 0
             firstErr[i] = null
-            start(i, ch.url, ch.url.contains(".m3u8", ignoreCase = true))
+            start(i, playUrl, playUrl.contains(".m3u8", ignoreCase = true))
         }
     }
 
@@ -453,7 +496,16 @@ class MultiPlayerOverlay(
         playingUrl[i] = url
         triedHls[i] = asHls
         val item = MediaItem.Builder().setUri(url).apply {
-            if (asHls) setMimeType(MimeTypes.APPLICATION_M3U8)
+            if (asHls) {
+                setMimeType(MimeTypes.APPLICATION_M3U8)
+                setLiveConfiguration(
+                    MediaItem.LiveConfiguration.Builder()
+                        .setTargetOffsetMs(20_000L)
+                        .setMinPlaybackSpeed(1.0f)
+                        .setMaxPlaybackSpeed(1.0f)
+                        .build()
+                )
+            }
         }.build()
         tiles[i]?.hint?.visibility = View.GONE
         p.setMediaItem(item)
@@ -461,13 +513,21 @@ class MultiPlayerOverlay(
         p.playWhenReady = true
     }
 
-    // Se il formato non si capisce dall'URL, riprova una volta come HLS (come nel player singolo),
-    // ma non per errori del decoder: lì un secondo tentativo non serve e nasconde il problema vero.
+    // Se il formato non si capisce dall'URL, riprova una volta come HLS; se la linea è occupata/errore,
+    // passa automaticamente al prossimo server disponibile in tileCandidates[i]!
     private fun onTileError(i: Int, e: PlaybackException) {
         val url = playingUrl[i] ?: return
         if (!triedHls[i] && !Playback.isDecoderError(e)) {
             firstErr[i] = e
             start(i, url, true)
+            return
+        }
+        val cands = tileCandidates[i]
+        val nextIdx = tileCandIndex[i] + 1
+        if (!Playback.isDecoderError(e) && nextIdx < cands.size) {
+            tileCandIndex[i] = nextIdx
+            val nextUrl = cands[nextIdx]
+            start(i, nextUrl, nextUrl.contains(".m3u8", ignoreCase = true))
             return
         }
         val shown = Playback.pickError(firstErr[i], e)

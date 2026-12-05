@@ -2,12 +2,6 @@
  "fixtures": {
   "A": [
    {
-    "r": 12,
-    "h": "Monza",
-    "a": "Fiorentina",
-    "s": 1795463100000
-   },
-   {
     "r": 13,
     "h": "Venezia",
     "a": "Bologna",
@@ -1571,42 +1565,6 @@
   "B": [
    {
     "r": 13,
-    "h": "Juve Stabia",
-    "a": "Catanzaro",
-    "s": 1795543200000
-   },
-   {
-    "r": 13,
-    "h": "Benevento",
-    "a": "Empoli",
-    "s": 1795546800000
-   },
-   {
-    "r": 13,
-    "h": "Cesena",
-    "a": "Ascoli",
-    "s": 1795546800000
-   },
-   {
-    "r": 13,
-    "h": "L.R. Vicenza",
-    "a": "Carrarese",
-    "s": 1795546800000
-   },
-   {
-    "r": 13,
-    "h": "Palermo",
-    "a": "Südtirol",
-    "s": 1795546800000
-   },
-   {
-    "r": 13,
-    "h": "Virtus Entella",
-    "a": "Hellas Verona",
-    "s": 1795546800000
-   },
-   {
-    "r": 13,
     "h": "Cremonese",
     "a": "Avellino",
     "s": 1795629600000
@@ -1751,18 +1709,6 @@
    }
   ],
   "C": [
-   {
-    "r": 15,
-    "h": "Grosseto",
-    "a": "Guidonia M.",
-    "s": 1795462200000
-   },
-   {
-    "r": 15,
-    "h": "Lecco",
-    "a": "Lumezzane",
-    "s": 1795463100000
-   },
    {
     "r": 14,
     "h": "Audace Cerignola",
@@ -2323,9 +2269,165 @@
    },
    {
     "r": 19,
+    "h": "Grosseto",
+    "a": "Forlì",
+    "s": 1797622200000
+   },
+   {
+    "r": 19,
     "h": "Monopoli",
     "a": "Picerno",
     "s": 1797622200000
+   },
+   {
+    "r": 19,
+    "h": "Sambenedettese",
+    "a": "Ostiamare",
+    "s": 1797622200000
+   },
+   {
+    "r": 19,
+    "h": "Scafatese",
+    "a": "Savoia",
+    "s": 1797622200000
+   },
+   {
+    "r": 19,
+    "h": "Alcione Milano",
+    "a": "Juventus Next Gen",
+    "s": 1797687000000
+   },
+   {
+    "r": 19,
+    "h": "Cosenza",
+    "a": "Barletta",
+    "s": 1797687000000
+   },
+   {
+    "r": 19,
+    "h": "Pianese",
+    "a": "Spezia",
+    "s": 1797687000000
+   },
+   {
+    "r": 19,
+    "h": "Sorrento",
+    "a": "Potenza",
+    "s": 1797687000000
+   },
+   {
+    "r": 19,
+    "h": "Torres",
+    "a": "Vis Pesaro",
+    "s": 1797687000000
+   },
+   {
+    "r": 19,
+    "h": "Trento",
+    "a": "Novara",
+    "s": 1797687000000
+   },
+   {
+    "r": 19,
+    "h": "Audace Cerignola",
+    "a": "Bari",
+    "s": 1797697800000
+   },
+   {
+    "r": 19,
+    "h": "Campobasso",
+    "a": "Reggiana",
+    "s": 1797697800000
+   },
+   {
+    "r": 19,
+    "h": "Casertana",
+    "a": "Crotone",
+    "s": 1797697800000
+   },
+   {
+    "r": 19,
+    "h": "Livorno",
+    "a": "Gubbio",
+    "s": 1797697800000
+   },
+   {
+    "r": 19,
+    "h": "Pescara",
+    "a": "Latina",
+    "s": 1797697800000
+   },
+   {
+    "r": 19,
+    "h": "Vado",
+    "a": "Pineto",
+    "s": 1797697800000
+   },
+   {
+    "r": 19,
+    "h": "Desenzano",
+    "a": "Cittadella",
+    "s": 1797766200000
+   },
+   {
+    "r": 19,
+    "h": "Dolomiti Bellunesi",
+    "a": "Pergolettese",
+    "s": 1797766200000
+   },
+   {
+    "r": 19,
+    "h": "Inter Under 23",
+    "a": "Casarano",
+    "s": 1797766200000
+   },
+   {
+    "r": 19,
+    "h": "Catania",
+    "a": "Foggia",
+    "s": 1797773400000
+   },
+   {
+    "r": 19,
+    "h": "Folgore Caratese",
+    "a": "Ospitaletto F.",
+    "s": 1797773400000
+   },
+   {
+    "r": 19,
+    "h": "Giana Erminio",
+    "a": "Arzignano V.",
+    "s": 1797773400000
+   },
+   {
+    "r": 19,
+    "h": "Pro Vercelli",
+    "a": "Albinoleffe",
+    "s": 1797773400000
+   },
+   {
+    "r": 19,
+    "h": "Union Brescia",
+    "a": "Lumezzane",
+    "s": 1797773400000
+   },
+   {
+    "r": 19,
+    "h": "Giugliano",
+    "a": "Cavese",
+    "s": 1797784200000
+   },
+   {
+    "r": 19,
+    "h": "Lecco",
+    "a": "Renate",
+    "s": 1797784200000
+   },
+   {
+    "r": 19,
+    "h": "Treviso",
+    "a": "Carpi",
+    "s": 1797784200000
    }
   ]
  },
@@ -2904,892 +3006,18 @@
    ]
   }
  ],
- "sky_at": 1795820400000,
+ "sky_at": 1795993200000,
  "hl": {
-  "monza|fiorentina|12": "10B18PMOwK0",
-  "venezia|bologna|13": "dNPKJDcBhWg"
+  "venezia|bologna|13": "dNPKJDcBhWg",
+  "frosinone|parma|13": "p92njFn6Tbc",
+  "inter|genoa|13": "GfpNCfI5TkQ",
+  "roma|monza|13": "7xjV4-mFG2w",
+  "como|juventus|13": "6lM8XdcuFPs"
  },
  "sport": {
-  "aggiornato": "2026-11-28T11:01:32+01:00",
+  "aggiornato": "2026-11-30T09:40:54+01:00",
   "stato": "ok",
   "eventi": [
-   {
-    "t": "MotoGP: Valencian Community Grand Prix - FP2",
-    "c": "Motori",
-    "s": "MotoGP",
-    "i": 1795857000000,
-    "d": 75,
-    "tv": [
-     "Sky Sport MotoGP",
-     "NOW"
-    ]
-   },
-   {
-    "t": "MotoGP: Valencian Community Grand Prix - Q1",
-    "c": "Motori",
-    "s": "MotoGP",
-    "i": 1795859400000,
-    "d": 75,
-    "tv": [
-     "TV8",
-     "Sky Sport MotoGP",
-     "NOW"
-    ]
-   },
-   {
-    "t": "Primavera 1: Milan-Lecce",
-    "c": "Calcio",
-    "s": "Primavera 1",
-    "i": 1795860000000,
-    "d": 150,
-    "tv": [
-     "Sportitalia"
-    ]
-   },
-   {
-    "t": "MotoGP: Valencian Community Grand Prix - Q2",
-    "c": "Motori",
-    "s": "MotoGP",
-    "i": 1795860900000,
-    "d": 75,
-    "tv": [
-     "TV8",
-     "Sky Sport MotoGP",
-     "NOW"
-    ]
-   },
-   {
-    "t": "Moto2 e Moto3: M3 - Valencian GP - Quali",
-    "c": "Motori",
-    "s": "Moto2 e Moto3",
-    "i": 1795866900000,
-    "d": 75,
-    "tv": []
-   },
-   {
-    "t": "Bundesliga 2: Hertha-Karlsruhe",
-    "c": "Calcio",
-    "s": "Bundesliga 2",
-    "i": 1795867200000,
-    "d": 150,
-    "tv": [
-     "Sky Sport Max"
-    ]
-   },
-   {
-    "t": "Primavera 1: Juventus-Hellas Verona",
-    "c": "Calcio",
-    "s": "Primavera 1",
-    "i": 1795867200000,
-    "d": 150,
-    "tv": [
-     "Sportitalia"
-    ]
-   },
-   {
-    "t": "Moto2 e Moto3: M2 - Valencian GP - Quali",
-    "c": "Motori",
-    "s": "Moto2 e Moto3",
-    "i": 1795870200000,
-    "d": 75,
-    "tv": []
-   },
-   {
-    "t": "Nations Championship: Galles-Giappone",
-    "c": "Altri sport",
-    "s": "Rugby",
-    "i": 1795871400000,
-    "d": 150,
-    "tv": [
-     "Sky Sport Arena"
-    ]
-   },
-   {
-    "t": "Serie C: Athletic Carpi vs Lecco",
-    "c": "Calcio",
-    "s": "Serie C",
-    "i": 1795872600000,
-    "d": 150,
-    "tv": [
-     "Sky Sport 254",
-     "SKY Go Italia",
-     "NOW TV"
-    ]
-   },
-   {
-    "t": "Serie C: Giugliano vs Team Altamura",
-    "c": "Calcio",
-    "s": "Serie C",
-    "i": 1795872600000,
-    "d": 150,
-    "tv": [
-     "Sky Sport 255",
-     "SKY Go Italia",
-     "NOW TV"
-    ]
-   },
-   {
-    "t": "Serie C: Gubbio vs Vado",
-    "c": "Calcio",
-    "s": "Serie C",
-    "i": 1795872600000,
-    "d": 150,
-    "tv": [
-     "Sky Sport 253",
-     "SKY Go Italia",
-     "NOW TV"
-    ]
-   },
-   {
-    "t": "Serie C: Novara vs Alcione",
-    "c": "Calcio",
-    "s": "Serie C",
-    "i": 1795872600000,
-    "d": 150,
-    "tv": [
-     "Sky Sport 256",
-     "SKY Go Italia",
-     "NOW TV"
-    ]
-   },
-   {
-    "t": "Serie C: Nuova Monterosi vs Campobasso",
-    "c": "Calcio",
-    "s": "Serie C",
-    "i": 1795872600000,
-    "d": 150,
-    "tv": [
-     "Sky Sport 252",
-     "SKY Go Italia",
-     "NOW TV"
-    ]
-   },
-   {
-    "t": "Serie C: Pescara-Pianese",
-    "c": "Calcio",
-    "s": "Serie C",
-    "i": 1795872600000,
-    "d": 150,
-    "tv": [
-     "Sky Sport Calcio"
-    ]
-   },
-   {
-    "t": "Serie A: Frosinone vs Parma",
-    "c": "Calcio",
-    "s": "Serie A",
-    "i": 1795874400000,
-    "d": 150,
-    "tv": [
-     "Paramount+",
-     "Peacock",
-     "ESPN Mexico",
-     "Disney+ Premium Caribbean",
-     "DAZN",
-     "DAZN Canada"
-    ]
-   },
-   {
-    "t": "Serie B: Ascoli vs Virtus Entella",
-    "c": "Calcio",
-    "s": "Serie B",
-    "i": 1795874400000,
-    "d": 150,
-    "tv": [
-     "LAB Channel",
-     "DAZN",
-     "DAZN Italia"
-    ]
-   },
-   {
-    "t": "Serie B: Carrarese vs Juve Stabia",
-    "c": "Calcio",
-    "s": "Serie B",
-    "i": 1795874400000,
-    "d": 150,
-    "tv": [
-     "LAB Channel",
-     "DAZN",
-     "DAZN Italia"
-    ]
-   },
-   {
-    "t": "Serie B: Empoli vs Verona",
-    "c": "Calcio",
-    "s": "Serie B",
-    "i": 1795874400000,
-    "d": 150,
-    "tv": [
-     "LAB Channel",
-     "DAZN",
-     "DAZN Italia"
-    ]
-   },
-   {
-    "t": "MotoGP: Valencian Community Grand Prix - Sprint",
-    "c": "Motori",
-    "s": "MotoGP",
-    "i": 1795874400000,
-    "d": 60,
-    "tv": [
-     "TV8",
-     "Sky Sport MotoGP",
-     "NOW"
-    ]
-   },
-   {
-    "t": "Saudi League: Al Ettifaq-Al Hilal",
-    "c": "Calcio",
-    "s": "Saudi League",
-    "i": 1795875600000,
-    "d": 150,
-    "tv": [
-     "Sportitalia"
-    ]
-   },
-   {
-    "t": "Coppa del Mondo – Killington: Slalom Gigante F (1a manche): 1a manche",
-    "c": "Altri sport",
-    "s": "Sci alpino",
-    "i": 1795876200000,
-    "d": 150,
-    "tv": [
-     "Rai Sport"
-    ]
-   },
-   {
-    "t": "Bundesliga: Amburgo-Bayern Monaco",
-    "c": "Calcio",
-    "s": "Bundesliga",
-    "i": 1795876200000,
-    "d": 150,
-    "tv": [
-     "Sky Sport Max"
-    ]
-   },
-   {
-    "t": "Formula 1: Qatar Grand Prix - FP3",
-    "c": "Motori",
-    "s": "Formula 1",
-    "i": 1795876200000,
-    "d": 75,
-    "tv": [
-     "Sky Sport F1",
-     "Sky Sport 1",
-     "Sky Sport 4K",
-     "NOW"
-    ]
-   },
-   {
-    "t": "Premier League: Leeds United-Coventry City",
-    "c": "Calcio",
-    "s": "Premier League",
-    "i": 1795878000000,
-    "d": 150,
-    "tv": [
-     "Sky Sport Mix"
-    ]
-   },
-   {
-    "t": "Premier League: Manchester United-Brentford",
-    "c": "Calcio",
-    "s": "Premier League",
-    "i": 1795878000000,
-    "d": 150,
-    "tv": [
-     "Sky Sport 1"
-    ]
-   },
-   {
-    "t": "Serie A1: Napoli-Posillipo",
-    "c": "Altri sport",
-    "s": "Pallanuoto maschile",
-    "i": 1795880700000,
-    "d": 150,
-    "tv": [
-     "Rai Sport"
-    ]
-   },
-   {
-    "t": "Serie B: Vicenza vs Cesena",
-    "c": "Calcio",
-    "s": "Serie B",
-    "i": 1795882500000,
-    "d": 150,
-    "tv": [
-     "LAB Channel",
-     "DAZN",
-     "DAZN Italia"
-    ]
-   },
-   {
-    "t": "Formula 2 e Formula 3: F2 - Qatar GP - Sprint Race",
-    "c": "Motori",
-    "s": "Formula 2 e Formula 3",
-    "i": 1795882800000,
-    "d": 60,
-    "tv": []
-   },
-   {
-    "t": "Serie C: Salernitana-Monopoli",
-    "c": "Calcio",
-    "s": "Serie C",
-    "i": 1795883400000,
-    "d": 150,
-    "tv": [
-     "Sky Sport Calcio"
-    ]
-   },
-   {
-    "t": "Nations Championship: Inghilterra-Nuova Zelanda",
-    "c": "Altri sport",
-    "s": "Rugby",
-    "i": 1795884000000,
-    "d": 150,
-    "tv": [
-     "Sky Sport Arena"
-    ]
-   },
-   {
-    "t": "Serie A: Torino vs Lazio",
-    "c": "Calcio",
-    "s": "Serie A",
-    "i": 1795885200000,
-    "d": 150,
-    "tv": [
-     "Paramount+",
-     "Peacock",
-     "Disney+ Premium Caribbean",
-     "fuboTV Canada",
-     "DAZN",
-     "DAZN Canada"
-    ]
-   },
-   {
-    "t": "Coppa del Mondo – Killington: Slalom Gigante F (2a manche): 2a manche",
-    "c": "Altri sport",
-    "s": "Sci alpino",
-    "i": 1795887000000,
-    "d": 150,
-    "tv": [
-     "Eurosport",
-     "Rai Sport"
-    ]
-   },
-   {
-    "t": "Bundesliga: Stoccarda-Eintracht Francoforte",
-    "c": "Calcio",
-    "s": "Bundesliga",
-    "i": 1795887000000,
-    "d": 150,
-    "tv": [
-     "Sky Sport Mix"
-    ]
-   },
-   {
-    "t": "Premier League: Ipswich-Aston Villa",
-    "c": "Calcio",
-    "s": "Premier League",
-    "i": 1795887000000,
-    "d": 150,
-    "tv": [
-     "Sky Sport Max"
-    ]
-   },
-   {
-    "t": "Formula 1: Qatar Grand Prix - Qualifiche",
-    "c": "Motori",
-    "s": "Formula 1",
-    "i": 1795888800000,
-    "d": 75,
-    "tv": [
-     "Sky Sport F1",
-     "Sky Sport 1",
-     "Sky Sport 4K",
-     "TV8",
-     "NOW"
-    ]
-   },
-   {
-    "t": "Serie B: Palermo vs Benevento",
-    "c": "Calcio",
-    "s": "Serie B",
-    "i": 1795890600000,
-    "d": 150,
-    "tv": [
-     "LAB Channel",
-     "DAZN",
-     "DAZN Italia"
-    ]
-   },
-   {
-    "t": "Coppa del Mondo: Copper Mountain. Super G M",
-    "c": "Altri sport",
-    "s": "Sci alpino",
-    "i": 1795891500000,
-    "d": 150,
-    "tv": [
-     "Eurosport",
-     "Rai Sport"
-    ]
-   },
-   {
-    "t": "Serie A: Internazionale vs Genoa",
-    "c": "Calcio",
-    "s": "Serie A",
-    "i": 1795895100000,
-    "d": 150,
-    "tv": [
-     "Paramount+",
-     "fuboTV",
-     "Peacock",
-     "Telemundo",
-     "Telemundo Deportes En Vivo",
-     "DAZN",
-     "Sky Sport 1",
-     "Sky Sport Calcio"
-    ]
-   },
-   {
-    "t": "Serie A1: Cuneo-Scandicci",
-    "c": "Volley",
-    "s": "Serie A1 femminile",
-    "i": 1795896000000,
-    "d": 150,
-    "tv": [
-     "Rai Sport"
-    ]
-   },
-   {
-    "t": "Liga Profesional: Velez Sarsfield-Independiente",
-    "c": "Calcio",
-    "s": "Liga Profesional",
-    "i": 1795906800000,
-    "d": 150,
-    "tv": [
-     "Sportitalia"
-    ]
-   },
-   {
-    "t": "Liga Profesional: Instituto-River Plate",
-    "c": "Calcio",
-    "s": "Liga Profesional",
-    "i": 1795914000000,
-    "d": 150,
-    "tv": [
-     "Sportitalia"
-    ]
-   },
-   {
-    "t": "Serie B: Empoli vs Verona",
-    "c": "Calcio",
-    "s": "Serie B",
-    "i": 1795915800000,
-    "d": 150,
-    "tv": [
-     "LAB Channel",
-     "DAZN Italia"
-    ]
-   },
-   {
-    "t": "MotoGP: Valencian Community Grand Prix - Warm Up",
-    "c": "Motori",
-    "s": "MotoGP",
-    "i": 1795941600000,
-    "d": 75,
-    "tv": [
-     "Sky Sport MotoGP",
-     "NOW"
-    ]
-   },
-   {
-    "t": "Primavera 1: Sassuolo-Inter",
-    "c": "Calcio",
-    "s": "Primavera 1",
-    "i": 1795946400000,
-    "d": 150,
-    "tv": [
-     "Sportitalia"
-    ]
-   },
-   {
-    "t": "Moto2 e Moto3: M3 - Valencian GP - Race",
-    "c": "Motori",
-    "s": "Moto2 e Moto3",
-    "i": 1795946400000,
-    "d": 150,
-    "tv": []
-   },
-   {
-    "t": "Moto2 e Moto3: M2 - Valencian GP - Race",
-    "c": "Motori",
-    "s": "Moto2 e Moto3",
-    "i": 1795950900000,
-    "d": 150,
-    "tv": []
-   },
-   {
-    "t": "Serie A: Udinese vs Fiorentina",
-    "c": "Calcio",
-    "s": "Serie A",
-    "i": 1795951800000,
-    "d": 150,
-    "tv": [
-     "CBS Sports Network",
-     "Paramount+",
-     "fuboTV",
-     "Peacock",
-     "DAZN",
-     "DAZN Canada"
-    ]
-   },
-   {
-    "t": "Serie C: Barletta-Inter U23",
-    "c": "Calcio",
-    "s": "Serie C",
-    "i": 1795951800000,
-    "d": 150,
-    "tv": [
-     "Sky Sport Calcio"
-    ]
-   },
-   {
-    "t": "Serie C: Spezia-Pineto",
-    "c": "Calcio",
-    "s": "Serie C",
-    "i": 1795951800000,
-    "d": 150,
-    "tv": [
-     "Sky Sport Mix"
-    ]
-   },
-   {
-    "t": "Premier League: Everton-Liverpool",
-    "c": "Calcio",
-    "s": "Premier League",
-    "i": 1795953600000,
-    "d": 150,
-    "tv": [
-     "Sky Sport Arena"
-    ]
-   },
-   {
-    "t": "Primavera 1: Roma-Fiorentina",
-    "c": "Calcio",
-    "s": "Primavera 1",
-    "i": 1795953600000,
-    "d": 150,
-    "tv": [
-     "Sportitalia"
-    ]
-   },
-   {
-    "t": "Formula 2 e Formula 3: F2 - Qatar GP - Feature Race",
-    "c": "Motori",
-    "s": "Formula 2 e Formula 3",
-    "i": 1795954800000,
-    "d": 150,
-    "tv": []
-   },
-   {
-    "t": "MotoGP: Valencian Community Grand Prix - Gara",
-    "c": "Motori",
-    "s": "MotoGP",
-    "i": 1795957200000,
-    "d": 150,
-    "tv": [
-     "TV8",
-     "Sky Sport MotoGP",
-     "NOW"
-    ]
-   },
-   {
-    "t": "Nations Championship: Scozia-Argentina",
-    "c": "Altri sport",
-    "s": "Rugby",
-    "i": 1795957800000,
-    "d": 150,
-    "tv": [
-     "Sky Sport Max"
-    ]
-   },
-   {
-    "t": "Serie A Elite: Vicenza-Roma",
-    "c": "Altri sport",
-    "s": "Rugby",
-    "i": 1795958100000,
-    "d": 150,
-    "tv": [
-     "Rai Sport"
-    ]
-   },
-   {
-    "t": "Serie C: Casarano-Catania",
-    "c": "Calcio",
-    "s": "Serie C",
-    "i": 1795959000000,
-    "d": 150,
-    "tv": [
-     "Sky Sport Calcio"
-    ]
-   },
-   {
-    "t": "Serie A: Sassuolo vs Napoli",
-    "c": "Calcio",
-    "s": "Serie A",
-    "i": 1795960800000,
-    "d": 150,
-    "tv": [
-     "CBS Sports Network",
-     "Paramount+",
-     "fuboTV",
-     "Peacock",
-     "DAZN",
-     "DAZN Canada"
-    ]
-   },
-   {
-    "t": "Serie B: Modena-Padova",
-    "c": "Calcio",
-    "s": "Serie B",
-    "i": 1795960800000,
-    "d": 150,
-    "tv": [
-     "DAZN"
-    ]
-   },
-   {
-    "t": "Serie B: Sudtirol-Mantova",
-    "c": "Calcio",
-    "s": "Serie B",
-    "i": 1795960800000,
-    "d": 150,
-    "tv": [
-     "DAZN"
-    ]
-   },
-   {
-    "t": "SuperLega: Verona-Trentino",
-    "c": "Volley",
-    "s": "SuperLega",
-    "i": 1795960800000,
-    "d": 150,
-    "tv": [
-     "Rai 2"
-    ]
-   },
-   {
-    "t": "Premier League: Sunderland-Tottenham",
-    "c": "Calcio",
-    "s": "Premier League",
-    "i": 1795961100000,
-    "d": 150,
-    "tv": [
-     "Sky Sport Arena"
-    ]
-   },
-   {
-    "t": "Bundesliga: Friburgo-RB Lipsia",
-    "c": "Calcio",
-    "s": "Bundesliga",
-    "i": 1795962600000,
-    "d": 150,
-    "tv": [
-     "Sky Sport Mix"
-    ]
-   },
-   {
-    "t": "Coppa del Mondo – Killington: Slalom F (1a manche): 1a manche",
-    "c": "Altri sport",
-    "s": "Sci alpino",
-    "i": 1795966200000,
-    "d": 150,
-    "tv": [
-     "Rai Sport"
-    ]
-   },
-   {
-    "t": "Formula 1: Qatar Grand Prix - Gara",
-    "c": "Motori",
-    "s": "Formula 1",
-    "i": 1795968000000,
-    "d": 150,
-    "tv": [
-     "Sky Sport F1",
-     "Sky Sport 1",
-     "Sky Sport 4K",
-     "TV8",
-     "NOW"
-    ]
-   },
-   {
-    "t": "Serie B: Sampdoria-Cremonese",
-    "c": "Calcio",
-    "s": "Serie B",
-    "i": 1795968900000,
-    "d": 150,
-    "tv": [
-     "DAZN"
-    ]
-   },
-   {
-    "t": "Premier League: Arsenal-Manchester City",
-    "c": "Calcio",
-    "s": "Premier League",
-    "i": 1795969800000,
-    "d": 150,
-    "tv": [
-     "Sky Sport Arena"
-    ]
-   },
-   {
-    "t": "Nations Championship: Francia-Sudafrica",
-    "c": "Altri sport",
-    "s": "Rugby",
-    "i": 1795970400000,
-    "d": 150,
-    "tv": [
-     "Sky Sport Max"
-    ]
-   },
-   {
-    "t": "Coppa del Mondo – Copper Mountain: Slalom Gigante M (1a manche): 1a manche",
-    "c": "Altri sport",
-    "s": "Sci alpino",
-    "i": 1795971600000,
-    "d": 150,
-    "tv": [
-     "Eurosport",
-     "Rai Sport"
-    ]
-   },
-   {
-    "t": "Qualificazioni FIBA Mondiali: Bosnia ed Erzegovina-Lituania",
-    "c": "Basket",
-    "s": "Qualificazioni FIBA Mondiali",
-    "i": 1795971600000,
-    "d": 150,
-    "tv": [
-     "Sky Sport Mix"
-    ]
-   },
-   {
-    "t": "Serie A: Roma-Monza",
-    "c": "Calcio",
-    "s": "Serie A",
-    "i": 1795971600000,
-    "d": 150,
-    "tv": [
-     "Sky",
-     "DAZN",
-     "Sky Sport Calcio"
-    ]
-   },
-   {
-    "t": "Qualificazioni FIBA Mondiali: Serbia-Italia",
-    "c": "Basket",
-    "s": "Qualificazioni FIBA Mondiali",
-    "i": 1795975200000,
-    "d": 150,
-    "tv": [
-     "Sky Sport Basket",
-     "Sky Sport 1"
-    ]
-   },
-   {
-    "t": "Coppa del Mondo – Killington: Slalom F (2a manche): 2a manche",
-    "c": "Altri sport",
-    "s": "Sci alpino",
-    "i": 1795977000000,
-    "d": 150,
-    "tv": [
-     "Eurosport",
-     "Rai Sport"
-    ]
-   },
-   {
-    "t": "Bundesliga: Borussia Dortmund-Bayer Leverkusen",
-    "c": "Calcio",
-    "s": "Bundesliga",
-    "i": 1795977000000,
-    "d": 150,
-    "tv": [
-     "Sky Sport Arena"
-    ]
-   },
-   {
-    "t": "Serie B: Arezzo-Pisa",
-    "c": "Calcio",
-    "s": "Serie B",
-    "i": 1795977000000,
-    "d": 150,
-    "tv": [
-     "DAZN"
-    ]
-   },
-   {
-    "t": "Serie A: Como-Juventus",
-    "c": "Calcio",
-    "s": "Serie A",
-    "i": 1795981500000,
-    "d": 150,
-    "tv": [
-     "DAZN"
-    ]
-   },
-   {
-    "t": "Coppa del Mondo – Copper Mountain: Slalom Gigante M (2a manche): 2a manche",
-    "c": "Altri sport",
-    "s": "Sci alpino",
-    "i": 1795982400000,
-    "d": 150,
-    "tv": [
-     "Eurosport",
-     "Rai Sport"
-    ]
-   },
-   {
-    "t": "Liga Profesional: Boca Juniors-Gymnasia La Plata",
-    "c": "Calcio",
-    "s": "Liga Profesional",
-    "i": 1795995000000,
-    "d": 150,
-    "tv": [
-     "Sportitalia"
-    ]
-   },
-   {
-    "t": "NBA: Houston Rockets-Los Angeles Lakers",
-    "c": "Basket",
-    "s": "NBA",
-    "i": 1795998600000,
-    "d": 150,
-    "tv": [
-     "Sky Sport 1"
-    ]
-   },
-   {
-    "t": "Serie B: Sampdoria vs Cremonese",
-    "c": "Calcio",
-    "s": "Serie B",
-    "i": 1796005800000,
-    "d": 150,
-    "tv": [
-     "LAB Channel",
-     "DAZN Italia"
-    ]
-   },
-   {
-    "t": "Serie B: Arezzo vs Pisa",
-    "c": "Calcio",
-    "s": "Serie B",
-    "i": 1796013000000,
-    "d": 150,
-    "tv": [
-     "LAB Channel",
-     "DAZN Italia"
-    ]
-   },
    {
     "t": "Amichevole U23: Italia-Portogallo",
     "c": "Calcio",
@@ -3821,6 +3049,18 @@
     ]
    },
    {
+    "t": "Serie A: Lecce vs Atalanta",
+    "c": "Calcio",
+    "s": "Serie A",
+    "i": 1796059800000,
+    "d": 150,
+    "tv": [
+     "DAZN",
+     "DAZN Italia",
+     "DAZN1"
+    ]
+   },
+   {
     "t": "Qualificazioni FIBA Mondiali: Francia-Svezia",
     "c": "Basket",
     "s": "Qualificazioni FIBA Mondiali",
@@ -3831,34 +3071,57 @@
     ]
    },
    {
-    "t": "Serie B: Catanzaro-Avellino",
+    "t": "Serie B: Catanzaro vs Avellino",
     "c": "Calcio",
     "s": "Serie B",
     "i": 1796067000000,
     "d": 150,
     "tv": [
-     "DAZN"
+     "LAB Channel",
+     "DAZN",
+     "DAZN Italia"
     ]
    },
    {
-    "t": "Serie C: Latina-Grosseto",
+    "t": "Serie C: Latina vs Grosseto",
     "c": "Calcio",
     "s": "Serie C",
     "i": 1796067000000,
     "d": 150,
     "tv": [
-     "Sky Sport Calcio"
+     "Sky Sport 252",
+     "Sky Sport Calcio",
+     "SKY Go Italia",
+     "NOW TV"
     ]
    },
    {
-    "t": "Serie C: Reggiana-Ostiamare",
+    "t": "Serie A: Cagliari vs Milan",
+    "c": "Calcio",
+    "s": "Serie A",
+    "i": 1796067900000,
+    "d": 150,
+    "tv": [
+     "DAZN",
+     "DAZN Italia",
+     "DAZN1"
+    ]
+   },
+   {
+    "t": "Serie C: Reggiana vs Ostia Mare Lidocalcio",
     "c": "Calcio",
     "s": "Serie C",
     "i": 1796067900000,
     "d": 150,
     "tv": [
+     "Sky Sport 251",
+     "RAI Sport 1",
+     "Sky Sport Uno",
      "Rai Sport",
-     "Sky Sport 1"
+     "Sky Sport 1",
+     "SKY Go Italia",
+     "RaiPlay",
+     "NOW TV"
     ]
    },
    {
@@ -3868,8 +3131,8 @@
     "i": 1796070600000,
     "d": 150,
     "tv": [
-     "TeleXitos",
-     "DAZN"
+     "DAZN Italia",
+     "DAZN1"
     ]
    },
    {
@@ -3879,8 +3142,8 @@
     "i": 1796077800000,
     "d": 150,
     "tv": [
-     "TeleXitos",
-     "DAZN"
+     "DAZN Italia",
+     "DAZN1"
     ]
    },
    {
@@ -4227,44 +3490,73 @@
     ]
    },
    {
-    "t": "Serie B: Pisa-Sampdoria",
+    "t": "Serie B: Pisa vs Sampdoria",
     "c": "Calcio",
     "s": "Serie B",
     "i": 1796412600000,
     "d": 150,
     "tv": [
-     "DAZN"
+     "LAB Channel",
+     "DAZN",
+     "DAZN Italia"
     ]
    },
    {
-    "t": "Serie C: Audace Cerignola-Sorrento",
+    "t": "Serie C: Audace Cerignola vs Sorrento",
     "c": "Calcio",
     "s": "Serie C",
     "i": 1796412600000,
     "d": 150,
     "tv": [
      "Sky Sport Max",
-     "Sky Sport Arena"
+     "Sky Sport Arena",
+     "SKY Go Italia",
+     "NOW TV"
     ]
    },
    {
-    "t": "Serie C: Livorno-Vis Pesaro",
+    "t": "Serie C: Livorno vs Vis Pesaro",
     "c": "Calcio",
     "s": "Serie C",
     "i": 1796412600000,
     "d": 150,
     "tv": [
-     "Sky Sport 1"
+     "Sky Sport 1",
+     "SKY Go Italia",
+     "NOW TV"
     ]
    },
    {
-    "t": "Serie A: Bologna-Roma",
+    "t": "Serie C: Pro Vercelli vs Lumezzane",
+    "c": "Calcio",
+    "s": "Serie C",
+    "i": 1796412600000,
+    "d": 150,
+    "tv": [
+     "SKY Go Italia",
+     "NOW TV"
+    ]
+   },
+   {
+    "t": "Serie A: Bologna vs Roma",
     "c": "Calcio",
     "s": "Serie A",
     "i": 1796413500000,
     "d": 150,
     "tv": [
-     "DAZN"
+     "DAZN",
+     "DAZN Italia",
+     "DAZN1"
+    ]
+   },
+   {
+    "t": "Primavera 1: Fiorentina-Cagliari",
+    "c": "Calcio",
+    "s": "Primavera 1",
+    "i": 1796463000000,
+    "d": 150,
+    "tv": [
+     "Sportitalia"
     ]
    },
    {
@@ -4281,12 +3573,100 @@
     ]
    },
    {
+    "t": "Bundesliga 2: 1. FC Norimberga-Bochum",
+    "c": "Calcio",
+    "s": "Bundesliga 2",
+    "i": 1796472000000,
+    "d": 150,
+    "tv": [
+     "Sky Sport Arena"
+    ]
+   },
+   {
+    "t": "Primavera 1: Torino-Inter",
+    "c": "Calcio",
+    "s": "Primavera 1",
+    "i": 1796472000000,
+    "d": 150,
+    "tv": [
+     "Sportitalia"
+    ]
+   },
+   {
     "t": "Formula 2 e Formula 3: F2 - Abu Dhabi GP - Sprint Race",
     "c": "Motori",
     "s": "Formula 2 e Formula 3",
     "i": 1796472900000,
     "d": 60,
     "tv": []
+   },
+   {
+    "t": "Premier League: Chelsea-Liverpool",
+    "c": "Calcio",
+    "s": "Premier League",
+    "i": 1796473800000,
+    "d": 150,
+    "tv": [
+     "Sky Sport 1"
+    ]
+   },
+   {
+    "t": "Serie C: Inter U23-Bari",
+    "c": "Calcio",
+    "s": "Serie C",
+    "i": 1796477400000,
+    "d": 150,
+    "tv": [
+     "Sky Sport Calcio"
+    ]
+   },
+   {
+    "t": "Serie A: Monza vs Como",
+    "c": "Calcio",
+    "s": "Serie A",
+    "i": 1796479200000,
+    "d": 150,
+    "tv": [
+     "DAZN",
+     "DAZN Italia",
+     "DAZN1"
+    ]
+   },
+   {
+    "t": "Serie B: Cesena vs Carrarese",
+    "c": "Calcio",
+    "s": "Serie B",
+    "i": 1796479200000,
+    "d": 150,
+    "tv": [
+     "LAB Channel",
+     "DAZN",
+     "DAZN Italia"
+    ]
+   },
+   {
+    "t": "Serie B: Mantova vs Ascoli",
+    "c": "Calcio",
+    "s": "Serie B",
+    "i": 1796479200000,
+    "d": 150,
+    "tv": [
+     "LAB Channel",
+     "DAZN",
+     "DAZN Italia"
+    ]
+   },
+   {
+    "t": "Serie B: Modena vs Arezzo",
+    "c": "Calcio",
+    "s": "Serie B",
+    "i": 1796479200000,
+    "d": 150,
+    "tv": [
+     "LAB Channel",
+     "DAZN",
+     "DAZN Italia"
+    ]
    },
    {
     "t": "Formula 1: Abu Dhabi Grand Prix - Qualifiche",
@@ -4303,12 +3683,516 @@
     ]
    },
    {
+    "t": "Bundesliga: Bayer Leverkusen-Borussia Moenchengladbach",
+    "c": "Calcio",
+    "s": "Bundesliga",
+    "i": 1796481000000,
+    "d": 150,
+    "tv": [
+     "Sky Sport Arena"
+    ]
+   },
+   {
+    "t": "Premier League: Aston Villa-Crystal Palace",
+    "c": "Calcio",
+    "s": "Premier League",
+    "i": 1796482800000,
+    "d": 150,
+    "tv": [
+     "Sky Sport Max"
+    ]
+   },
+   {
+    "t": "Premier League: Bournemouth-Hull City",
+    "c": "Calcio",
+    "s": "Premier League",
+    "i": 1796482800000,
+    "d": 150,
+    "tv": [
+     "Sky Sport Mix"
+    ]
+   },
+   {
+    "t": "Premier League: Manchester United-Coventry City",
+    "c": "Calcio",
+    "s": "Premier League",
+    "i": 1796482800000,
+    "d": 150,
+    "tv": [
+     "Sky Sport 1"
+    ]
+   },
+   {
+    "t": "Serie B: Padova-Vicenza",
+    "c": "Calcio",
+    "s": "Serie B",
+    "i": 1796487300000,
+    "d": 150,
+    "tv": [
+     "DAZN"
+    ]
+   },
+   {
+    "t": "Coppa del Mondo – Mont-Tremblant: Slalom Gigante F (1a manche): 1a manche",
+    "c": "Altri sport",
+    "s": "Sci alpino",
+    "i": 1796488200000,
+    "d": 150,
+    "tv": [
+     "Eurosport"
+    ]
+   },
+   {
+    "t": "Serie C: Casertana-Potenza",
+    "c": "Calcio",
+    "s": "Serie C",
+    "i": 1796488200000,
+    "d": 150,
+    "tv": [
+     "Sky Sport Calcio"
+    ]
+   },
+   {
+    "t": "Serie C: Forli-Spezia",
+    "c": "Calcio",
+    "s": "Serie C",
+    "i": 1796488200000,
+    "d": 150,
+    "tv": [
+     "Sky Sport Arena"
+    ]
+   },
+   {
+    "t": "Serie A: Frosinone vs Internazionale",
+    "c": "Calcio",
+    "s": "Serie A",
+    "i": 1796490000000,
+    "d": 150,
+    "tv": [
+     "DAZN",
+     "DAZN Italia",
+     "DAZN1"
+    ]
+   },
+   {
+    "t": "Bundesliga: Eintracht Francoforte-Werder Brema",
+    "c": "Calcio",
+    "s": "Bundesliga",
+    "i": 1796491800000,
+    "d": 150,
+    "tv": [
+     "Sky Sport Max"
+    ]
+   },
+   {
+    "t": "Premier League: Nottingham Forest-Brighton",
+    "c": "Calcio",
+    "s": "Premier League",
+    "i": 1796491800000,
+    "d": 150,
+    "tv": [
+     "Sky Sport 1"
+    ]
+   },
+   {
+    "t": "Coppa del Mondo: Beaver Creek. Super G M",
+    "c": "Altri sport",
+    "s": "Sci alpino",
+    "i": 1796493600000,
+    "d": 150,
+    "tv": [
+     "Eurosport"
+    ]
+   },
+   {
+    "t": "Serie A: Reyer Venezia-Derthona Tortona",
+    "c": "Basket",
+    "s": "Serie A",
+    "i": 1796495400000,
+    "d": 150,
+    "tv": [
+     "Sky Sport Basket"
+    ]
+   },
+   {
+    "t": "Serie B: Juve Stabia-Benevento",
+    "c": "Calcio",
+    "s": "Serie B",
+    "i": 1796495400000,
+    "d": 150,
+    "tv": [
+     "DAZN"
+    ]
+   },
+   {
+    "t": "Coppa del Mondo – Mont-Tremblant: Slalom Gigante F (2a manche): 2a manche",
+    "c": "Altri sport",
+    "s": "Sci alpino",
+    "i": 1796499000000,
+    "d": 150,
+    "tv": [
+     "Eurosport"
+    ]
+   },
+   {
+    "t": "United Rugby Championship: Glasgow Warriors-Benetton Treviso",
+    "c": "Altri sport",
+    "s": "Rugby",
+    "i": 1796499900000,
+    "d": 150,
+    "tv": [
+     "Sky Sport Arena"
+    ]
+   },
+   {
+    "t": "United Rugby Championship: Zebre-Munster",
+    "c": "Altri sport",
+    "s": "Rugby",
+    "i": 1796499900000,
+    "d": 150,
+    "tv": [
+     "Sky Sport Mix"
+    ]
+   },
+   {
+    "t": "Serie A: Napoli-Lecce",
+    "c": "Calcio",
+    "s": "Serie A",
+    "i": 1796499900000,
+    "d": 150,
+    "tv": [
+     "Sky",
+     "DAZN",
+     "Sky Sport Calcio",
+     "Sky Sport 1"
+    ]
+   },
+   {
+    "t": "Premier League: Brentford-Manchester City",
+    "c": "Calcio",
+    "s": "Premier League",
+    "i": 1796500800000,
+    "d": 150,
+    "tv": [
+     "Sky Sport Max"
+    ]
+   },
+   {
+    "t": "Qualificazioni Mondiali Brasile: Italia-Finlandia",
+    "c": "Calcio",
+    "s": "Qualificazioni Mondiali Brasile femminile",
+    "i": 1796501700000,
+    "d": 150,
+    "tv": [
+     "Rai 2"
+    ]
+   },
+   {
+    "t": "Serie B: Pisa vs Sampdoria",
+    "c": "Calcio",
+    "s": "Serie B",
+    "i": 1796508000000,
+    "d": 150,
+    "tv": [
+     "LAB Channel",
+     "DAZN Italia"
+    ]
+   },
+   {
+    "t": "Serie B: Calcio Padova vs Vicenza",
+    "c": "Calcio",
+    "s": "Serie B",
+    "i": 1796515200000,
+    "d": 150,
+    "tv": [
+     "LAB Channel",
+     "DAZN Italia"
+    ]
+   },
+   {
+    "t": "Maratona di Valencia: .",
+    "c": "Altri sport",
+    "s": "Atletica leggera",
+    "i": 1796540400000,
+    "d": 150,
+    "tv": [
+     "Eurosport 2",
+     "Sky Sport Arena"
+    ]
+   },
+   {
     "t": "Formula 2 e Formula 3: F2 - Abu Dhabi GP - Feature Race",
     "c": "Motori",
     "s": "Formula 2 e Formula 3",
     "i": 1796549100000,
     "d": 150,
     "tv": []
+   },
+   {
+    "t": "Serie A: Genoa-Torino",
+    "c": "Calcio",
+    "s": "Serie A",
+    "i": 1796556600000,
+    "d": 150,
+    "tv": [
+     "DAZN"
+    ]
+   },
+   {
+    "t": "Serie C: Catania-Cavese",
+    "c": "Calcio",
+    "s": "Serie C",
+    "i": 1796556600000,
+    "d": 150,
+    "tv": [
+     "Sky Sport Calcio"
+    ]
+   },
+   {
+    "t": "Serie C: Pianese-Reggiana",
+    "c": "Calcio",
+    "s": "Serie C",
+    "i": 1796556600000,
+    "d": 150,
+    "tv": [
+     "Sky Sport Arena"
+    ]
+   },
+   {
+    "t": "Serie C: Treviso-Arzignano V.",
+    "c": "Calcio",
+    "s": "Serie C",
+    "i": 1796556600000,
+    "d": 150,
+    "tv": [
+     "Sky Sport Mix"
+    ]
+   },
+   {
+    "t": "Bundesliga 2: Wolfsburg-Magdegburg",
+    "c": "Calcio",
+    "s": "Bundesliga 2",
+    "i": 1796560200000,
+    "d": 150,
+    "tv": [
+     "Sky Sport Max"
+    ]
+   },
+   {
+    "t": "Formula 1: Abu Dhabi Grand Prix - Gara",
+    "c": "Motori",
+    "s": "Formula 1",
+    "i": 1796562000000,
+    "d": 150,
+    "tv": [
+     "Sky Sport F1",
+     "Sky Sport 1",
+     "Sky Sport 4K",
+     "TV8",
+     "NOW"
+    ]
+   },
+   {
+    "t": "Serie C: Union Brescia-Juventus Next Gen",
+    "c": "Calcio",
+    "s": "Serie C",
+    "i": 1796563800000,
+    "d": 150,
+    "tv": [
+     "Sky Sport Calcio"
+    ]
+   },
+   {
+    "t": "Premier League: Newcastle-Sunderland",
+    "c": "Calcio",
+    "s": "Premier League",
+    "i": 1796565600000,
+    "d": 150,
+    "tv": [
+     "Sky Sport Arena"
+    ]
+   },
+   {
+    "t": "Serie A: Lazio-Atalanta",
+    "c": "Calcio",
+    "s": "Serie A",
+    "i": 1796565600000,
+    "d": 150,
+    "tv": [
+     "DAZN"
+    ]
+   },
+   {
+    "t": "Serie B: Avellino-Sudtirol",
+    "c": "Calcio",
+    "s": "Serie B",
+    "i": 1796565600000,
+    "d": 150,
+    "tv": [
+     "DAZN"
+    ]
+   },
+   {
+    "t": "Serie B: Cremonese-Catanzaro",
+    "c": "Calcio",
+    "s": "Serie B",
+    "i": 1796565600000,
+    "d": 150,
+    "tv": [
+     "DAZN"
+    ]
+   },
+   {
+    "t": "SuperLega: Civitanova-Trento",
+    "c": "Volley",
+    "s": "SuperLega",
+    "i": 1796565600000,
+    "d": 150,
+    "tv": [
+     "Rai 2"
+    ]
+   },
+   {
+    "t": "Bundesliga: Schalke-Borussia Dortmund",
+    "c": "Calcio",
+    "s": "Bundesliga",
+    "i": 1796567400000,
+    "d": 150,
+    "tv": [
+     "Sky Sport Mix"
+    ]
+   },
+   {
+    "t": "Serie A: CantÃ¹-Varese",
+    "c": "Basket",
+    "s": "Serie A",
+    "i": 1796569200000,
+    "d": 150,
+    "tv": [
+     "Sky Sport Basket"
+    ]
+   },
+   {
+    "t": "Coppa del Mondo – Mont-Tremblant: Slalom Gigante F (1a manche): 1a manche",
+    "c": "Altri sport",
+    "s": "Sci alpino",
+    "i": 1796572800000,
+    "d": 150,
+    "tv": [
+     "Eurosport"
+    ]
+   },
+   {
+    "t": "Serie B: Hellas Verona-Palermo",
+    "c": "Calcio",
+    "s": "Serie B",
+    "i": 1796573700000,
+    "d": 150,
+    "tv": [
+     "DAZN"
+    ]
+   },
+   {
+    "t": "Bundesliga: SV 07 Elversberg-VfB Stoccarda",
+    "c": "Calcio",
+    "s": "Bundesliga",
+    "i": 1796574600000,
+    "d": 150,
+    "tv": [
+     "Sky Sport Max"
+    ]
+   },
+   {
+    "t": "Premier League: Tottenham-Arsenal",
+    "c": "Calcio",
+    "s": "Premier League",
+    "i": 1796574600000,
+    "d": 150,
+    "tv": [
+     "Sky Sport 1"
+    ]
+   },
+   {
+    "t": "Serie C: Grosseto-Atalanta U23",
+    "c": "Calcio",
+    "s": "Serie C",
+    "i": 1796574600000,
+    "d": 150,
+    "tv": [
+     "Sky Sport Arena"
+    ]
+   },
+   {
+    "t": "Serie C: Scafatese-Casarano",
+    "c": "Calcio",
+    "s": "Serie C",
+    "i": 1796574600000,
+    "d": 150,
+    "tv": [
+     "Sky Sport Mix"
+    ]
+   },
+   {
+    "t": "Coppa del Mondo – Beaver Creek: Slalom Gigante M (1a manche): 1a manche",
+    "c": "Altri sport",
+    "s": "Sci alpino",
+    "i": 1796576400000,
+    "d": 150,
+    "tv": [
+     "Eurosport"
+    ]
+   },
+   {
+    "t": "Serie A: Juventus-Udinese",
+    "c": "Calcio",
+    "s": "Serie A",
+    "i": 1796576400000,
+    "d": 150,
+    "tv": [
+     "Sky",
+     "DAZN",
+     "Sky Sport Calcio"
+    ]
+   },
+   {
+    "t": "Serie B: Virtus Entella-Empoli",
+    "c": "Calcio",
+    "s": "Serie B",
+    "i": 1796581800000,
+    "d": 150,
+    "tv": [
+     "DAZN"
+    ]
+   },
+   {
+    "t": "Coppa del Mondo – Mont-Tremblant: Slalom Gigante F (2a manche): 2a manche",
+    "c": "Altri sport",
+    "s": "Sci alpino",
+    "i": 1796583600000,
+    "d": 150,
+    "tv": [
+     "Eurosport"
+    ]
+   },
+   {
+    "t": "Serie A: Milan-Parma",
+    "c": "Calcio",
+    "s": "Serie A",
+    "i": 1796586300000,
+    "d": 150,
+    "tv": [
+     "DAZN"
+    ]
+   },
+   {
+    "t": "Coppa del Mondo – Beaver Creek: Slalom Gigante M (2a manche): 2a manche",
+    "c": "Altri sport",
+    "s": "Sci alpino",
+    "i": 1796587200000,
+    "d": 150,
+    "tv": [
+     "Eurosport"
+    ]
    }
   ]
  }
