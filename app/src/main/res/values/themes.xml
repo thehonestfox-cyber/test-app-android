@@ -163,59 +163,6 @@
     <!-- Nero AMOLED (tema scuro): sfondo e superfici di base a nero puro, senza toccare i colori d'accento.
           Le card (surfaceContainer e sopra) restano grigio scuro, così si distinguono dallo sfondo. -->
 
-    <style name="ThemeOverlay.IPTV.PitchBlack" parent="">
-        <item name="android:colorBackground">@android:color/black</item>
-        <item name="colorSurface">@android:color/black</item>
-        <item name="colorSurfaceContainerLowest">@android:color/black</item>
-    </style>
-
-    <!-- Accenti personalizzati per "Aspetto e stile" -> Colore Tema Personalizzato -->
-    <style name="ThemeOverlay.IPTV.AccentBlue" parent="">
-        <item name="colorPrimary">@color/pez_custom_blue_primary</item>
-        <item name="colorOnPrimary">@color/pez_custom_blue_on_primary</item>
-        <item name="colorPrimaryContainer">@color/pez_custom_blue_container</item>
-        <item name="colorOnPrimaryContainer">@color/pez_custom_blue_on_container</item>
-        <item name="colorSecondaryContainer">@color/pez_custom_blue_container</item>
-        <item name="colorOnSecondaryContainer">@color/pez_custom_blue_on_container</item>
-    </style>
-    <style name="ThemeOverlay.IPTV.AccentLavender" parent="">
-        <item name="colorPrimary">@color/pez_custom_lavender_primary</item>
-        <item name="colorOnPrimary">@color/pez_custom_lavender_on_primary</item>
-        <item name="colorPrimaryContainer">@color/pez_custom_lavender_container</item>
-        <item name="colorOnPrimaryContainer">@color/pez_custom_lavender_on_container</item>
-        <item name="colorSecondaryContainer">@color/pez_custom_lavender_container</item>
-        <item name="colorOnSecondaryContainer">@color/pez_custom_lavender_on_container</item>
-    </style>
-    <style name="ThemeOverlay.IPTV.AccentEmerald" parent="">
-        <item name="colorPrimary">@color/pez_custom_emerald_primary</item>
-        <item name="colorOnPrimary">@color/pez_custom_emerald_on_primary</item>
-        <item name="colorPrimaryContainer">@color/pez_custom_emerald_container</item>
-        <item name="colorOnPrimaryContainer">@color/pez_custom_emerald_on_container</item>
-        <item name="colorSecondaryContainer">@color/pez_custom_emerald_container</item>
-        <item name="colorOnSecondaryContainer">@color/pez_custom_emerald_on_container</item>
-    </style>
-    <style name="ThemeOverlay.IPTV.AccentAmber" parent="">
-        <item name="colorPrimary">@color/pez_custom_amber_primary</item>
-        <item name="colorOnPrimary">@color/pez_custom_amber_on_primary</item>
-        <item name="colorPrimaryContainer">@color/pez_custom_amber_container</item>
-        <item name="colorOnPrimaryContainer">@color/pez_custom_amber_on_container</item>
-        <item name="colorSecondaryContainer">@color/pez_custom_amber_container</item>
-        <item name="colorOnSecondaryContainer">@color/pez_custom_amber_on_container</item>
-    </style>
-    <style name="ThemeOverlay.IPTV.AccentRose" parent="">
-        <item name="colorPrimary">@color/pez_custom_rose_primary</item>
-        <item name="colorOnPrimary">@color/pez_custom_rose_on_primary</item>
-        <item name="colorPrimaryContainer">@color/pez_custom_rose_container</item>
-        <item name="colorOnPrimaryContainer">@color/pez_custom_rose_on_container</item>
-        <item name="colorSecondaryContainer">@color/pez_custom_rose_container</item>
-        <item name="colorOnSecondaryContainer">@color/pez_custom_rose_on_container</item>
-    </style>
-    <style name="ThemeOverlay.IPTV.AccentTeal" parent="">
-        <item name="colorPrimary">@color/pez_custom_teal_primary</item>
-        <item name="colorOnPrimary">@color/pez_custom_teal_on_primary</item>
-        <item name="colorPrimaryContainer">@color/pez_custom_teal_container</item>
-        <item name="colorOnPrimaryContainer">@color/pez_custom_teal_on_container</item>
-        <item name="colorSecondaryContainer">@color/pez_custom_teal_container</item>
-        <item name="colorOnSecondaryContainer">@color/pez_custom_teal_on_container</item>
-    </style>
+    <!-- Gli stiliThemeOverlay.IPTV.Accent* e PitchBlack sono stati rimossi per evitare conflitti di risorse.
+          Utilizzare i colori standard del tema o le definizioni in colors.xml. -->
 </resources>
