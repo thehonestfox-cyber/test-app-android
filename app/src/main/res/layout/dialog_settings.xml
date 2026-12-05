@@ -234,12 +234,12 @@
                 android:id="@+id/menuVersion"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:ellipsize=\"end\"
-                android:gravity=\"center\"
-                android:maxLines=\"3\"
-                android:paddingVertical=\"20dp\"
-                android:textAlignment=\"center\"
-                android:textColor=\"?attr/colorOnSurfaceVariant\" />
+                android:ellipsize="end"
+                android:gravity="center"
+                android:maxLines="3"
+                android:paddingVertical="20dp"
+                android:textAlignment="center"
+                android:textColor="?attr/colorOnSurfaceVariant" />
 
         </LinearLayout>
     </androidx.core.widget.NestedScrollView>
