@@ -2814,70 +2814,9 @@
  ],
  "sky_at": 1796425200000,
  "sport": {
-  "aggiornato": "2026-12-04T23:24:07+01:00",
+  "aggiornato": "2026-12-05T05:10:43+01:00",
   "stato": "ok",
   "eventi": [
-   {
-    "t": "Bundesliga: Bayern Monaco-Paderborn",
-    "c": "Calcio",
-    "s": "Bundesliga",
-    "i": 1796412600000,
-    "d": 150,
-    "tv": [
-     "Sky Sport Calcio"
-    ]
-   },
-   {
-    "t": "Serie B: Pisa-Sampdoria",
-    "c": "Calcio",
-    "s": "Serie B",
-    "i": 1796412600000,
-    "d": 150,
-    "tv": [
-     "DAZN"
-    ]
-   },
-   {
-    "t": "Serie C: Audace Cerignola-Sorrento",
-    "c": "Calcio",
-    "s": "Serie C",
-    "i": 1796412600000,
-    "d": 150,
-    "tv": [
-     "Sky Sport Max",
-     "Sky Sport Arena"
-    ]
-   },
-   {
-    "t": "Serie C: Livorno-Vis Pesaro",
-    "c": "Calcio",
-    "s": "Serie C",
-    "i": 1796412600000,
-    "d": 150,
-    "tv": [
-     "Sky Sport 1"
-    ]
-   },
-   {
-    "t": "Serie A: Bologna-Roma",
-    "c": "Calcio",
-    "s": "Serie A",
-    "i": 1796413500000,
-    "d": 150,
-    "tv": [
-     "DAZN"
-    ]
-   },
-   {
-    "t": "Serie A1: Cuneo-Brescia",
-    "c": "Volley",
-    "s": "Serie A1 femminile",
-    "i": 1796413800000,
-    "d": 150,
-    "tv": [
-     "Rai Sport"
-    ]
-   },
    {
     "t": "Primavera 1: Fiorentina-Cagliari",
     "c": "Calcio",
@@ -3224,7 +3163,6 @@
      "Sky Sport 251",
      "Sky Sport Calcio",
      "DAZN",
-     "Sky Sport 1",
      "DAZN Italia",
      "SKY Go Italia",
      "NOW TV"
@@ -3238,6 +3176,16 @@
     "d": 150,
     "tv": [
      "Sky Sport Max"
+    ]
+   },
+   {
+    "t": "Premier League: Brentord-Manchester City",
+    "c": "Calcio",
+    "s": "Premier League",
+    "i": 1796500800000,
+    "d": 150,
+    "tv": [
+     "Sky Sport 1"
     ]
    },
    {
@@ -3278,9 +3226,8 @@
     "i": 1796515200000,
     "d": 150,
     "tv": [
-     "Fox Soccer Plus",
-     "fuboTV",
-     "FOX One"
+     "LAB Channel",
+     "DAZN Italia"
     ]
    },
    {
@@ -3291,6 +3238,7 @@
     "d": 150,
     "tv": [
      "Eurosport 2",
+     "Sky Sport 1",
      "Sky Sport Arena"
     ]
    },
@@ -3477,6 +3425,16 @@
     "i": 1796569200000,
     "d": 150,
     "tv": [
+     "Sky Sport 1"
+    ]
+   },
+   {
+    "t": "Serie A: Cantù-Varese",
+    "c": "Basket",
+    "s": "Serie A",
+    "i": 1796569200000,
+    "d": 150,
+    "tv": [
      "Sky Sport Basket"
     ]
    },
@@ -3508,16 +3466,6 @@
     "d": 150,
     "tv": [
      "Sky Sport Max"
-    ]
-   },
-   {
-    "t": "Premier League: Tottenham-Arsenal",
-    "c": "Calcio",
-    "s": "Premier League",
-    "i": 1796574600000,
-    "d": 150,
-    "tv": [
-     "Sky Sport 1"
     ]
    },
    {
@@ -3559,6 +3507,7 @@
     "d": 150,
     "tv": [
      "Sky",
+     "Sky Sport 1",
      "DAZN",
      "Sky Sport Calcio"
     ]
@@ -3662,8 +3611,9 @@
     "i": 1796661000000,
     "d": 150,
     "tv": [
-     "LAB Channel",
-     "DAZN Italia"
+     "Fox Soccer Plus",
+     "fuboTV",
+     "FOX One"
     ]
    },
    {
@@ -3681,9 +3631,10 @@
     "t": "Serie C: Monopoli-Giugliano",
     "c": "Calcio",
     "s": "Serie C",
-    "i": 1796672700000,
+    "i": 1796671800000,
     "d": 150,
     "tv": [
+     "Sky Sport 1",
      "Rai Sport"
     ]
    },
@@ -3726,6 +3677,16 @@
     ]
    },
    {
+    "t": "NBA: Indiana Pacers-Miami Heat",
+    "c": "Basket",
+    "s": "NBA",
+    "i": 1796688000000,
+    "d": 150,
+    "tv": [
+     "Sky Sport Basket"
+    ]
+   },
+   {
     "t": "Serie B: Benevento-Padova",
     "c": "Calcio",
     "s": "Serie B",
@@ -3743,6 +3704,16 @@
     "d": 150,
     "tv": [
      "Sky Sport Calcio"
+    ]
+   },
+   {
+    "t": "Coppa Italia Serie C: Carpi-Cittadella",
+    "c": "Calcio",
+    "s": "Coppa Italia Serie C",
+    "i": 1796738400000,
+    "d": 150,
+    "tv": [
+     "Sky Sport Mix"
     ]
    },
    {
@@ -3766,13 +3737,34 @@
     ]
    },
    {
+    "t": "Serie C: Potenza-Savoia",
+    "c": "Calcio",
+    "s": "Serie C",
+    "i": 1796738400000,
+    "d": 150,
+    "tv": [
+     "Sky Sport 1"
+    ]
+   },
+   {
     "t": "Coppa Italia Serie C: Campobasso-Spezia",
     "c": "Calcio",
     "s": "Coppa Italia Serie C",
     "i": 1796742000000,
     "d": 150,
     "tv": [
-     "Sky Sport Arena"
+     "Sky Sport Arena",
+     "Rai Sport"
+    ]
+   },
+   {
+    "t": "Serie A1: Pro Recco-Brescia",
+    "c": "Altri sport",
+    "s": "Pallanuoto maschile",
+    "i": 1796742900000,
+    "d": 150,
+    "tv": [
+     "Rai Sport"
     ]
    },
    {
@@ -3793,6 +3785,16 @@
     "d": 150,
     "tv": [
      "DAZN"
+    ]
+   },
+   {
+    "t": "SuperLega: Monza-Cisterna",
+    "c": "Volley",
+    "s": "SuperLega",
+    "i": 1796749200000,
+    "d": 150,
+    "tv": [
+     "Rai Sport"
     ]
    },
    {
@@ -3828,6 +3830,16 @@
     ]
    },
    {
+    "t": "Eurocup: Le Mans-Derthona Tortona",
+    "c": "Basket",
+    "s": "Eurocup",
+    "i": 1796756400000,
+    "d": 150,
+    "tv": [
+     "Sky Sport Basket"
+    ]
+   },
+   {
     "t": "CEV Champions League: Civitanova-Trento",
     "c": "Volley",
     "s": "CEV Champions League",
@@ -3854,6 +3866,7 @@
     "i": 1796760000000,
     "d": 150,
     "tv": [
+     "Sky Sport Mix",
      "Sky"
     ]
    },
@@ -3910,6 +3923,16 @@
     ]
    },
    {
+    "t": "UEFA Champions League: Roma-Sporting Lisbona",
+    "c": "Calcio",
+    "s": "UEFA Champions League",
+    "i": 1796760000000,
+    "d": 150,
+    "tv": [
+     "Sky Sport 1"
+    ]
+   },
+   {
     "t": "Serie B: Benevento vs Calcio Padova",
     "c": "Calcio",
     "s": "Serie B",
@@ -3943,12 +3966,23 @@
     ]
    },
    {
+    "t": "Eurocup: Lietkabelis-BC Roma",
+    "c": "Basket",
+    "s": "Eurocup",
+    "i": 1796835600000,
+    "d": 150,
+    "tv": [
+     "Sky Sport Basket"
+    ]
+   },
+   {
     "t": "UEFA Champions League: Real Betis-Como",
     "c": "Calcio",
     "s": "UEFA Champions League",
     "i": 1796838300000,
     "d": 150,
     "tv": [
+     "Sky Sport 1",
      "Sky"
     ]
    },
@@ -3971,6 +4005,16 @@
     "d": 150,
     "tv": [
      "DAZN"
+    ]
+   },
+   {
+    "t": "Eurocup: Napoli-Buducnost",
+    "c": "Basket",
+    "s": "Eurocup",
+    "i": 1796842800000,
+    "d": 150,
+    "tv": [
+     "Sky Sport Mix"
     ]
    },
    {
@@ -4014,6 +4058,16 @@
     ]
    },
    {
+    "t": "Eurocup: Maxima Roma-Ankara",
+    "c": "Basket",
+    "s": "Eurocup",
+    "i": 1796844600000,
+    "d": 150,
+    "tv": [
+     "Sky Sport Basket"
+    ]
+   },
+   {
     "t": "CEV Champions League: Perugia-Bucarest",
     "c": "Volley",
     "s": "CEV Champions League",
@@ -4031,6 +4085,16 @@
     "d": 150,
     "tv": [
      "Sky Sport Max"
+    ]
+   },
+   {
+    "t": "Serie A1: Macerata-Novara",
+    "c": "Volley",
+    "s": "Serie A1 femminile",
+    "i": 1796844600000,
+    "d": 150,
+    "tv": [
+     "Rai Sport"
     ]
    },
    {
@@ -4117,6 +4181,16 @@
     ]
    },
    {
+    "t": "UEFA Europa League: Kairat Almaty-Univ Craiova",
+    "c": "Calcio",
+    "s": "UEFA Europa League",
+    "i": 1796916600000,
+    "d": 150,
+    "tv": [
+     "Sky Sport Calcio"
+    ]
+   },
+   {
     "t": "UEFA Conference League: Riga-Atalanta",
     "c": "Calcio",
     "s": "UEFA Conference League",
@@ -4164,6 +4238,7 @@
     "i": 1796924700000,
     "d": 150,
     "tv": [
+     "Sky Sport 1",
      "Sky"
     ]
    },
@@ -4174,7 +4249,8 @@
     "i": 1796924700000,
     "d": 150,
     "tv": [
-     "Sky"
+     "Sky",
+     "Sky Sport Calcio"
     ]
    },
    {
@@ -4185,6 +4261,16 @@
     "d": 150,
     "tv": [
      "Sky"
+    ]
+   },
+   {
+    "t": "UEFA Europa League: Olympique Marsiglia-Celta Vigo",
+    "c": "Calcio",
+    "s": "UEFA Europa League",
+    "i": 1796924700000,
+    "d": 150,
+    "tv": [
+     "Sky Sport Mix"
     ]
    },
    {
@@ -4208,13 +4294,34 @@
     ]
    },
    {
+    "t": "Amichevole: Italia-USA",
+    "c": "Altri sport",
+    "s": "Pallanuoto femminile",
+    "i": 1796930100000,
+    "d": 150,
+    "tv": [
+     "Rai Sport"
+    ]
+   },
+   {
+    "t": "Eurolega: Olimpia Milano-Bayern Monaco",
+    "c": "Basket",
+    "s": "Eurolega",
+    "i": 1796931000000,
+    "d": 150,
+    "tv": [
+     "Sky Sport Basket"
+    ]
+   },
+   {
     "t": "UEFA Europa League: Bayer Leverkusen-Besiktas",
     "c": "Calcio",
     "s": "UEFA Europa League",
     "i": 1796932800000,
     "d": 150,
     "tv": [
-     "Sky"
+     "Sky",
+     "Sky Sport Calcio"
     ]
    },
    {
@@ -4234,6 +4341,7 @@
     "i": 1796932800000,
     "d": 150,
     "tv": [
+     "Sky Sport Mix",
      "Sky"
     ]
    },
@@ -4284,6 +4392,7 @@
     "i": 1796932800000,
     "d": 150,
     "tv": [
+     "Sky Sport 1",
      "Sky"
     ]
    },
@@ -4305,6 +4414,127 @@
     "d": 150,
     "tv": [
      "Sky"
+    ]
+   },
+   {
+    "t": "Primavera 1: Cagliari-Atalanta",
+    "c": "Calcio",
+    "s": "Primavera 1",
+    "i": 1796986800000,
+    "d": 150,
+    "tv": [
+     "Sportitalia"
+    ]
+   },
+   {
+    "t": "Primavera 1: Albinoleffe-Monza",
+    "c": "Calcio",
+    "s": "Primavera 1",
+    "i": 1796994000000,
+    "d": 150,
+    "tv": [
+     "Sportitalia"
+    ]
+   },
+   {
+    "t": "Saudi League: Al Kholood-Al Hilal",
+    "c": "Calcio",
+    "s": "Saudi League",
+    "i": 1797000600000,
+    "d": 150,
+    "tv": [
+     "Sportitalia"
+    ]
+   },
+   {
+    "t": "Saudi League: Al Ittihad-Al Ahli",
+    "c": "Calcio",
+    "s": "Saudi League",
+    "i": 1797010200000,
+    "d": 150,
+    "tv": [
+     "Sportitalia"
+    ]
+   },
+   {
+    "t": "Coppa del Mondo: Beaver Creek. Discesa Libera F",
+    "c": "Altri sport",
+    "s": "Sci alpino",
+    "i": 1797012000000,
+    "d": 150,
+    "tv": [
+     "Eurosport",
+     "Rai 2"
+    ]
+   },
+   {
+    "t": "Serie A1: Lazio-Palermo",
+    "c": "Altri sport",
+    "s": "Pallanuoto maschile",
+    "i": 1797012000000,
+    "d": 150,
+    "tv": [
+     "Rai Sport"
+    ]
+   },
+   {
+    "t": "Eurolega: Panathinaikos-Olympiacos",
+    "c": "Basket",
+    "s": "Eurolega",
+    "i": 1797016500000,
+    "d": 150,
+    "tv": [
+     "Sky Sport Arena"
+    ]
+   },
+   {
+    "t": "Eurolega: Virtus Bologna-Maccabi Tel Aviv",
+    "c": "Basket",
+    "s": "Eurolega",
+    "i": 1797017400000,
+    "d": 150,
+    "tv": [
+     "Sky Sport Basket"
+    ]
+   },
+   {
+    "t": "Bundesliga: Amburgo-Schalke",
+    "c": "Calcio",
+    "s": "Bundesliga",
+    "i": 1797017400000,
+    "d": 150,
+    "tv": [
+     "Sky Sport Calcio"
+    ]
+   },
+   {
+    "t": "Serie C: Salernitana-Audace Cerignola",
+    "c": "Calcio",
+    "s": "Serie C",
+    "i": 1797017400000,
+    "d": 150,
+    "tv": [
+     "Sky Sport 1"
+    ]
+   },
+   {
+    "t": "Serie A: Udinese-Frosinone",
+    "c": "Calcio",
+    "s": "Serie A",
+    "i": 1797018300000,
+    "d": 150,
+    "tv": [
+     "DAZN"
+    ]
+   },
+   {
+    "t": "Serie A2: Caserta-Urania Milano",
+    "c": "Basket",
+    "s": "Serie A2",
+    "i": 1797019200000,
+    "d": 150,
+    "tv": [
+     "Rai Sport"
     ]
    }
   ]
