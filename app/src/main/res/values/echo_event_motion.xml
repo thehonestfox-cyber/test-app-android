@@ -3,4 +3,14 @@
     <style name="EchoEventCollapsingBar" parent="Widget.Material3.CollapsingToolbar.Large">
         <item name="layout_scrollFlags">scroll|exitUntilCollapsed|snap</item>
     </style>
+
+    <!-- Echo 4.1.2: actionButtonStyle aggiunge l'inset a «Altro» senza spostare «Indietro». -->
+    <style name="ThemeOverlay.Echo.EventToolbar" parent="">
+        <item name="actionButtonStyle">@style/EchoEventToolbarActionButton</item>
+    </style>
+
+    <style name="EchoEventToolbarActionButton" parent="Widget.AppCompat.ActionButton">
+        <item name="android:paddingStart">4dp</item>
+        <item name="android:paddingEnd">4dp</item>
+    </style>
 </resources>

@@ -17,3 +17,5 @@ Il confronto tra le due immagini su telefono mantiene l'altezza di apertura dell
 ## Scorrimento della copertina evento
 
 Il filmato mostra il collasso e la riapertura durante il trascinamento verticale. Nel codice compilato di Echo, l’avanzamento `p = -offset / corsa` guida anche la dissolvenza: opacità copertina `1 - p`, separatore `p`, sfondo della barra `max(0, int(255 × p) − 191)` con sfumatura attiva (senza sfumatura non si sottrae 191). La barra usa lo snap in verticale ma non in orizzontale. PEZ8 applica le stesse regole senza aggiungere i contenuti musicali del video.
+
+La toolbar del dettaglio mantiene i margini laterali di Echo (`8dp` più gli inset di sistema) e il padding finale di `4dp`. Solo nella toolbar evento, «Altro» usa anche il padding `4dp` per lato dello stile `EchoActionButton` dell’APK. Nelle schermate di confronto il centro di «Indietro» coincide, mentre il centro di «Altro» in Echo è 12 px più all’interno.
