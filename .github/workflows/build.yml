@@ -36,7 +36,13 @@ jobs:
           echo "BUILD_NUMBER=$((last + 1))" >> "$GITHUB_ENV"
 
       - name: Compila APK release
-        run: gradle assembleRelease --no-daemon
+        run: |
+          set -o pipefail
+          if ! gradle assembleRelease --no-daemon 2>&1 | tee "$RUNNER_TEMP/pez8-gradle.log"; then
+            error=$(grep -E 'e: |ERROR:|error: |FAILURE|What went wrong' -A 3 "$RUNNER_TEMP/pez8-gradle.log" | tail -n 32 | tr '\n' ' ')
+            printf '::error::%s\n' "$error"
+            exit 1
+          fi
 
       - name: Verifica l’APK universale
         run: |

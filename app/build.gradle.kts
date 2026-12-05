@@ -3,7 +3,7 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
-val buildNumber = providers.environmentVariable("BUILD_NUMBER").map(String::toInt).orElse(1)
+val buildNumber = (System.getenv("BUILD_NUMBER") ?: "1").toInt()
 
 android {
     namespace = "it.pez8"
@@ -13,8 +13,8 @@ android {
         applicationId = "it.pez8"
         minSdk = 26
         targetSdk = 35
-        versionCode = buildNumber.get()
-        versionName = "1.0.$versionCode"
+        versionCode = buildNumber
+        versionName = "1.0.$buildNumber"
         resourceConfigurations += listOf("it", "en")
         ndk {
             // Unico APK universale (64-bit + 32-bit insieme): compatibile al 100% con tutti i telefoni
