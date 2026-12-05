@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="echo_settings_surface">#191A21</color>
+    <color name="echo_settings_row">#282932</color>
+    <color name="echo_settings_text">#DFDFEA</color>
+    <color name="echo_settings_tonal">#BDC5DB</color>
+    <color name="echo_settings_on_tonal">#283042</color>
+    <color name="echo_settings_accent">#DFBEDD</color>
+    <color name="echo_settings_on_accent">#362038</color>
+    <color name="echo_settings_floating">#22232B</color>
+    <color name="echo_home_glow">#38496D</color>
+</resources>

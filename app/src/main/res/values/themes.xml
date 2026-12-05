@@ -76,7 +76,7 @@
     </style>
 
     <style name="EchoBottomSheetStyle" parent="Widget.Material3.BottomSheet">
-        <item name="backgroundTint">@color/pez_menu_sheet</item>
+        <item name="backgroundTint">@color/echo_settings_surface</item>
         <item name="behavior_peekHeight">512dp</item>
     </style>
 
@@ -90,13 +90,13 @@
         <item name="android:minHeight">@dimen/echo_menu_row_min_height</item>
         <item name="android:paddingStart">20dp</item>
         <item name="android:paddingEnd">20dp</item>
-        <item name="android:insetTop">4dp</item>
-        <item name="android:insetBottom">4dp</item>
+        <item name="android:insetLeft">4dp</item>
+        <item name="android:insetRight">4dp</item>
         <item name="iconPadding">16dp</item>
         <item name="strokeWidth">0dp</item>
-        <item name="android:textColor">?attr/colorOnSurface</item>
-        <item name="iconTint">?attr/colorOnSurface</item>
-        <item name="android:backgroundTint">@color/pez_menu_button</item>
+        <item name="android:textColor">@color/echo_settings_text</item>
+        <item name="iconTint">@color/echo_settings_text</item>
+        <item name="android:backgroundTint">@color/echo_settings_row</item>
     </style>
 
     <style name="EchoMenuIconButtonTonal" parent="Widget.Material3Expressive.Button.IconButton.Tonal">
@@ -105,20 +105,45 @@
         <item name="android:layout_height">wrap_content</item>
         <item name="android:layout_width">wrap_content</item>
         <item name="android:textSize">12sp</item>
+        <item name="android:insetLeft">4dp</item>
+        <item name="android:insetRight">4dp</item>
+        <item name="android:paddingStart">0dp</item>
+        <item name="android:paddingEnd">0dp</item>
         <item name="iconGravity">textStart</item>
         <item name="iconPadding">0dp</item>
-        <item name="android:backgroundTint">@color/pez_menu_button</item>
-        <item name="iconTint">?attr/colorOnSurfaceVariant</item>
+        <item name="backgroundTint">@color/echo_settings_tonal</item>
+        <item name="iconTint">@color/echo_settings_on_tonal</item>
     </style>
 
     <style name="EchoMenuIconButtonAccent" parent="Widget.Material3Expressive.Button.IconButton">
         <item name="android:layout_height">wrap_content</item>
         <item name="android:layout_width">wrap_content</item>
         <item name="android:textSize">12sp</item>
+        <item name="android:insetLeft">4dp</item>
+        <item name="android:insetRight">4dp</item>
+        <item name="android:paddingStart">0dp</item>
+        <item name="android:paddingEnd">0dp</item>
         <item name="iconGravity">textStart</item>
         <item name="iconPadding">0dp</item>
-        <item name="android:backgroundTint">@color/pez_menu_accent</item>
-        <item name="iconTint">@color/pez_menu_on_accent</item>
+        <item name="backgroundTint">@color/echo_settings_accent</item>
+        <item name="iconTint">@color/echo_settings_on_accent</item>
+    </style>
+
+    <style name="EchoMenuFloatingButton" parent="Widget.Material3Expressive.Button.IconButton.Outlined">
+        <item name="android:layout_width">40dp</item>
+        <item name="android:layout_height">40dp</item>
+        <item name="android:minWidth">0dp</item>
+        <item name="android:minHeight">0dp</item>
+        <item name="android:insetLeft">0dp</item>
+        <item name="android:insetRight">0dp</item>
+        <item name="android:insetTop">0dp</item>
+        <item name="android:insetBottom">0dp</item>
+        <item name="android:padding">0dp</item>
+        <item name="iconGravity">textStart</item>
+        <item name="iconPadding">0dp</item>
+        <item name="iconSize">24dp</item>
+        <item name="cornerRadius">20dp</item>
+        <item name="strokeWidth">0dp</item>
     </style>
 
     <style name="EchoAppBarOutline">

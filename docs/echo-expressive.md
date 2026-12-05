@@ -10,3 +10,7 @@ Riferimento: `Echo_4.1.2_Expressive.apk`, pacchetto `dev.brahmkshatriya.echo.exp
 | `fragment_media`, `ItemCover`, `item_media_header`, `item_feed_buttons` | Copertina quadrata fino a 384dp, raggio 24dp ed elevazione 4dp; mantenuti padding 24dp laterale, 64dp in alto e 80dp in basso. Vettori Echo per indietro, riproduzione e condivisione; forma del pulsante casuale già presente. |
 
 La texture `grain_noise.png` viene dall'APK di riferimento. Restano di PEZ8 il marchio, la palette, le azioni e i contenuti; le icone del player a schermo intero non sono state sostituite.
+
+## Rifinitura dal confronto su telefono
+
+Il confronto tra le due immagini su telefono mantiene l'altezza di apertura della #312 e corregge il marchio visibile (58dp nella cornice da 96dp), l'allineamento della chiusura, gli inset orizzontali da 4dp e la larghezza delle azioni laterali. I campioni neutri della schermata Echo in modalità chiara guidano la palette del solo menu. La nuova pillola contiene solo due scorciatoie funzionali PEZ8 (Playlist e Aspetto e stile); la Home conserva l'ingranaggio a destra e guadagna a sinistra l'accesso a Completa. Non vengono aggiunte estensioni o filtri fittizi.

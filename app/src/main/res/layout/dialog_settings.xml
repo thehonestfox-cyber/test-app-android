@@ -42,11 +42,13 @@
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/menuCloseButton"
                         style="@style/Widget.Material3Expressive.Button.IconButton.Outlined"
-                        android:layout_width="wrap_content"
+                        android:layout_width="48dp"
                         android:layout_height="wrap_content"
                         android:layout_marginStart="-16dp"
                         android:contentDescription="Chiudi"
                         app:icon="@drawable/ic_close"
+                        app:iconGravity="textStart"
+                        app:iconTint="@color/echo_settings_text"
                         app:strokeWidth="0dp" />
 
                     <TextView
@@ -54,25 +56,33 @@
                         android:layout_height="wrap_content"
                         android:text="PEZ8"
                         android:textAppearance="@style/TextAppearance.Material3.BodySmall"
-                        android:textColor="?attr/colorOnSurface"
+                        android:textColor="@color/echo_settings_text"
                         android:textSize="28sp" />
 
                     <TextView
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:text="Personal Events Zone 8"
-                        android:textColor="?attr/colorOnSurfaceVariant" />
+                        android:textColor="@color/echo_settings_text" />
 
                 </LinearLayout>
 
-                <ImageView
-                    android:id="@+id/menuLogoImage"
+                <!-- Il contenitore mantiene l'intestazione; il marchio visibile misura 58dp come nella foto. -->
+                <FrameLayout
                     android:layout_width="96dp"
                     android:layout_height="96dp"
                     android:layout_marginHorizontal="-12dp"
-                    android:layout_marginVertical="-12dp"
-                    android:contentDescription="PEZ8"
-                    android:src="@mipmap/ic_launcher" />
+                    android:layout_marginVertical="-12dp">
+
+                    <ImageView
+                        android:id="@+id/menuLogoImage"
+                        android:layout_width="58dp"
+                        android:layout_height="58dp"
+                        android:layout_gravity="center_vertical|end"
+                        android:layout_marginEnd="7dp"
+                        android:contentDescription="PEZ8"
+                        android:src="@mipmap/ic_launcher" />
+                </FrameLayout>
             </LinearLayout>
 
             <View
@@ -89,7 +99,7 @@
                 android:layout_marginBottom="12dp"
                 android:text="Impostazioni"
                 android:textAppearance="?attr/textAppearanceTitleSmall"
-                android:textColor="?attr/colorOnSurfaceVariant" />
+                android:textColor="@color/echo_settings_text" />
 
             <com.google.android.material.button.MaterialButtonGroup
                 style="@style/Widget.Material3.MaterialButtonGroup.Connected"
@@ -137,13 +147,11 @@
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/menuAddSection"
                     style="@style/EchoMenuIconButtonTonal"
-                    android:layout_width="wrap_content"
+                    android:layout_width="68dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="0"
                     android:contentDescription="Nuova sezione"
                     android:minHeight="@dimen/echo_menu_row_min_height"
-                    android:paddingStart="16dp"
-                    android:paddingEnd="20dp"
                     app:icon="@drawable/ic_settings_outline"
                     app:iconSize="24dp" />
             </com.google.android.material.button.MaterialButtonGroup>
@@ -167,13 +175,11 @@
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/menuAddPlaylist"
                     style="@style/EchoMenuIconButtonAccent"
-                    android:layout_width="wrap_content"
+                    android:layout_width="68dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="0"
                     android:contentDescription="Aggiungi playlist"
                     android:minHeight="@dimen/echo_menu_row_min_height"
-                    android:paddingStart="16dp"
-                    android:paddingEnd="20dp"
                     app:icon="@drawable/ic_add_circle"
                     app:iconSize="24dp" />
             </com.google.android.material.button.MaterialButtonGroup>
@@ -186,7 +192,7 @@
                 android:layout_marginBottom="12dp"
                 android:text="Informazioni"
                 android:textAppearance="?attr/textAppearanceTitleSmall"
-                android:textColor="?attr/colorOnSurfaceVariant" />
+                android:textColor="@color/echo_settings_text" />
 
             <com.google.android.material.button.MaterialButtonGroup
                 style="@style/Widget.Material3.MaterialButtonGroup.Connected"
@@ -229,9 +235,41 @@
                 android:maxLines="3"
                 android:paddingVertical="20dp"
                 android:textAlignment="center"
-                android:textColor="?attr/colorOnSurfaceVariant" />
+                android:textColor="@color/echo_settings_text" />
 
         </LinearLayout>
     </androidx.core.widget.NestedScrollView>
+
+    <LinearLayout
+        android:id="@+id/menuFloatingShortcuts"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom|end"
+        android:layout_marginEnd="8dp"
+        android:layout_marginBottom="8dp"
+        android:background="@drawable/echo_settings_pill"
+        android:elevation="3dp"
+        android:gravity="center_vertical"
+        android:padding="12dp">
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/menuPlaylistShortcut"
+            style="@style/EchoMenuFloatingButton"
+            android:layout_marginEnd="8dp"
+            android:contentDescription="Playlist"
+            app:backgroundTint="@color/echo_settings_floating"
+            app:icon="@drawable/echo_ic_extension_32dp"
+            app:iconTint="@color/echo_settings_text"
+            app:strokeColor="@color/echo_settings_text"
+            app:strokeWidth="1dp" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/menuAppearanceShortcut"
+            style="@style/EchoMenuFloatingButton"
+            android:contentDescription="Aspetto e stile"
+            app:backgroundTint="@color/echo_settings_tonal"
+            app:icon="@drawable/ic_settings_outline"
+            app:iconTint="@color/echo_settings_on_tonal" />
+    </LinearLayout>
 
 </FrameLayout>

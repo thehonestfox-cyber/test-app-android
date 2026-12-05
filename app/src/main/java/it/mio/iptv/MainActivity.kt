@@ -734,22 +734,26 @@ class MainActivity : AppCompatActivity() {
         val b = lastSystemInsets
         val horizontal = resources.getDimensionPixelSize(R.dimen.echo_home_gutter)
         val vertical = resources.getDimensionPixelSize(R.dimen.echo_home_vertical_padding)
-        content.setPadding(b.left + horizontal, b.top + vertical, b.right + horizontal, b.bottom + vertical)
+        val top = resources.getDimensionPixelSize(R.dimen.echo_home_top_padding)
+        content.setPadding(b.left + horizontal, b.top + top, b.right + horizontal, b.bottom + vertical)
     }
 
     private fun buildHome() {
         val gutter = resources.getDimensionPixelSize(R.dimen.echo_home_gutter)
         val headerGap = resources.getDimensionPixelSize(R.dimen.echo_home_header_gap)
         val header = layoutInflater.inflate(R.layout.item_main_header, null)
-        header.findViewById<MaterialCardView>(R.id.homeSettingsCard).apply {
+        fun bindHeaderAction(id: Int, onClick: () -> Unit) = header.findViewById<MaterialCardView>(id).apply {
             val normalStroke = c(MR.attr.colorOutline)
             val focusStroke = focusColor(context)
             onFocusChangeListener = View.OnFocusChangeListener { _, hasFocus ->
                 strokeColor = if (hasFocus) focusStroke else normalStroke
                 strokeWidth = if (hasFocus) dp(3) else dp(1)
             }
-            setOnClickListener { showMenu() }
+            setOnClickListener { onClick() }
         }
+
+        bindHeaderAction(R.id.homeLibraryCard) { openCompleta() }
+        bindHeaderAction(R.id.homeSettingsCard) { showMenu() }
 
         val cards = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -770,7 +774,7 @@ class MainActivity : AppCompatActivity() {
         homeContent = content
 
         val bgColor = c(android.R.attr.colorBackground)
-        val tvFocusGlow = focusColor(this) // R.color.pez_focus (#F6FF00, colore del selettore telecomando TV)
+        val glow = getColor(R.color.echo_home_glow)
         val homeScroll = ScrollView(this).apply {
             scrollbar()
             isFillViewport = true
@@ -796,7 +800,7 @@ class MainActivity : AppCompatActivity() {
 
         homeView = FrameLayout(this).apply {
             background = if (bgGradientOn()) {
-                EchoHomeGradient.create(this@MainActivity, bgColor, tvFocusGlow)
+                EchoHomeGradient.create(this@MainActivity, bgColor, glow)
             } else {
                 ColorDrawable(bgColor)
             }
@@ -1137,6 +1141,10 @@ class MainActivity : AppCompatActivity() {
             clipToOutline = true
         }
 
+        val shortcuts = view.findViewById<View>(R.id.menuFloatingShortcuts)
+        view.findViewById<View>(R.id.menuPlaylistShortcut).ring(20).setOnClickListener { openCategory(3) }
+        view.findViewById<View>(R.id.menuAppearanceShortcut).ring(20).setOnClickListener { openCategory(1) }
+
         // Gruppo 1: Impostazioni
         view.findViewById<View>(R.id.menuPlayer).setOnClickListener { openCategory(0) }
         view.findViewById<View>(R.id.menuLookAndFeel).setOnClickListener { openCategory(1) }
@@ -1196,8 +1204,20 @@ class MainActivity : AppCompatActivity() {
         dialog.setContentView(view)
         dialog.setOnShowListener {
             dialog.setCanceledOnTouchOutside(true)
+            dialog.window?.let { w ->
+                WindowInsetsControllerCompat(w, w.decorView).isAppearanceLightStatusBars = false
+            }
             val sheet = dialog.findViewById<FrameLayout>(MR.id.design_bottom_sheet) ?: return@setOnShowListener
             sheet.layoutParams = sheet.layoutParams.apply { height = ViewGroup.LayoutParams.MATCH_PARENT }
+            fun pinShortcutsToVisibleBottom() {
+                val parent = sheet.parent as? View ?: return
+                if (parent.height == 0 || view.height == 0) return
+                val nav = ViewCompat.getRootWindowInsets(parent)
+                    ?.getInsets(WindowInsetsCompat.Type.navigationBars())?.bottom ?: lastSystemInsets.bottom
+                val visibleBottom = parent.height - nav - sheet.top - view.top
+                shortcuts.translationY = (visibleBottom - view.height).coerceAtMost(0).toFloat()
+            }
+            view.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> pinShortcutsToVisibleBottom() }
             dialog.behavior.apply {
                 // EchoBottomSheetStyle usa esattamente peekHeight = 512dp (e su TV 90% dello schermo).
                 // Quando è espanso a tutto schermo (STATE_EXPANDED), disattiviamo isHideable così uno swipe
@@ -1209,6 +1229,7 @@ class MainActivity : AppCompatActivity() {
                 state = com.google.android.material.bottomsheet.BottomSheetBehavior.STATE_COLLAPSED
                 addBottomSheetCallback(object : com.google.android.material.bottomsheet.BottomSheetBehavior.BottomSheetCallback() {
                     override fun onStateChanged(bottomSheet: View, newState: Int) {
+                        pinShortcutsToVisibleBottom()
                         when (newState) {
                             com.google.android.material.bottomsheet.BottomSheetBehavior.STATE_EXPANDED -> {
                                 isHideable = false
@@ -1220,9 +1241,12 @@ class MainActivity : AppCompatActivity() {
                             else -> {}
                         }
                     }
-                    override fun onSlide(bottomSheet: View, slideOffset: Float) {}
+                    override fun onSlide(bottomSheet: View, slideOffset: Float) {
+                        pinShortcutsToVisibleBottom()
+                    }
                 })
             }
+            view.post { pinShortcutsToVisibleBottom() }
         }
         dialog.show()
     }
