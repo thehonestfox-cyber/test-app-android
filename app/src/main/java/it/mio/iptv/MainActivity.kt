@@ -774,7 +774,6 @@ class MainActivity : AppCompatActivity() {
         homeContent = content
 
         val bgColor = c(android.R.attr.colorBackground)
-        val glow = getColor(R.color.echo_home_glow)
         val homeScroll = ScrollView(this).apply {
             scrollbar()
             isFillViewport = true
@@ -800,7 +799,7 @@ class MainActivity : AppCompatActivity() {
 
         homeView = FrameLayout(this).apply {
             background = if (bgGradientOn()) {
-                EchoHomeGradient.create(this@MainActivity, bgColor, glow)
+                EchoHomeGradient.create(this@MainActivity, bgColor, focusColor(this@MainActivity))
             } else {
                 ColorDrawable(bgColor)
             }
