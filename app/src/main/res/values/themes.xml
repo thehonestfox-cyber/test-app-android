@@ -80,39 +80,19 @@
         <item name="behavior_peekHeight">512dp</item>
     </style>
 
-    <style name="EchoMenuCloseButton" parent="Widget.Material3Expressive.Button.IconButton.Outlined">
-        <item name="android:layout_width">36dp</item>
-        <item name="android:layout_height">36dp</item>
-        <item name="android:minWidth">36dp</item>
-        <item name="android:minHeight">36dp</item>
-        <item name="android:insetLeft">0dp</item>
-        <item name="android:insetRight">0dp</item>
-        <item name="android:insetTop">0dp</item>
-        <item name="android:insetBottom">0dp</item>
-        <item name="android:paddingStart">0dp</item>
-        <item name="android:paddingEnd">0dp</item>
-        <item name="android:paddingTop">0dp</item>
-        <item name="android:paddingBottom">0dp</item>
-        <item name="strokeWidth">0dp</item>
-        <item name="iconGravity">textStart</item>
-        <item name="iconPadding">0dp</item>
-        <item name="iconSize">18dp</item>
-        <item name="iconTint">?attr/colorOnSurface</item>
-    </style>
-
     <style name="EchoMenuSideBarButton" parent="Widget.Material3Expressive.Button.OutlinedButton">
         <item name="android:layout_width">match_parent</item>
         <item name="android:layout_height">wrap_content</item>
         <item name="android:gravity">start|center_vertical</item>
-        <item name="iconPadding">12dp</item>
-        <item name="android:paddingStart">16dp</item>
-        <item name="android:paddingEnd">16dp</item>
-        <item name="android:insetLeft">0dp</item>
-        <item name="android:insetRight">0dp</item>
-        <item name="android:minHeight">56dp</item>
-        <item name="android:maxLines">1</item>
         <item name="android:ellipsize">end</item>
-        <item name="android:layout_marginBottom">8dp</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:layout_marginBottom">12dp</item>
+        <item name="android:minHeight">@dimen/echo_menu_row_min_height</item>
+        <item name="android:paddingStart">20dp</item>
+        <item name="android:paddingEnd">20dp</item>
+        <item name="android:insetTop">4dp</item>
+        <item name="android:insetBottom">4dp</item>
+        <item name="iconPadding">16dp</item>
         <item name="strokeWidth">0dp</item>
         <item name="android:textColor">?attr/colorOnSurface</item>
         <item name="iconTint">?attr/colorOnSurface</item>
@@ -170,7 +150,7 @@
         <item name="android:background">@android:color/transparent</item>
         <item name="layout_collapseMode">pin</item>
         <item name="navigationContentDescription">Indietro</item>
-        <item name="navigationIcon">@drawable/ic_back</item>
+        <item name="navigationIcon">@drawable/echo_ic_back</item>
         <item name="navigationIconTint">?attr/colorOnSurface</item>
     </style>
 
@@ -178,21 +158,21 @@
         <item name="android:layout_width">0dp</item>
         <item name="android:layout_height">0dp</item>
         <item name="cardBackgroundColor">?attr/colorSurfaceContainerHigh</item>
-        <item name="cardCornerRadius">28dp</item>
-        <item name="cardElevation">0dp</item>
+        <item name="cardCornerRadius">@dimen/echo_event_cover_corner</item>
+        <item name="cardElevation">4dp</item>
         <item name="strokeWidth">0dp</item>
         <item name="layout_constraintDimensionRatio">1,1</item>
         <item name="layout_constraintEnd_toEndOf">parent</item>
-        <item name="layout_constraintHeight_max">384dp</item>
+        <item name="layout_constraintHeight_max">@dimen/echo_event_cover_max_size</item>
         <item name="layout_constraintStart_toStartOf">parent</item>
         <item name="layout_constraintTop_toTopOf">parent</item>
-        <item name="layout_constraintWidth_max">384dp</item>
+        <item name="layout_constraintWidth_max">@dimen/echo_event_cover_max_size</item>
     </style>
 
     <style name="EchoMediaButtonOutlined" parent="Widget.Material3Expressive.Button.IconButton.Outlined">
         <item name="android:layout_height">wrap_content</item>
         <item name="android:layout_width">wrap_content</item>
-        <item name="android:textSize">12sp</item>
+        <item name="android:textSize">14sp</item>
         <item name="iconGravity">textStart</item>
         <item name="iconTint">?attr/colorOnSurface</item>
         <item name="android:textColor">?attr/colorOnSurface</item>
@@ -203,7 +183,7 @@
     <style name="EchoMediaButtonTonal" parent="Widget.Material3Expressive.Button.IconButton.Tonal">
         <item name="android:layout_height">wrap_content</item>
         <item name="android:layout_width">wrap_content</item>
-        <item name="android:textSize">12sp</item>
+        <item name="android:textSize">14sp</item>
         <item name="iconGravity">textStart</item>
         <item name="iconPadding">0dp</item>
         <item name="android:backgroundTint">@color/pez_menu_button</item>

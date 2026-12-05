@@ -410,12 +410,7 @@ class MainActivity : AppCompatActivity() {
             onHome -> {
                 root.setPadding(0, 0, 0, 0)
                 if (::homeContent.isInitialized) {
-                    homeContent.setPadding(
-                        b.left + dp(20),
-                        b.top + dp(8),
-                        b.right + dp(20),
-                        b.bottom + dp(24)
-                    )
+                    updateHomeContentPadding(homeContent)
                 }
             }
             onEventDetail -> {
@@ -735,12 +730,16 @@ class MainActivity : AppCompatActivity() {
 
     // ---------- Home: sezioni / Completa / Impostazioni ----------
 
+    private fun updateHomeContentPadding(content: LinearLayout) {
+        val b = lastSystemInsets
+        val horizontal = resources.getDimensionPixelSize(R.dimen.echo_home_gutter)
+        val vertical = resources.getDimensionPixelSize(R.dimen.echo_home_vertical_padding)
+        content.setPadding(b.left + horizontal, b.top + vertical, b.right + horizontal, b.bottom + vertical)
+    }
+
     private fun buildHome() {
-        // Parte alta copiata da item_main_header.xml + fragment_home.xml di Echo Expressive 4.1.2:
-        // - Nome dell'app ("PEZ8") a sinistra con TextAppearance.Material3.ActionBar.Title (22sp)
-        // - Pulsante Impostazioni a destra identico a Echo (MaterialCardView 40dp, cornerRadius 24dp, contentPadding 4dp,
-        //   ImageView 32dp con ic_settings_outline_32dp)
-        // - Sfumatura superiore con grana (EchoHomeGradient.create) usando il colore del selettore del telecomando TV (pez_focus)
+        val gutter = resources.getDimensionPixelSize(R.dimen.echo_home_gutter)
+        val headerGap = resources.getDimensionPixelSize(R.dimen.echo_home_header_gap)
         val header = layoutInflater.inflate(R.layout.item_main_header, null)
         header.findViewById<MaterialCardView>(R.id.homeSettingsCard).apply {
             val normalStroke = c(MR.attr.colorOutline)
@@ -762,10 +761,9 @@ class MainActivity : AppCompatActivity() {
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             clipToPadding = false
-            val b = lastSystemInsets
-            setPadding(b.left + dp(20), b.top + dp(8), b.right + dp(20), b.bottom + dp(24))
+            updateHomeContentPadding(this)
             addView(header, LinearLayout.LayoutParams(MATCH, WRAP).apply {
-                setMargins(-dp(20), 0, -dp(20), dp(8))
+                setMargins(-gutter, 0, -gutter, headerGap)
             })
             addView(cards, LinearLayout.LayoutParams(MATCH, WRAP, 1f))
         }
@@ -1112,7 +1110,7 @@ class MainActivity : AppCompatActivity() {
 
     // ---------- Menu (pulsante in alto a destra della home) ----------
 
-    // Scheda del menu Impostazioni copiata da dialog_settings.xml + EchoBottomSheetStyle di Echo Expressive 4.1.2:
+    // Menu PEZ8 con misure da dialog_settings.xml ed EchoBottomSheetStyle dell’APK Echo Expressive:
     // - MaterialButtonGroup.Connected con spacing="-4dp" e SideBarButton (animazione morph Material3Expressive al tocco!)
     // - Apertura con peekHeight = 512dp; quando espansa a tutto schermo, lo swipe verso il basso torna sempre a 512dp senza chiudersi.
     private fun showMenu() {
@@ -3114,7 +3112,9 @@ class MainActivity : AppCompatActivity() {
             setHasFixedSize(false)
             itemAnimator = null
             clipToPadding = false
-            setPadding(dp(16), dp(4), dp(8), dp(4))
+            val gutter = resources.getDimensionPixelSize(R.dimen.echo_tab_outer_padding)
+            val spacing = resources.getDimensionPixelSize(R.dimen.echo_tab_spacing)
+            setPaddingRelative(gutter, spacing, gutter, spacing)
             overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
             visibility = View.GONE
         }
@@ -3587,7 +3587,7 @@ class MainActivity : AppCompatActivity() {
         val fallbackLogo = ImageView(this).apply {
             scaleType = ImageView.ScaleType.FIT_CENTER
             setPadding(dp(36), dp(36), dp(36), dp(36))
-            background = logoBackground(context, 28)
+            background = logoBackground(context, 24)
             clipToOutline = true
         }
         coverHost.addView(fallbackLogo, FrameLayout.LayoutParams(MATCH, MATCH))
@@ -3610,7 +3610,7 @@ class MainActivity : AppCompatActivity() {
                     away = away,
                     league = league,
                     eventName = ch.name,
-                    cornerRadiusDp = 28,
+                    cornerRadiusDp = 24,
                     onImageReady = { coverHost.post(triggerCapture) }
                 )
                 matchCover = built
@@ -4372,11 +4372,6 @@ class MainActivity : AppCompatActivity() {
             ColorStateList(st, intArrayOf(c(MR.attr.colorOnSecondaryContainer), c(MR.attr.colorOnSurface)))
         )
         b.text = label
-        // stessa distanza visibile del testo da tutti i bordi: sopra/sotto si somma l'aria interna della riga
-        val capH = android.graphics.Rect().also { b.paint.getTextBounds("H", 0, 1, it) }.height()
-        val v = dp(8)
-        val gap = v + ((b.lineHeight - capH) / 2).coerceAtLeast(0)
-        b.setPadding(gap, v, gap, v)
         b.ring(20)
         b.isChecked = checked
         return b

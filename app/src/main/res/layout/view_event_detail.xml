@@ -114,7 +114,7 @@
                         style="@style/EchoMediaButtonOutlined"
                         android:checkable="true"
                         android:checked="false"
-                        android:paddingStart="16dp"
+                        android:paddingStart="24dp"
                         android:paddingEnd="24dp"
                         android:text="Salva"
                         app:icon="@drawable/ic_bookmark_outline"
@@ -134,7 +134,7 @@
                         android:contentDescription="Condividi"
                         android:paddingStart="12dp"
                         android:paddingEnd="12dp"
-                        app:icon="@drawable/ic_share"
+                        app:icon="@drawable/echo_ic_share"
                         app:iconPadding="0dp" />
 
                 </LinearLayout>
@@ -188,7 +188,7 @@
                     android:textAppearance="@style/TextAppearance.Material3.BodyMedium.Emphasized"
                     android:textColor="@color/pez_custom_blue_on_primary"
                     app:backgroundTint="@color/pez_custom_blue_primary"
-                    app:icon="@drawable/ic_play"
+                    app:icon="@drawable/echo_ic_play"
                     app:iconSize="24dp"
                     app:iconTint="@color/pez_custom_blue_on_primary" />
 

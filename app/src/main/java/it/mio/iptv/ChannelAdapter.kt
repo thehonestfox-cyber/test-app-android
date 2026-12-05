@@ -304,7 +304,7 @@ class CategoryChipAdapter(
                 ViewGroup.LayoutParams.WRAP_CONTENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT
             ).apply {
-                marginEnd = dp(8)
+                marginEnd = resources.getDimensionPixelSize(R.dimen.echo_tab_spacing)
             }
         }
         return Holder(card, tv)
