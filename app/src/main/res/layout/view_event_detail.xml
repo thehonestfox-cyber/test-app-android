@@ -63,13 +63,13 @@
 
             </androidx.constraintlayout.widget.ConstraintLayout>
 
-            <!-- Rientro lato Altro: 4dp di base + 4dp per allineare l’icona a Echo. -->
+            <!-- PEZ8 non dichiara supportsRtl: il paddingRight ereditato prevale su paddingEnd. -->
             <com.google.android.material.appbar.MaterialToolbar
                 android:id="@+id/eventToolBar"
                 android:layout_width="match_parent"
                 android:layout_height="?attr/actionBarSize"
                 android:background="@android:color/transparent"
-                android:paddingEnd="8dp"
+                android:paddingRight="4dp"
                 app:layout_collapseMode="pin"
                 app:menu="@menu/echo_more_menu"
                 app:navigationContentDescription="Indietro"
