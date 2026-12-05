@@ -240,6 +240,7 @@
                 android:paddingVertical="20dp"
                 android:textAlignment="center"
                 android:textColor="?attr/colorOnSurfaceVariant" />
+                <!-- Cache-busting comment for runner reset: 2026-11-28 -->
 
         </LinearLayout>
     </androidx.core.widget.NestedScrollView>
