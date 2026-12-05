@@ -9,7 +9,7 @@ on:
         type: boolean
         default: false
       publish_run_id:
-        description: 'ID di una run riuscita su questo branch da pubblicare senza ricompilare'
+        description: 'ID di una run riuscita sul branch, con tag build-N sul commit della run'
         type: string
         default: ''
 
@@ -139,6 +139,17 @@ jobs:
           badging=$("$aapt" dump badging pez8.apk)
           grep -F "package: name='it.mio.iptv' versionCode='$BUILD_NUMBER' versionName='1.0.$BUILD_NUMBER'" <<< "$badging"
           subject=$(gh api "repos/$GH_REPO/commits/$BUILD_SHA" --jq '.commit.message | split("\n")[0] | .[0:180]')
-          gh release create "build-$BUILD_NUMBER" pez8.apk pez8_armv7.apk \
-            --target "$BUILD_SHA" --title "Build #$BUILD_NUMBER — $subject" --latest \
-            --notes "APK universale ARM64/ARMv7 compilato dalla [run #$BUILD_NUMBER]($BUILD_URL)."
+          tag="build-$BUILD_NUMBER"
+          tag_sha=$(gh api "repos/$GH_REPO/commits/$tag" --jq '.sha')
+          if [[ "$tag_sha" != "$BUILD_SHA" ]]; then
+            echo '::error::Il tag non corrisponde al commit della build.'
+            exit 1
+          fi
+          if ! result=$(gh release create "$tag" pez8.apk pez8_armv7.apk \
+            --verify-tag --title "Build #$BUILD_NUMBER — $subject" --latest \
+            --notes "APK universale ARM64/ARMv7 compilato dalla [run #$BUILD_NUMBER]($BUILD_URL)." 2>&1); then
+            message=${result//$'\n'/ }
+            printf '::error::%s\n' "$message"
+            exit 1
+          fi
+          printf '%s\n' "$result"
