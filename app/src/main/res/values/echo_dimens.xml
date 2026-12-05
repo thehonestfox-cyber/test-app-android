@@ -8,6 +8,4 @@
     <dimen name="echo_menu_row_min_height">64dp</dimen>
     <dimen name="echo_tab_outer_padding">24dp</dimen>
     <dimen name="echo_tab_spacing">4dp</dimen>
-    <dimen name="echo_event_cover_max_size">384dp</dimen>
-    <dimen name="echo_event_cover_corner">24dp</dimen>
 </resources>
