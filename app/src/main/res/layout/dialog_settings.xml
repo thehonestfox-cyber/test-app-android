@@ -234,4 +234,59 @@
         </LinearLayout>
     </androidx.core.widget.NestedScrollView>
 
+    <!-- Geometria della extensionBar di Echo, con le azioni disponibili in PEZ8. -->
+    <LinearLayout
+        android:id="@+id/menuShortcutBar"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom|end"
+        android:layout_marginHorizontal="8dp"
+        android:layout_marginBottom="8dp"
+        android:background="@drawable/echo_shortcut_bar"
+        android:elevation="2dp"
+        android:gravity="end|center_vertical"
+        android:padding="8dp">
+
+        <com.google.android.material.card.MaterialCardView
+            android:id="@+id/menuAboutShortcut"
+            style="@style/EchoShortcutCard"
+            android:contentDescription="Informazioni app">
+
+            <ImageView
+                style="@style/EchoShortcutIcon"
+                android:src="@drawable/echo_ic_account_circle_32dp" />
+        </com.google.android.material.card.MaterialCardView>
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/menuSectionsShortcut"
+            style="@style/EchoMediaButtonOutlined"
+            android:layout_width="0dp"
+            android:layout_weight="1"
+            android:ellipsize="end"
+            android:gravity="start|center_vertical"
+            android:maxLines="1"
+            android:paddingStart="16dp"
+            android:paddingEnd="8dp"
+            android:text="Sezioni"
+            app:icon="@drawable/echo_ic_keyboard_arrow_down"
+            app:iconGravity="end"
+            app:strokeWidth="0dp" />
+
+        <com.google.android.material.card.MaterialCardView
+            android:id="@+id/menuPlaylistsShortcut"
+            style="@style/EchoShortcutCard"
+            android:contentDescription="Playlist">
+
+            <ImageView
+                style="@style/EchoShortcutIcon"
+                android:src="@drawable/echo_ic_extension_32dp" />
+        </com.google.android.material.card.MaterialCardView>
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/menuAppearanceShortcut"
+            style="@style/EchoMenuIconButtonTonal"
+            android:contentDescription="Aspetto e stile"
+            app:icon="@drawable/ic_settings_outline" />
+    </LinearLayout>
+
 </FrameLayout>

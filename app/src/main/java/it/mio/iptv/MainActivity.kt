@@ -31,6 +31,7 @@ import android.util.Rational
 import android.util.TypedValue
 import android.view.GestureDetector
 import android.view.Gravity
+import android.view.LayoutInflater
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
@@ -741,13 +742,12 @@ class MainActivity : AppCompatActivity() {
         val gutter = resources.getDimensionPixelSize(R.dimen.echo_home_gutter)
         val headerGap = resources.getDimensionPixelSize(R.dimen.echo_home_header_gap)
         val header = layoutInflater.inflate(R.layout.item_main_header, null)
+        header.findViewById<MaterialCardView>(R.id.homeLibraryCard).apply {
+            ring(24)
+            setOnClickListener { openCompleta() }
+        }
         header.findViewById<MaterialCardView>(R.id.homeSettingsCard).apply {
-            val normalStroke = c(MR.attr.colorOutline)
-            val focusStroke = focusColor(context)
-            onFocusChangeListener = View.OnFocusChangeListener { _, hasFocus ->
-                strokeColor = if (hasFocus) focusStroke else normalStroke
-                strokeWidth = if (hasFocus) dp(3) else dp(1)
-            }
+            ring(24)
             setOnClickListener { showMenu() }
         }
 
@@ -790,7 +790,7 @@ class MainActivity : AppCompatActivity() {
         val fadeDist = dp(48).toFloat().coerceAtLeast(1f)
         homeScroll.viewTreeObserver.addOnScrollChangedListener {
             val offset = (homeScroll.scrollY.coerceAtLeast(0).toFloat() / fadeDist).coerceAtMost(1f)
-            topOutline.alpha = (offset - 0.5f).coerceAtLeast(0f)
+            topOutline.alpha = ((offset - 0.5f) * 2f).coerceIn(0f, 1f)
             topOutline.setPadding(0, lastSystemInsets.top, 0, 0)
         }
 
@@ -1115,7 +1115,7 @@ class MainActivity : AppCompatActivity() {
     // - Apertura con peekHeight = 512dp; quando espansa a tutto schermo, lo swipe verso il basso torna sempre a 512dp senza chiudersi.
     private fun showMenu() {
         val dialog = com.google.android.material.bottomsheet.BottomSheetDialog(this)
-        val view = layoutInflater.inflate(R.layout.dialog_settings, null)
+        val view = LayoutInflater.from(dialog.context).inflate(R.layout.dialog_settings, null)
 
         fun openCategory(tab: Int) {
             dialog.dismiss()
@@ -1136,6 +1136,12 @@ class MainActivity : AppCompatActivity() {
             }
             clipToOutline = true
         }
+
+        val shortcutBar = view.findViewById<View>(R.id.menuShortcutBar)
+        view.findViewById<View>(R.id.menuAboutShortcut).ring(24).setOnClickListener { openCategory(4) }
+        view.findViewById<View>(R.id.menuSectionsShortcut).ring(24).setOnClickListener { openCategory(2) }
+        view.findViewById<View>(R.id.menuPlaylistsShortcut).ring(24).setOnClickListener { openCategory(3) }
+        view.findViewById<View>(R.id.menuAppearanceShortcut).ring(24).setOnClickListener { openCategory(1) }
 
         // Gruppo 1: Impostazioni
         view.findViewById<View>(R.id.menuPlayer).setOnClickListener { openCategory(0) }
@@ -1198,6 +1204,15 @@ class MainActivity : AppCompatActivity() {
             dialog.setCanceledOnTouchOutside(true)
             val sheet = dialog.findViewById<FrameLayout>(MR.id.design_bottom_sheet) ?: return@setOnShowListener
             sheet.layoutParams = sheet.layoutParams.apply { height = ViewGroup.LayoutParams.MATCH_PARENT }
+            // La barra resta nella parte visibile del foglio, anche quando il contenuto
+            // continua sotto lo schermo nello stato COLLAPSED.
+            fun positionShortcuts() {
+                val parent = sheet.parent as? View ?: return
+                if (parent.height == 0 || shortcutBar.height == 0) return
+                val belowViewport = (sheet.top + view.bottom - parent.height).coerceAtLeast(0)
+                shortcutBar.translationY = -belowViewport.toFloat()
+            }
+            view.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> positionShortcuts() }
             dialog.behavior.apply {
                 // EchoBottomSheetStyle usa esattamente peekHeight = 512dp (e su TV 90% dello schermo).
                 // Quando è espanso a tutto schermo (STATE_EXPANDED), disattiviamo isHideable così uno swipe
@@ -1209,6 +1224,7 @@ class MainActivity : AppCompatActivity() {
                 state = com.google.android.material.bottomsheet.BottomSheetBehavior.STATE_COLLAPSED
                 addBottomSheetCallback(object : com.google.android.material.bottomsheet.BottomSheetBehavior.BottomSheetCallback() {
                     override fun onStateChanged(bottomSheet: View, newState: Int) {
+                        positionShortcuts()
                         when (newState) {
                             com.google.android.material.bottomsheet.BottomSheetBehavior.STATE_EXPANDED -> {
                                 isHideable = false
@@ -1220,9 +1236,12 @@ class MainActivity : AppCompatActivity() {
                             else -> {}
                         }
                     }
-                    override fun onSlide(bottomSheet: View, slideOffset: Float) {}
+                    override fun onSlide(bottomSheet: View, slideOffset: Float) {
+                        positionShortcuts()
+                    }
                 })
             }
+            view.post { positionShortcuts() }
         }
         dialog.show()
     }
@@ -4360,22 +4379,8 @@ class MainActivity : AppCompatActivity() {
         return rows to idx
     }
 
-    // order = ordine delle categorie deciso dall'admin (se null: ordine automatico)
-    // Filtri a pulsanti Expressive: pillola tonale; quello scelto diventa giallo (evidenziatore), cambia forma e rimbalza
-    private fun filterButton(group: ViewGroup, label: String, checked: Boolean): MaterialButton {
-        val b = layoutInflater.inflate(R.layout.item_filter_button, group, false) as MaterialButton
-        val st = arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf())
-        b.backgroundTintList = ColorStateList(
-            st, intArrayOf(c(MR.attr.colorSecondaryContainer), c(MR.attr.colorSurfaceContainerHighest))
-        )
-        b.setTextColor(
-            ColorStateList(st, intArrayOf(c(MR.attr.colorOnSecondaryContainer), c(MR.attr.colorOnSurface)))
-        )
-        b.text = label
-        b.ring(20)
-        b.isChecked = checked
-        return b
-    }
+    private fun filterButton(group: ViewGroup): MaterialButton =
+        (layoutInflater.inflate(R.layout.item_filter_button, group, false) as MaterialButton).ring(20)
 
     private val widthChangeMaxSetter by lazy {
         try {
@@ -4413,7 +4418,7 @@ class MainActivity : AppCompatActivity() {
             chipScroll.removeAllViews()
             chipScroll.addView(g)
             chipGroup = g
-            repeat(chips.size) { g.addView(filterButton(g, "", false), LinearLayout.LayoutParams(WRAP, WRAP)) }
+            repeat(chips.size) { g.addView(filterButton(g), LinearLayout.LayoutParams(WRAP, WRAP)) }
         }
         val buttons = ArrayList<Pair<MaterialButton, String?>>(chips.size)
         for (i in chips.indices) {

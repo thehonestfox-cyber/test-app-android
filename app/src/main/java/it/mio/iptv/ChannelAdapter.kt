@@ -266,9 +266,9 @@ class CategoryChipAdapter(
     private fun dp(v: Int) = (v * ctx.resources.displayMetrics.density).toInt()
     private fun col(attr: Int) = MaterialColors.getColor(ctx, attr, Color.MAGENTA)
 
-    private val cSelBg by lazy { col(MR.attr.colorSecondaryContainer) }
-    private val cSelFg by lazy { col(MR.attr.colorOnSecondaryContainer) }
-    private val cDefBg by lazy { col(MR.attr.colorSurfaceContainerHighest) }
+    private val cSelBg by lazy { col(MR.attr.colorSurfaceInverse) }
+    private val cSelFg by lazy { col(MR.attr.colorOnSurfaceInverse) }
+    private val cDefBg by lazy { ctx.getColor(R.color.pez_menu_divider) }
     private val cDefFg by lazy { col(MR.attr.colorOnSurface) }
     private val radiusPill by lazy { dp(20).toFloat() }
     private val radiusChecked by lazy { dp(10).toFloat() }

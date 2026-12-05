@@ -7,4 +7,5 @@
     android:checkable="true"
     android:checked="false"
     android:minWidth="0dp"
+    app:materialThemeOverlay="@style/EchoTabButtonOverlay"
     app:toggleCheckedStateOnClick="true" />

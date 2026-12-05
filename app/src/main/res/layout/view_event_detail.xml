@@ -153,70 +153,73 @@
                 android:textSize="14sp" />
 
             <!-- Barra comandi copiata da item_feed_buttons.xml di Echo Expressive -->
-            <LinearLayout
+            <HorizontalScrollView
                 android:id="@+id/eventFeedButtons"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
                 android:layout_marginBottom="12dp"
-                android:gravity="center_vertical"
-                android:orientation="horizontal">
+                android:fillViewport="true"
+                android:scrollbars="none">
 
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/eventShuffleButton"
-                    style="@style/EchoMediaCookieButton"
-                    android:layout_width="48dp"
-                    android:layout_height="48dp"
-                    android:background="@drawable/art_twelve_sided_cookie"
-                    android:contentDescription="Casuale"
-                    app:backgroundTint="@null"
-                    app:icon="@drawable/ic_shuffle"
-                    app:iconGravity="textStart" />
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/eventPlayButton"
-                    style="@style/Widget.Material3Expressive.Button"
+                <LinearLayout
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:ellipsize="end"
-                    android:insetLeft="4dp"
-                    android:insetRight="4dp"
-                    android:maxLines="1"
-                    android:paddingStart="16dp"
-                    android:paddingEnd="24dp"
-                    android:text="Riproduci"
-                    android:textAppearance="@style/TextAppearance.Material3.BodyMedium.Emphasized"
-                    android:textColor="@color/pez_custom_blue_on_primary"
-                    app:backgroundTint="@color/pez_custom_blue_primary"
-                    app:icon="@drawable/echo_ic_play"
-                    app:iconSize="24dp"
-                    app:iconTint="@color/pez_custom_blue_on_primary" />
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
 
-                <View
-                    android:layout_width="0dp"
-                    android:layout_height="0dp"
-                    android:layout_weight="1"
-                    android:visibility="invisible" />
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/eventShuffleButton"
+                        style="@style/EchoMediaCookieButton"
+                        android:layout_width="48dp"
+                        android:layout_height="48dp"
+                        android:background="@drawable/art_twelve_sided_cookie"
+                        android:contentDescription="Casuale"
+                        app:backgroundTint="@null"
+                        app:icon="@drawable/ic_shuffle"
+                        app:iconGravity="textStart" />
 
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/eventSearchButton"
-                    style="@style/EchoMediaButtonTonal"
-                    android:contentDescription="Cerca canale"
-                    android:paddingStart="12dp"
-                    android:paddingEnd="12dp"
-                    app:icon="@drawable/ic_search_outline" />
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/eventPlayButton"
+                        style="@style/Widget.Material3Expressive.Button"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:ellipsize="end"
+                        android:insetLeft="4dp"
+                        android:insetRight="4dp"
+                        android:maxLines="1"
+                        android:paddingStart="16dp"
+                        android:paddingEnd="24dp"
+                        android:text="Riproduci"
+                        android:textAppearance="@style/TextAppearance.Material3.BodyMedium.Emphasized"
+                        app:icon="@drawable/echo_ic_play"
+                        app:iconSize="24dp" />
 
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/eventSortButton"
-                    style="@style/EchoMediaButtonOutlined"
-                    android:contentDescription="Flussi disponibili"
-                    android:paddingStart="12dp"
-                    android:paddingEnd="12dp"
-                    android:scaleX="-1"
-                    app:icon="@drawable/ic_sort"
-                    app:iconPadding="0dp" />
+                    <View
+                        android:layout_width="0dp"
+                        android:layout_height="0dp"
+                        android:layout_weight="1"
+                        android:visibility="invisible" />
 
-            </LinearLayout>
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/eventSearchButton"
+                        style="@style/EchoMediaButtonTonal"
+                        android:contentDescription="Cerca canale"
+                        android:paddingStart="12dp"
+                        android:paddingEnd="12dp"
+                        app:icon="@drawable/ic_search_outline" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/eventSortButton"
+                        style="@style/EchoMediaButtonOutlined"
+                        android:contentDescription="Flussi disponibili"
+                        android:paddingStart="12dp"
+                        android:paddingEnd="12dp"
+                        android:scaleX="-1"
+                        app:icon="@drawable/ic_sort"
+                        app:iconPadding="0dp" />
+                </LinearLayout>
+            </HorizontalScrollView>
 
             <!-- Elenco flussi / canali collegati (come la lista tracce sotto item_feed_buttons in Echo Expressive) -->
             <LinearLayout
