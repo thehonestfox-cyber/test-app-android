@@ -8,9 +8,14 @@ on:
         description: 'Compila e pubblica la release finale Build #276'
         type: boolean
         default: false
+      publish_run_id:
+        description: 'ID di una run riuscita su questo branch da pubblicare senza ricompilare'
+        type: string
+        default: ''
 
 jobs:
   build:
+    if: inputs.publish_run_id == ''
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -82,3 +87,58 @@ jobs:
           gh release create build-276 pez8.apk pez8_armv7.apk \
             --target "$GITHUB_SHA" --title 'Build #276 — Release finale' --latest \
             --notes 'Layout compatto Echo Expressive, ripristino degli stili richiesti da AAPT e gestione delle note di rilascio mancanti. APK universale ARM64/ARMv7.'
+
+  publish-existing-build:
+    if: github.event_name == 'workflow_dispatch' && inputs.publish_run_id != ''
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - name: Verifica la run sorgente
+        id: source
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          SOURCE_RUN_ID: ${{ inputs.publish_run_id }}
+          LEGACY_BUILD_276: ${{ inputs.publish_build_276 }}
+        run: |
+          set -u
+          trap 'echo "::error::Verifica della run sorgente fallita alla riga $LINENO."' ERR
+          if [[ ! "$SOURCE_RUN_ID" =~ ^[1-9][0-9]*$ || "$LEGACY_BUILD_276" == true ]]; then
+            echo '::error::Specificare un ID numerico senza attivare la build 276.'
+            exit 1
+          fi
+          run=$(gh api "repos/$GH_REPO/actions/runs/$SOURCE_RUN_ID")
+          jq -e --arg repo "$GH_REPO" --arg branch "$GITHUB_REF_NAME" '
+            .status == "completed" and .conclusion == "success" and
+            .head_repository.full_name == $repo and .head_branch == $branch and
+            .path == ".github/workflows/build.yml"
+          ' <<< "$run" > /dev/null
+          jq -er '"number=\(.run_number)\nsha=\(.head_sha)\nurl=\(.html_url)"' <<< "$run" >> "$GITHUB_OUTPUT"
+      - uses: actions/download-artifact@v4
+        with:
+          name: pez8
+          run-id: ${{ inputs.publish_run_id }}
+          github-token: ${{ github.token }}
+      - name: Verifica e pubblica gli APK
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          BUILD_NUMBER: ${{ steps.source.outputs.number }}
+          BUILD_SHA: ${{ steps.source.outputs.sha }}
+          BUILD_URL: ${{ steps.source.outputs.url }}
+        run: |
+          set -u
+          trap 'echo "::error::Verifica o pubblicazione APK fallita alla riga $LINENO."' ERR
+          cmp pez8.apk pez8_armv7.apk
+          aapt=$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -n 1)
+          test -x "$aapt"
+          badging=$("$aapt" dump badging pez8.apk)
+          grep -F "package: name='it.mio.iptv' versionCode='$BUILD_NUMBER' versionName='1.0.$BUILD_NUMBER'" <<< "$badging"
+          subject=$(gh api "repos/$GH_REPO/commits/$BUILD_SHA" --jq '.commit.message | split("\n")[0] | .[0:180]')
+          gh release create "build-$BUILD_NUMBER" pez8.apk pez8_armv7.apk \
+            --target "$BUILD_SHA" --title "Build #$BUILD_NUMBER — $subject" --latest \
+            --notes "APK universale ARM64/ARMv7 compilato dalla [run #$BUILD_NUMBER]($BUILD_URL)."
