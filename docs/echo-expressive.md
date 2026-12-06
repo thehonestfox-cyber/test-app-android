@@ -60,3 +60,5 @@ L’`item_tab` di Echo eredita `m3_button_ripple_color_selector` da `Widget.Mate
 La scheda Eventi apre un selettore a pagina intera come Completa: un riquadro per riga, palette grigia delle Impostazioni e sfondo giallo della Home anche dietro la barra di sistema. Italia riusa la sezione condivisa e le categorie Serie A/B/C; Spagna usa la stessa galleria con LaLiga. Il tasto Indietro torna dalla galleria al selettore, poi alla Home.
 
 LaLiga legge [il calendario spagnolo di OpenFootball](https://github.com/openfootball/football.json) per la stagione corrente, conserva le partite in cache e non cambia la fonte delle serie italiane. Le partite con la sola data mostrano «Orario da definire» anziché un'ora fittizia o lo stato LIVE. Gli eventuali flussi dipendono dai canali già disponibili nell’app.
+
+Aprendo Spagna il calendario e le playlist si caricano in parallelo. LaLiga mostra tutta la giornata corrente (anche le partite concluse della stessa giornata), come le Serie A/B/C, e passa alla successiva quando la giornata finisce. L’abbinamento facoltativo a un canale arriva senza bloccare il calendario.

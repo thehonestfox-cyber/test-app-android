@@ -3404,20 +3404,15 @@ class MainActivity : AppCompatActivity() {
         applyUserLayout()
         if (keepPlaying != null) showNowPlaying(keepPlaying)
         when {
-            country != null -> {
+            country == EventCountry.SPAIN -> loadLaLigaWeek()
+            country == EventCountry.ITALY -> {
                 autoEvents = emptyMap()
-                val cats = when (country) {
-                    EventCountry.ITALY -> {
-                        val existing = Featured.load(prefs, eventsSectionId)
-                        listOf("A", "B", "C").map { letter ->
-                            existing.firstOrNull { LiveFixtures.leagueOf(it.name) == letter }
-                                ?: FeaturedCategory("Serie $letter", emptyList())
-                        }
-                    }
-                    EventCountry.SPAIN -> listOf(FeaturedCategory(LaLigaCalendar.TITLE, emptyList()))
+                val existing = Featured.load(prefs, eventsSectionId)
+                val cats = listOf("A", "B", "C").map { letter ->
+                    existing.firstOrNull { LiveFixtures.leagueOf(it.name) == letter }
+                        ?: FeaturedCategory("Serie $letter", emptyList())
                 }
-                val cacheKey = if (country == EventCountry.ITALY) eventsSectionId else "events_es"
-                loadLiveAuto(cacheKey, country.label, cats)
+                loadLiveAuto(eventsSectionId, country.label, cats)
             }
             section != null -> loadFeatured(section)
             source != null -> loadCompletaSource(source)
@@ -3471,6 +3466,68 @@ class MainActivity : AppCompatActivity() {
             loading -> "Caricamento eventi…"
             else -> "Nessun evento in $name."
         })
+    }
+
+    /** Come per le serie italiane, mostra la giornata in corso, anche senza una playlist. */
+    private fun loadLaLigaWeek() {
+        val gen = loadGen
+        val league = LaLigaCalendar.LEAGUE
+        val title = LaLigaCalendar.TITLE
+        val country = EventCountry.SPAIN.label
+        autoEvents = emptyMap()
+        setLiveStatus("Caricamento eventi…")
+        var fixtures: List<Fixture>? = null
+        var playlist = emptyList<Channel>()
+        var refreshing = true
+        var unavailable = false
+        var renderGen = 0
+        var shown: List<Channel>? = null
+
+        fun render() {
+            val week = fixtures ?: return
+            val snapshot = playlist
+            val pending = refreshing
+            val failed = unavailable
+            val serial = ++renderGen
+            bg {
+                val events = LiveFixtures.events(league, mapOf(league to week), snapshot, title)
+                uiSafe {
+                    if (gen != loadGen || serial != renderGen || (shown == events && events.isNotEmpty())) return@uiSafe
+                    shown = events
+                    autoEvents = mapOf(title to events)
+                    showLiveCats(listOf(FeaturedCategory(title, events)), country, loading = pending)
+                    if (events.isEmpty() && failed) {
+                        setLiveStatus("Calendario LaLiga non disponibile. Riprova più tardi.")
+                    }
+                }
+            }
+        }
+
+        // Calendario e playlist partono in parallelo. La partita entra subito nel carosello;
+        // quando le playlist sono pronte si aggiunge l'eventuale canale abbinato.
+        bg {
+            val cached = LiveFixtures.currentLaLigaWeek()
+            if (cached.isNotEmpty()) uiSafe {
+                if (gen != loadGen) return@uiSafe
+                fixtures = cached
+                render()
+            }
+            val available = LiveFixtures.refreshLaLiga()
+            val latest = LiveFixtures.currentLaLigaWeek()
+            uiSafe {
+                if (gen != loadGen) return@uiSafe
+                fixtures = latest
+                refreshing = false
+                unavailable = !available
+                render()
+            }
+        }
+        loadPlaylistChannels { channels, _, _ ->
+            if (gen == loadGen) {
+                playlist = channels
+                render()
+            }
+        }
     }
 
     // Sezione live con categorie automatiche: mostra subito gli eventi dell'admin, poi crea quelli delle partite

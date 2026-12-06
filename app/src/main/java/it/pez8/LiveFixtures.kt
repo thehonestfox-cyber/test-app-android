@@ -48,6 +48,7 @@ object LiveFixtures {
     private val memory = java.util.concurrent.ConcurrentHashMap<String, List<Fixture>>()
     private val laLigaLock = Any()
     private var lastLaLigaFetch = 0L
+    private var lastLaLigaSucceeded = false
     private var sky: List<SkyMatch>? = null
 
     /** Cosa e' successo all'ultimo aggiornamento di ogni campionato (si vede nell'Admin quando non ci sono eventi). */
@@ -208,15 +209,16 @@ object LiveFixtures {
     }
 
     /** LaLiga si aggiorna separatamente: un problema con il feed spagnolo non rallenta l’Italia. */
-    fun refreshLaLiga(): Unit = synchronized(laLigaLock) {
+    fun refreshLaLiga(): Boolean = synchronized(laLigaLock) {
         val now = System.currentTimeMillis()
-        if (now - lastLaLigaFetch < REFRESH_MS) return@synchronized
+        if (now - lastLaLigaFetch < REFRESH_MS) return@synchronized lastLaLigaSucceeded
         val league = LaLigaCalendar.LEAGUE
         val parsed = runCatching {
             val text = http(LaLigaCalendar.url(LocalDate.now(LaLigaCalendar.zone)))
             if (text == null) emptyList() else LaLigaCalendar.parse(JSONObject(text))
         }.getOrDefault(emptyList())
-        if (parsed.isNotEmpty()) {
+        lastLaLigaSucceeded = parsed.isNotEmpty()
+        if (lastLaLigaSucceeded) {
             store(league, parsed)
             lastLaLigaFetch = System.currentTimeMillis()
             diag[league] = "OpenFootball: ${parsed.size} partite"
@@ -224,6 +226,7 @@ object LiveFixtures {
             lastLaLigaFetch = System.currentTimeMillis() - REFRESH_MS + 30_000L
             diag[league] = "Calendario LaLiga non disponibile"
         }
+        lastLaLigaSucceeded
     }
 
     /** Mette nel ricordo dell'app le partite, la guida Sky e il calendario multisport letti dal file. */
@@ -264,6 +267,9 @@ object LiveFixtures {
             }
         }
     }
+
+    fun currentLaLigaWeek(): List<Fixture> =
+        FixtureParsers.pickCurrent(stored(LaLigaCalendar.LEAGUE), System.currentTimeMillis())
 
     /** Le partite della giornata in corso, da quanto e' gia' stato scaricato/ricordato (nessuna rete). */
     fun current(): Map<String, List<Fixture>> {
