@@ -205,9 +205,14 @@ class MainActivity : AppCompatActivity() {
     private lateinit var homeCards: LinearLayout
     private var lastSystemInsets: androidx.core.graphics.Insets = androidx.core.graphics.Insets.NONE
     private val eventsSectionId = "mvv6mq10" // ID della sezione Eventi condivisa (Serie A/B/C)
-    private enum class EventCountry(val label: String, val subtitle: String, val flagRes: Int) {
+    private enum class EventCountry(
+        val label: String,
+        val subtitle: String,
+        val flagRes: Int,
+        val gradientRes: Int = flagRes
+    ) {
         ITALY("Italia", "Serie A · Serie B · Serie C", R.drawable.ic_flag_italy),
-        SPAIN("Spagna", LiveFixtures.LALIGA_TITLE, R.drawable.ic_flag_spain)
+        SPAIN("Spagna", LiveFixtures.LALIGA_TITLE, R.drawable.ic_flag_spain, R.drawable.bg_flag_spain_bands)
     }
     private lateinit var eventsHubView: View
     private var eventCountry: EventCountry? = null
@@ -1144,8 +1149,10 @@ class MainActivity : AppCompatActivity() {
             setPadding(dp(24), dp(24), dp(24), dp(24))
             EventCountry.entries.forEachIndexed { index, country ->
                 val tile = ExploreBannerTile(
-                    this@MainActivity, R.drawable.ic_sec_globe, country.label, country.subtitle,
-                    getColor(R.color.echo_settings_row), getColor(R.color.echo_settings_surface), on, sub, on, sub,
+                    this@MainActivity, country.flagRes, country.label, country.subtitle,
+                    fillColor = getColor(R.color.echo_settings_row),
+                    badgeColor = getColor(R.color.echo_settings_surface),
+                    textColor = on, subColor = sub, iconColor = null, chevronColor = sub,
                     echoSingleLine = true
                 ) { showUser(eventsSectionId, country = country) }
                 addView(tile, LinearLayout.LayoutParams(MATCH, WRAP).apply {
@@ -3370,7 +3377,7 @@ class MainActivity : AppCompatActivity() {
         userView.background = when {
             fullscreen -> ColorDrawable(Color.BLACK)
             country != null && bgGradientOn() -> countryBackdrops.getOrPut(country) {
-                EchoHomeGradient.createFlag(this, bg, country.flagRes)
+                EchoHomeGradient.createFlag(this, bg, country.gradientRes)
             }
             userLive -> liveBackdrop
             else -> channelBackdrop

@@ -340,7 +340,7 @@ class ExploreBannerTile(
     badgeColor: Int,
     textColor: Int,
     subColor: Int,
-    iconColor: Int,
+    iconColor: Int?,
     chevronColor: Int,
     echoSingleLine: Boolean = false,
     onTap: () -> Unit
@@ -356,7 +356,7 @@ class ExploreBannerTile(
         contentDescription = if (echoSingleLine && sub.isNotBlank()) "$title, $sub" else title
         minimumHeight = ((if (echoSingleLine) 72 else 78) * d).toInt()
         val badgeSize = ((if (echoSingleLine) 44 else 48) * d).toInt()
-        val iconSize = ((if (echoSingleLine) 24 else 22) * d).toInt()
+        val iconSize = ((if (iconColor == null) 32 else if (echoSingleLine) 24 else 22) * d).toInt()
         val chevronSize = ((if (echoSingleLine) 24 else 22) * d).toInt()
 
         val badge = FrameLayout(context).apply {
@@ -366,7 +366,7 @@ class ExploreBannerTile(
             }
             addView(ImageView(context).apply {
                 setImageResource(iconRes)
-                imageTintList = ColorStateList.valueOf(iconColor)
+                imageTintList = iconColor?.let { ColorStateList.valueOf(it) }
             }, LayoutParams(iconSize, iconSize, Gravity.CENTER))
         }
 
