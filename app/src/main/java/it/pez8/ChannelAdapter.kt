@@ -328,7 +328,7 @@ class CategoryChipAdapter(
             strokeWidth = 0
             isClickable = true
             isFocusable = true
-            useGrayCardFocus()
+            useCategoryFeedback()
             addView(tv, ViewGroup.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
             layoutParams = RecyclerView.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT,

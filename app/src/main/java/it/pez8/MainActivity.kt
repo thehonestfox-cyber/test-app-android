@@ -4106,7 +4106,7 @@ class MainActivity : AppCompatActivity() {
             ColorStateList(st, intArrayOf(c(MR.attr.colorOnSecondaryContainer), c(MR.attr.colorOnSurface)))
         )
         b.text = label
-        b.grayFocus(20)
+        b.useCategoryFeedback()
         b.isChecked = checked
         return b
     }

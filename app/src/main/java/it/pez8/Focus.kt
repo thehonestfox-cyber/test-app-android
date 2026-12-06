@@ -74,6 +74,40 @@ fun MaterialButton.useMenuFocus() {
     }
 }
 
+/** Il ripple del tocco segue la sagoma Material anche mentre cambiano larghezza e angoli. */
+fun MaterialButton.useCategoryFeedback() {
+    defaultFocusHighlightEnabled = false
+    FocusRingDrawable.find(background)?.setFocusRingEnabled(false)
+    rippleColor = context.getColorStateList(R.color.echo_touch_ripple)
+
+    val focused = android.R.attr.state_focused
+    val checked = android.R.attr.state_checked
+    val selected = intArrayOf(checked)
+    val normal = intArrayOf()
+    val fill = backgroundTintList ?: return
+    val selectedColor = fill.getColorForState(selected, fill.defaultColor)
+    val gray = focusOverlay(context)
+    backgroundTintList = ColorStateList(
+        arrayOf(intArrayOf(focused, checked), intArrayOf(focused), selected, normal),
+        intArrayOf(
+            ColorUtils.compositeColors(gray, selectedColor),
+            ColorUtils.compositeColors(gray, fill.defaultColor),
+            selectedColor,
+            fill.defaultColor
+        )
+    )
+}
+
+fun MaterialCardView.useCategoryFeedback() {
+    defaultFocusHighlightEnabled = false
+    FocusRingDrawable.find(foreground)?.setFocusRingEnabled(false)
+    setCardForegroundColor(ColorStateList(
+        arrayOf(focusAndPressStates[0], focusAndPressStates[2]),
+        intArrayOf(focusOverlay(context), Color.TRANSPARENT)
+    ))
+    rippleColor = context.getColorStateList(R.color.echo_touch_ripple)
+}
+
 /** Eco delle preferenze Android: sfondo ripple confinato alla riga, focus grigio stabile. */
 fun View.usePreferenceFeedback() {
     defaultFocusHighlightEnabled = false
