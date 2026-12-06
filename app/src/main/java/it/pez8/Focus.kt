@@ -11,8 +11,10 @@ import android.graphics.drawable.RippleDrawable
 import android.graphics.drawable.StateListDrawable
 import android.view.View
 import androidx.core.content.ContextCompat
+import androidx.core.graphics.ColorUtils
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.card.MaterialCardView
+import com.google.android.material.focus.FocusRingDrawable
 
 private val focusAndPressStates = arrayOf(
     intArrayOf(android.R.attr.state_focused),
@@ -28,6 +30,46 @@ fun MaterialCardView.useGrayCardFocus() {
     val gray = focusOverlay(context)
     setCardForegroundColor(ColorStateList(focusAndPressStates, intArrayOf(gray, gray, Color.TRANSPARENT)))
     rippleColor = ColorStateList.valueOf(Color.TRANSPARENT)
+}
+
+/** Colora la sagoma Material del menu, inclusi gli inset e gli angoli del gruppo Connected. */
+fun MaterialButton.useMenuFocus() {
+    defaultFocusHighlightEnabled = false
+    FocusRingDrawable.find(background)?.setFocusRingEnabled(false)
+
+    val enabled = android.R.attr.state_enabled
+    val disabled = intArrayOf(-enabled)
+    val focused = intArrayOf(enabled, android.R.attr.state_focused)
+    val pressed = intArrayOf(enabled, android.R.attr.state_pressed)
+    val normal = focusAndPressStates[2]
+    val originalFill = backgroundTintList
+    val normalFill = originalFill?.defaultColor ?: Color.TRANSPARENT
+    backgroundTintList = ColorStateList(
+        arrayOf(disabled, focused, pressed, normal),
+        intArrayOf(
+            originalFill?.getColorForState(disabled, normalFill) ?: normalFill,
+            ColorUtils.compositeColors(focusOverlay(context), normalFill),
+            originalFill?.getColorForState(pressed, normalFill) ?: normalFill,
+            normalFill
+        )
+    )
+
+    // Il focus è già nel riempimento. Mantieni l'onda Material originale per il tocco.
+    rippleColor?.let { touch ->
+        val hovered = intArrayOf(enabled, android.R.attr.state_hovered)
+        setRippleColor(
+            ColorStateList(
+                arrayOf(disabled, focused, pressed, hovered, normal),
+                intArrayOf(
+                    Color.TRANSPARENT,
+                    Color.TRANSPARENT,
+                    touch.getColorForState(pressed, touch.defaultColor),
+                    touch.getColorForState(hovered, touch.defaultColor),
+                    touch.defaultColor
+                )
+            )
+        )
+    }
 }
 
 /** I controlli senza una card usano lo stesso fondo grigio, senza dipendere dal colore d'accento. */

@@ -54,6 +54,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.graphics.drawable.toBitmap
 import androidx.core.view.ViewCompat
 import androidx.core.view.doOnLayout
+import androidx.core.view.descendants
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -1106,7 +1107,8 @@ class MainActivity : AppCompatActivity() {
     // - Apertura con peekHeight = 512dp; quando espansa a tutto schermo, lo swipe verso il basso torna sempre a 512dp senza chiudersi.
     private fun showMenu() {
         val dialog = com.google.android.material.bottomsheet.BottomSheetDialog(this)
-        val view = layoutInflater.inflate(R.layout.dialog_settings, null)
+        val view = layoutInflater.inflate(R.layout.dialog_settings, null) as ViewGroup
+        view.descendants.filterIsInstance<MaterialButton>().forEach { it.useMenuFocus() }
 
         fun openCategory(tab: Int) {
             dialog.dismiss()
@@ -1115,7 +1117,6 @@ class MainActivity : AppCompatActivity() {
         }
 
         view.findViewById<View>(R.id.menuCloseButton).apply {
-            grayFocus(24)
             setOnClickListener { dialog.dismiss() }
         }
 
@@ -1129,13 +1130,13 @@ class MainActivity : AppCompatActivity() {
         }
 
         // Gruppo 1: Impostazioni
-        view.findViewById<View>(R.id.menuPlayer).grayFocus(24).setOnClickListener { openCategory(0) }
-        view.findViewById<View>(R.id.menuLookAndFeel).grayFocus(24).setOnClickListener { openCategory(1) }
-        view.findViewById<View>(R.id.menuOther).grayFocus(24).setOnClickListener { openCategory(2) }
+        view.findViewById<View>(R.id.menuPlayer).setOnClickListener { openCategory(0) }
+        view.findViewById<View>(R.id.menuLookAndFeel).setOnClickListener { openCategory(1) }
+        view.findViewById<View>(R.id.menuOther).setOnClickListener { openCategory(2) }
 
         // Riga divisa 1: Sezioni + ingranaggio
-        view.findViewById<View>(R.id.menuSections).grayFocus(24).setOnClickListener { openCategory(2) }
-        view.findViewById<View>(R.id.menuAddSection).grayFocus(24).setOnClickListener {
+        view.findViewById<View>(R.id.menuSections).setOnClickListener { openCategory(2) }
+        view.findViewById<View>(R.id.menuAddSection).setOnClickListener {
             dialog.dismiss()
             adminTab = 2
             showAdmin()
@@ -1143,8 +1144,8 @@ class MainActivity : AppCompatActivity() {
         }
 
         // Riga divisa 2: Playlist + pulsante "+"
-        view.findViewById<View>(R.id.menuPlaylists).grayFocus(24).setOnClickListener { openCategory(3) }
-        view.findViewById<View>(R.id.menuAddPlaylist).grayFocus(24).setOnClickListener {
+        view.findViewById<View>(R.id.menuPlaylists).setOnClickListener { openCategory(3) }
+        view.findViewById<View>(R.id.menuAddPlaylist).setOnClickListener {
             dialog.dismiss()
             adminTab = 3
             showAdmin()
@@ -1152,11 +1153,11 @@ class MainActivity : AppCompatActivity() {
         }
 
         // Gruppo 2: Informazioni
-        view.findViewById<View>(R.id.menuLanguage).grayFocus(24).setOnClickListener {
+        view.findViewById<View>(R.id.menuLanguage).setOnClickListener {
             dialog.dismiss()
             toast("Lingua attiva: Italiano")
         }
-        view.findViewById<View>(R.id.menuGuide).grayFocus(24).setOnClickListener {
+        view.findViewById<View>(R.id.menuGuide).setOnClickListener {
             dialog.dismiss()
             showGuideDialog()
         }
@@ -1166,7 +1167,6 @@ class MainActivity : AppCompatActivity() {
         val buildNum = pkg?.longVersionCode ?: 0L
 
         view.findViewById<MaterialButton>(R.id.menuUpdates).apply {
-            grayFocus(24)
             text = if (buildNum > 0L) "Aggiornamenti · build $buildNum" else "Aggiornamenti"
             setOnClickListener {
                 dialog.dismiss()
@@ -1174,7 +1174,7 @@ class MainActivity : AppCompatActivity() {
                 Updater.check(this@MainActivity, manual = true)
             }
         }
-        view.findViewById<View>(R.id.menuAbout).grayFocus(24).setOnClickListener {
+        view.findViewById<View>(R.id.menuAbout).setOnClickListener {
             openCategory(4)
         }
 
