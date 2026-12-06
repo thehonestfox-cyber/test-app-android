@@ -1138,28 +1138,24 @@ class MainActivity : AppCompatActivity() {
             setNavigationOnClickListener { goHome() }
             useEchoBackFeedback()
         }
-        val rows = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(16), dp(8), dp(16), dp(24))
-            val group = settingsGroupCard().apply {
-                setPadding(dp(8), 0, dp(8), dp(8))
-                addView(expressiveSectionHeader("Paesi"), LinearLayout.LayoutParams(MATCH, WRAP))
-                EventCountry.entries.forEachIndexed { index, country ->
-                    val tile = ExploreBannerTile(
-                        this@MainActivity, R.drawable.ic_sec_globe, country.label, country.subtitle,
-                        getColor(R.color.echo_settings_row), getColor(R.color.echo_settings_surface), on, sub, on, sub
-                    ) { showUser(eventsSectionId, country = country) }
-                    addView(tile, LinearLayout.LayoutParams(MATCH, WRAP).apply {
-                        if (index > 0) topMargin = dp(8)
-                    })
-                }
+        val group = settingsGroupCard().apply {
+            setPadding(dp(8), dp(8), dp(8), dp(8))
+            EventCountry.entries.forEachIndexed { index, country ->
+                val tile = ExploreBannerTile(
+                    this@MainActivity, R.drawable.ic_sec_globe, country.label, country.subtitle,
+                    getColor(R.color.echo_settings_row), getColor(R.color.echo_settings_surface), on, sub, on, sub
+                ) { showUser(eventsSectionId, country = country) }
+                addView(tile, LinearLayout.LayoutParams(MATCH, WRAP).apply {
+                    if (index > 0) topMargin = dp(8)
+                })
             }
-            addView(group, LinearLayout.LayoutParams(MATCH, WRAP))
         }
         val scroll = ScrollView(this).apply {
             scrollbar()
             isFillViewport = true
-            addView(rows)
+            setPadding(dp(16), dp(12), dp(16), dp(12))
+            // Il figlio diretto riempie lo spazio disponibile anche con due sole voci.
+            addView(group, FrameLayout.LayoutParams(MATCH, WRAP))
         }
         eventsHubView = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
