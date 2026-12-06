@@ -4677,15 +4677,11 @@ class MainActivity : AppCompatActivity() {
 
         val icon = adminHeroIcon
         val outline = page.findViewById<View>(R.id.settingsAppBarOutline)
-        val backdrop = ColorDrawable(c(android.R.attr.colorBackground)).apply { alpha = 0 }
-        val alphaOffset = if (bgGradientOn()) -191 else 0
-        adminAppBar.background = backdrop
         adminAppBar.addOnOffsetChangedListener(AppBarLayout.OnOffsetChangedListener { bar, offset ->
             // Stesso progresso normalizzato del listener Echo: nessun animatore separato.
             val progress = (-offset.toFloat() / bar.totalScrollRange.coerceAtLeast(1)).coerceIn(0f, 1f)
             icon.alpha = 1f - progress
             outline.alpha = progress
-            backdrop.alpha = ((255f * progress).toInt() + alphaOffset).coerceAtLeast(0)
         })
 
         fab = ExtendedFloatingActionButton(this).apply {
