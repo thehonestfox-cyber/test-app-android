@@ -14,6 +14,7 @@ import android.net.Uri
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Rect
 import android.graphics.Typeface
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.Drawable
@@ -3666,7 +3667,7 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun liveCard(ch: Channel, inset: Int): View {
+    private fun liveCard(ch: Channel, inset: Int): MaterialCardView {
         val badge = liveBadge()
         if (ch.start > 0) paintTag(badge, ch)   // orario dal sito della lega; senza orario resta LIVE
         // evento senza canale: url vuoto, quindi per logo e stemmi si usa una chiave tutta sua
@@ -3721,7 +3722,10 @@ class MainActivity : AppCompatActivity() {
             setCardBackgroundColor(Color.TRANSPARENT)
             isClickable = true
             isFocusable = true
-            enableFocusRing()
+            defaultFocusHighlightEnabled = false
+            val pressed = intArrayOf(android.R.attr.state_pressed)
+            val pressedColor = rippleColor?.getColorForState(pressed, Color.TRANSPARENT) ?: Color.TRANSPARENT
+            rippleColor = ColorStateList(arrayOf(pressed, intArrayOf()), intArrayOf(pressedColor, Color.TRANSPARENT))
             setOnClickListener { onChannelTap(ch) }
             addView(col, FrameLayout.LayoutParams(MATCH, WRAP))
             layoutParams = LinearLayout.LayoutParams(coverWidth + 2 * inset, WRAP)
@@ -3748,6 +3752,17 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    // Lo ScrollView standard rende visibile la scheda con focus, ma il titolo è una vista separata.
+    private fun revealLiveHeading(heading: View, firstCategory: Boolean): Boolean {
+        if (!heading.isLaidOut) return false
+        val bounds = Rect(0, 0, heading.width, heading.height)
+        liveScroll.offsetDescendantRectToMyCoords(heading, bounds)
+        if (bounds.top >= liveScroll.scrollY) return false
+        val target = if (firstCategory) 0 else (bounds.top - dp(12)).coerceAtLeast(0)
+        liveScroll.scrollTo(0, target)
+        return true
+    }
+
     // Le card si creano a gruppi: le prime subito (la sezione si apre senza attese), le altre
     // a pochi per volta nei fotogrammi successivi, cosi' non c'e' un blocco unico che fa laggare
     private fun buildLive(cats: List<FeaturedCategory>) {
@@ -3757,10 +3772,11 @@ class MainActivity : AppCompatActivity() {
         val cardInset = dp(4)
         val contentGutter = dp(24)
         cats.filter { it.channels.isNotEmpty() }.forEachIndexed { index, cat ->
-            liveBox.addView(tv(cat.name, 20f, getColor(R.color.echo_events_text)).apply {
+            val heading = tv(cat.name, 20f, getColor(R.color.echo_events_text)).apply {
                 setPadding(contentGutter, 0, contentGutter, 0)
                 ViewCompat.setAccessibilityHeading(this, true)
-            }, LinearLayout.LayoutParams(MATCH, WRAP).apply {
+            }
+            liveBox.addView(heading, LinearLayout.LayoutParams(MATCH, WRAP).apply {
                 topMargin = dp(if (index == 0) 24 else 32)
                 bottomMargin = dp(16)
             })
@@ -3770,8 +3786,37 @@ class MainActivity : AppCompatActivity() {
                 // card adiacenti lasciano 8dp fra le immagini, senza un margine aggiuntivo.
                 setPadding(contentGutter - cardInset, 0, contentGutter - cardInset, 0)
             }
+            val carousel = HorizontalScrollView(this).apply {
+                isHorizontalScrollBarEnabled = false
+                addView(row)
+            }
+            liveBox.addView(carousel, LinearLayout.LayoutParams(MATCH, WRAP))
             fun addCard(position: Int) {
-                row.addView(liveCard(items[position], cardInset))
+                val card = liveCard(items[position], cardInset)
+                val firstCard = position == 0
+                val firstCategory = index == 0
+                card.onFocusChangeListener = View.OnFocusChangeListener { _, focused ->
+                    if (focused) carousel.doOnLayout {
+                        // Esegui dopo che i contenitori hanno portato a vista la sola card.
+                        carousel.post {
+                            if (gen != liveBuildGen || !card.isFocused || currentView !== userView || fullscreen || inPip) return@post
+                            if (firstCard) carousel.scrollTo(0, 0)
+                            revealLiveHeading(heading, firstCategory)
+                        }
+                    }
+                }
+                card.setOnKeyListener { _, code, event ->
+                    if (event.action != KeyEvent.ACTION_DOWN) return@setOnKeyListener false
+                    when {
+                        firstCard && code == KeyEvent.KEYCODE_DPAD_LEFT && carousel.scrollX != 0 -> {
+                            carousel.scrollTo(0, 0)
+                            true
+                        }
+                        firstCategory && code == KeyEvent.KEYCODE_DPAD_UP -> revealLiveHeading(heading, true)
+                        else -> false
+                    }
+                }
+                row.addView(card)
             }
             val firstN = minOf(items.size, 5)
             for (k in 0 until firstN) addCard(k)
@@ -3791,22 +3836,16 @@ class MainActivity : AppCompatActivity() {
                 }
                 ui.postDelayed(step, 48)
             }
-            liveBox.addView(
-                HorizontalScrollView(this).apply {
-                    isHorizontalScrollBarEnabled = false
-                    addView(row)
-                },
-                LinearLayout.LayoutParams(MATCH, WRAP)
-            )
         }
         liveSelect(currentChannel?.url)
     }
 
     // Evidenzia la card dell'evento in riproduzione 
     private fun liveSelect(url: String?) {
-        val picked: Set<String> = setOfNotNull(url)
-        liveCards.forEach { (card, u) ->
-            card.setMarked(u in picked)
+        val selectedColor = c(androidx.appcompat.R.attr.colorPrimary)
+        liveCards.forEach { (card, key) ->
+            card.strokeColor = selectedColor
+            card.strokeWidth = if (url == key) dp(2) else 0
         }
     }
 
