@@ -30,8 +30,14 @@ fun MaterialCardView.useGrayCardFocus() {
     rippleColor = ColorStateList.valueOf(Color.TRANSPARENT)
 }
 
+/** Le righe delle preferenze di Echo usano un ripple rettangolare dietro al testo. */
+fun View.useEchoPreferenceFeedback() {
+    grayFocus(16, fillOnPress = false)
+    setBackgroundResource(R.drawable.echo_preference_ripple)
+}
+
 /** I controlli senza una card usano lo stesso fondo grigio, senza dipendere dal colore d'accento. */
-fun <T : View> T.grayFocus(radiusDp: Int, oval: Boolean = false): T {
+fun <T : View> T.grayFocus(radiusDp: Int, oval: Boolean = false, fillOnPress: Boolean = true): T {
     defaultFocusHighlightEnabled = false
     val gray = focusOverlay(context)
     fun fill(): Drawable = GradientDrawable().apply {
@@ -41,7 +47,7 @@ fun <T : View> T.grayFocus(radiusDp: Int, oval: Boolean = false): T {
     }
     val highlight = StateListDrawable().apply {
         addState(focusAndPressStates[0], fill())
-        addState(focusAndPressStates[1], fill())
+        if (fillOnPress) addState(focusAndPressStates[1], fill())
         addState(focusAndPressStates[2], ColorDrawable(Color.TRANSPARENT))
     }
     foreground = if (this is MaterialButton) {

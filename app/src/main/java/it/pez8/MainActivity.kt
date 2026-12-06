@@ -3709,7 +3709,7 @@ class MainActivity : AppCompatActivity() {
             isFocusable = true
             defaultFocusHighlightEnabled = false
             // Come ripple_item_container di Echo: onda dal punto di tocco, limitata alla forma da 16dp.
-            setRippleColor(getColorStateList(R.color.echo_event_card_ripple))
+            setRippleColor(getColorStateList(R.color.echo_touch_ripple))
             setOnClickListener { onChannelTap(ch) }
             addView(col, FrameLayout.LayoutParams(MATCH, WRAP))
             layoutParams = LinearLayout.LayoutParams(coverWidth + 2 * inset, WRAP)
@@ -5185,8 +5185,8 @@ class MainActivity : AppCompatActivity() {
     ): View {
         val box = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
+            useEchoPreferenceFeedback()
             setPadding(dp(24), dp(14), dp(24), dp(14))
-            grayFocus(16)
             isClickable = true
             isFocusable = true
             setOnClickListener { onClick() }
@@ -5225,8 +5225,8 @@ class MainActivity : AppCompatActivity() {
         return LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
+            useEchoPreferenceFeedback()
             setPadding(dp(24), dp(16), dp(24), dp(16))
-            grayFocus(16)
             isClickable = true
             isFocusable = true
             setOnClickListener {
