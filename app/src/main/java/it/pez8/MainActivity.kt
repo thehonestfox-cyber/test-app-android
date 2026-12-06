@@ -205,9 +205,9 @@ class MainActivity : AppCompatActivity() {
     private lateinit var homeCards: LinearLayout
     private var lastSystemInsets: androidx.core.graphics.Insets = androidx.core.graphics.Insets.NONE
     private val eventsSectionId = "mvv6mq10" // ID della sezione Eventi condivisa (Serie A/B/C)
-    private enum class EventCountry(val label: String, val subtitle: String) {
-        ITALY("Italia", "Serie A · Serie B · Serie C"),
-        SPAIN("Spagna", LiveFixtures.LALIGA_TITLE)
+    private enum class EventCountry(val label: String, val subtitle: String, val flagRes: Int) {
+        ITALY("Italia", "Serie A · Serie B · Serie C", R.drawable.ic_flag_italy),
+        SPAIN("Spagna", LiveFixtures.LALIGA_TITLE, R.drawable.ic_flag_spain)
     }
     private lateinit var eventsHubView: View
     private var eventCountry: EventCountry? = null
@@ -240,6 +240,14 @@ class MainActivity : AppCompatActivity() {
     private var chipsKey: List<String>? = null
     private lateinit var channelList: RecyclerView
     private lateinit var liveScroll: ScrollView
+    private lateinit var liveContent: LinearLayout
+    private lateinit var countryLivePage: View
+    private lateinit var countryLiveList: LinearLayout
+    private lateinit var countryLiveScroll: SettingsScrollView
+    private lateinit var countryLiveAppBar: AppBarLayout
+    private lateinit var countryLiveTitle: CollapsingToolbarLayout
+    private lateinit var countryLiveFlag: ImageView
+    private val countryBackdrops = mutableMapOf<EventCountry, Drawable>()
     private lateinit var liveBar: MaterialToolbar
     private lateinit var liveOutline: View
     private lateinit var liveStatus: TextView
@@ -469,13 +477,7 @@ class MainActivity : AppCompatActivity() {
         }
         window.setBackgroundDrawable(ColorDrawable(bg))
         if (::root.isInitialized) root.setBackgroundColor(bg)
-        if (::userView.isInitialized) {
-            userView.background = if (!fullscreen && bgGradientOn()) {
-                EchoHomeGradient.create(this@MainActivity, bg, getColor(R.color.pez_home_glow))
-            } else {
-                ColorDrawable(bg)
-            }
-        }
+        if (onUser || (fullscreen && ::userView.isInitialized)) updateUserBackdrop()
         window.statusBarColor = statusBg
         window.navigationBarColor = if (!fullscreen && (onHome || onEventsHub || onEventDetail || onUser || fadedNavBarOn())) Color.TRANSPARENT else bg
         applyCurrentInsets()
@@ -3215,21 +3217,20 @@ class MainActivity : AppCompatActivity() {
             accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
             visibility = View.GONE
         }
+        liveContent = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(liveStatus, LinearLayout.LayoutParams(MATCH, WRAP))
+            addView(liveBox, LinearLayout.LayoutParams(MATCH, WRAP))
+        }
         liveScroll = ScrollView(this).apply {
             scrollbar()
             isFillViewport = true
-            background = GradientDrawable().apply {
-                cornerRadius = dp(16).toFloat()
-                setColor(getColor(R.color.echo_events_panel))
-            }
+            background = livePanelBackground()
             clipToOutline = true
             visibility = View.GONE
-            addView(LinearLayout(context).apply {
-                orientation = LinearLayout.VERTICAL
-                addView(liveStatus, LinearLayout.LayoutParams(MATCH, WRAP))
-                addView(liveBox, LinearLayout.LayoutParams(MATCH, WRAP))
-            })
+            addView(liveContent, FrameLayout.LayoutParams(MATCH, WRAP))
         }
+        buildCountryLivePage()
         // Solo Indietro e il nome della sezione: nessun menu Cerca o Filtra.
         val liveBarBg = ColorDrawable(getColor(R.color.echo_events_panel)).apply { alpha = 0 }
         liveBar = MaterialToolbar(this).apply {
@@ -3267,6 +3268,7 @@ class MainActivity : AppCompatActivity() {
             addView(searchField, LinearLayout.LayoutParams(MATCH, WRAP))
             addView(channelList, lp(0, 1f))
             addView(liveScroll, lp(0, 1f).apply { setMargins(dp(16), dp(12), dp(16), dp(4)) })
+            addView(countryLivePage, lp(0, 1f))
         }
         // Player + info sul canale (a destra in orizzontale, sopra in verticale)
         rightColumn = LinearLayout(this).apply {
@@ -3293,6 +3295,7 @@ class MainActivity : AppCompatActivity() {
         } else {
             ColorDrawable(bgColor)
         }
+        countryBackdrops.clear()
         channelBackdrop = userBackdrop(getColor(R.color.pez_home_glow))
         liveBackdrop = userBackdrop(getColor(R.color.echo_events_glow))
         userView = LinearLayout(this).apply {
@@ -3303,6 +3306,74 @@ class MainActivity : AppCompatActivity() {
                 marginEnd = dp(8)
             })
             addView(userContent, lp(0, 1f))
+        }
+    }
+
+    private fun livePanelBackground() = GradientDrawable().apply {
+        cornerRadius = dp(16).toFloat()
+        setColor(getColor(R.color.echo_events_panel))
+    }
+
+    // Riusa il layout di Lettore per avere la stessa icona a scomparsa e lo stesso collasso del titolo.
+    private fun buildCountryLivePage() {
+        val page = layoutInflater.inflate(R.layout.view_settings_page, null, false)
+        page.background = null
+        page.visibility = View.GONE
+        countryLivePage = page
+        countryLiveAppBar = page.findViewById(R.id.settingsAppBar)
+        countryLiveAppBar.background = null
+        countryLiveTitle = page.findViewById(R.id.settingsCollapsingToolbar)
+        countryLiveFlag = page.findViewById<ImageView>(R.id.settingsHeroIcon).apply {
+            imageTintList = null
+            scaleType = ImageView.ScaleType.FIT_CENTER
+        }
+        countryLiveScroll = page.findViewById<SettingsScrollView>(R.id.settingsScroll).apply {
+            background = livePanelBackground()
+        }
+        countryLiveList = page.findViewById<LinearLayout>(R.id.settingsList).apply { setPadding(0, 0, 0, 0) }
+        page.findViewById<MaterialToolbar>(R.id.settingsToolbar).apply {
+            setNavigationOnClickListener { leaveUser() }
+            useEchoBackFeedback()
+        }
+        val flag = countryLiveFlag
+        val outline = page.findViewById<View>(R.id.settingsAppBarOutline)
+        countryLiveAppBar.addOnOffsetChangedListener(AppBarLayout.OnOffsetChangedListener { bar, offset ->
+            val progress = (-offset.toFloat() / bar.totalScrollRange.coerceAtLeast(1)).coerceIn(0f, 1f)
+            flag.alpha = 1f - progress
+            outline.alpha = progress
+        })
+    }
+
+    private fun activeLiveScroll(): ViewGroup = if (eventCountry != null) countryLiveScroll else liveScroll
+
+    private fun showLiveLayout(live: Boolean, country: EventCountry?) {
+        liveScroll.visibility = if (live && country == null) View.VISIBLE else View.GONE
+        liveBar.visibility = liveScroll.visibility
+        liveOutline.visibility = liveBar.visibility
+        countryLivePage.visibility = if (country != null) View.VISIBLE else View.GONE
+        val parent = if (country != null) countryLiveList else liveScroll
+        if (liveContent.parent !== parent) {
+            (liveContent.parent as? ViewGroup)?.removeView(liveContent)
+            parent.addView(liveContent)
+        }
+        activeLiveScroll().scrollTo(0, 0)
+        if (country != null) {
+            countryLiveTitle.title = country.label
+            countryLiveFlag.setImageResource(country.flagRes)
+            countryLiveAppBar.setExpanded(true, false)
+        }
+    }
+
+    private fun updateUserBackdrop() {
+        val country = eventCountry
+        val bg = c(android.R.attr.colorBackground)
+        userView.background = when {
+            fullscreen -> ColorDrawable(Color.BLACK)
+            country != null && bgGradientOn() -> countryBackdrops.getOrPut(country) {
+                EchoHomeGradient.createFlag(this, bg, country.flagRes)
+            }
+            userLive -> liveBackdrop
+            else -> channelBackdrop
         }
     }
 
@@ -3381,13 +3452,10 @@ class MainActivity : AppCompatActivity() {
         chipBar.visibility = if (live) View.GONE else View.VISIBLE
         searchField.visibility = if (live) View.GONE else View.VISIBLE
         channelList.visibility = if (live) View.GONE else View.VISIBLE
-        liveScroll.visibility = if (live) View.VISIBLE else View.GONE
-        liveBar.visibility = if (live) View.VISIBLE else View.GONE
-        liveOutline.visibility = liveBar.visibility
+        showLiveLayout(live, country)
         listStatus.visibility = if (live) View.GONE else View.VISIBLE
-        userView.background = if (live) liveBackdrop else channelBackdrop
+        updateUserBackdrop()
         setLiveStatus(null)
-        liveScroll.scrollTo(0, 0)
         liveBar.title = country?.label ?: sectionInfo?.name.orEmpty()
         userTopBar.title = source?.name ?: "Completa"
         liveBuildGen++   // ferma le card ancora in costruzione della sezione precedente
@@ -3880,11 +3948,12 @@ class MainActivity : AppCompatActivity() {
     // Lo ScrollView standard rende visibile la scheda con focus, ma il titolo è una vista separata.
     private fun revealLiveHeading(heading: View, firstCategory: Boolean): Boolean {
         if (!heading.isLaidOut) return false
+        val scroll = activeLiveScroll()
         val bounds = Rect(0, 0, heading.width, heading.height)
-        liveScroll.offsetDescendantRectToMyCoords(heading, bounds)
-        if (bounds.top >= liveScroll.scrollY) return false
+        scroll.offsetDescendantRectToMyCoords(heading, bounds)
+        if (bounds.top >= scroll.scrollY) return false
         val target = if (firstCategory) 0 else (bounds.top - dp(12)).coerceAtLeast(0)
-        liveScroll.scrollTo(0, target)
+        scroll.scrollTo(0, target)
         return true
     }
 
