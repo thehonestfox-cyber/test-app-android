@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """Genera una tabella offline dai colori delle squadre in pez8-images/index.json."""
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 import json
 from pathlib import Path
 import re
 import time
+from threading import Lock
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
@@ -22,9 +24,10 @@ def palette(team):
     return result
 
 
-def read_json(url):
+def read_json(url, wait_for_slot=lambda: None):
     for attempt in range(3):
         try:
+            wait_for_slot()
             with urlopen(Request(url, headers={'User-Agent': 'PEZ8 colour table generator',
                                                'Accept': 'application/json'}), timeout=20) as response:
                 return json.load(response)
@@ -93,16 +96,32 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output', type=Path, default=Path('app/src/main/java/it/pez8/SportsDbTeamColors.kt'))
     args = parser.parse_args()
-    last_request = 0
+    index = read_json(INDEX)
+    ids = list(dict.fromkeys(team['id'] for league in index for team in league['squadre']))
+    if not all(isinstance(team_id, str) and re.fullmatch(r'[0-9]+', team_id) for team_id in ids):
+        raise ValueError('L’indice contiene ID squadra non validi')
+    last_request = 0.0
+    rate_lock = Lock()
+
+    def wait_for_slot():
+        nonlocal last_request
+        with rate_lock:
+            time.sleep(max(0, 2.2 - (time.monotonic() - last_request)))  # massimo 30 richieste/minuto
+            last_request = time.monotonic()
 
     def lookup(team_id):
-        nonlocal last_request
-        time.sleep(max(0, 2.2 - (time.monotonic() - last_request)))  # limite pubblico: 30 richieste al minuto
-        last_request = time.monotonic()
-        rows = read_json(API.format(team_id)).get('teams') or []
+        rows = read_json(API.format(team_id), wait_for_slot).get('teams') or []
         return next((row for row in rows if str(row.get('idTeam')) == team_id), None)
 
-    generate(read_json(INDEX), lookup, args.output)
+    results = {}
+    print(f'Leggo i record TheSportsDB di {len(ids)} squadre…', flush=True)
+    # Le partenze sono spaziate anche con più richieste in volo, così una risposta lenta non blocca le altre.
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        for number, (team_id, team) in enumerate(zip(ids, pool.map(lookup, ids)), 1):
+            results[team_id] = team
+            if number % 20 == 0:
+                print(f'{number}/{len(ids)} risposte elaborate.', flush=True)
+    generate(index, results.get, args.output)
 
 
 if __name__ == '__main__':
