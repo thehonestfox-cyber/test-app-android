@@ -2850,32 +2850,9 @@
  ],
  "sky_at": 1796511600000,
  "sport": {
-  "aggiornato": "2026-12-06T03:21:07+01:00",
+  "aggiornato": "2026-12-06T12:56:46+01:00",
   "stato": "ok",
   "eventi": [
-   {
-    "t": "Serie B: Calcio Padova vs Vicenza",
-    "c": "Calcio",
-    "s": "Serie B",
-    "i": 1796515200000,
-    "d": 150,
-    "tv": [
-     "LAB Channel",
-     "DAZN Italia"
-    ]
-   },
-   {
-    "t": "Maratona di Valencia: .",
-    "c": "Altri sport",
-    "s": "Atletica leggera",
-    "i": 1796540400000,
-    "d": 150,
-    "tv": [
-     "Eurosport 2",
-     "Sky Sport 1",
-     "Sky Sport Arena"
-    ]
-   },
    {
     "t": "Formula 2 e Formula 3: F2 - Abu Dhabi GP - Feature Race",
     "c": "Motori",
