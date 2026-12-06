@@ -39,11 +39,11 @@ import java.util.zip.GZIPInputStream
  *     - se l'API Xtream non risponde o il server è una playlist M3U diretta, legge lo stream M3U
  *       riga per riga tenendo solo i canali live italiani.
  *  4. Unisce i canali duplicati (mantenendo tutti i server funzionanti nei `fallbacks`) e salva
- *     il risultato su disco (`vegeta_it_v1.json`) per un avvio istantaneo.
+ *     il risultato su disco (`vegeta_it_v3.json`) per un avvio istantaneo.
  */
 object VegetaPlaylists {
     private const val TAG = "VegetaPlaylists"
-    private const val CACHE_FILE = "vegeta_it_v2.json"
+    private const val CACHE_FILE = "vegeta_it_v3.json"
     private const val REFRESH_MS = 15 * 60_000L
     private const val SOURCE_RANK = 2
 
@@ -711,7 +711,8 @@ object VegetaPlaylists {
      * poi i multi-nazione/globali): da ciascun server estrae ESCLUSIVAMENTE le categorie e i canali italiani!
      */
     private fun selectItalianServers(all: List<ServerInfo>): List<ServerInfo> {
-        val dedicated = all.filter { it.dedicatedItaly }
+        // Server 15 espone il gruppo DAZN - LaLiga; gli altri server italiani restano disponibili.
+        val dedicated = all.filter { it.dedicatedItaly }.sortedBy { it.index != 15 }
         val primaryMulti = all.filter { it.primaryItaly && !it.dedicatedItaly }
         val secondaryMulti = all.filter { hasItalyFlags(it.flags) && !it.primaryItaly && !it.dedicatedItaly }
         val rest = all.filter { it !in dedicated && it !in primaryMulti && it !in secondaryMulti }
@@ -859,6 +860,7 @@ object VegetaPlaylists {
     private fun categoryPriority(name: String): Int {
         val n = normalizeForMatch(name)
         return when {
+            isDaznLaLigaGroup(name) -> -1
             "dazn" in n || "sport" in n || "calcio" in n || "serie a" in n || "champions" in n -> 0
             "sky" in n || "prime" in n || "now" in n || "eurosport" in n -> 1
             "general" in n || "nazional" in n || "rai" in n || "mediaset" in n || "digitale" in n || "dtt" in n -> 2
@@ -1201,7 +1203,7 @@ object VegetaPlaylists {
             val allowedCat = allowedCatNames[catId] ?: forcedCategoryId?.let { allowedCatNames[it] }
             if (allowedCat != null) {
                 // Canale in una categoria italiana riconosciuta: scarta solo eventuali infiltrati esteri espliciti
-                if (!isExplicitItalianName(name) && isExplicitForeign(name)) continue
+                if (!isAllowedInItalianGroup(name, allowedCat)) continue
                 if (explicitOut.size >= limit) {
                     if (forcedCategoryId != null) return true
                     continue
@@ -1211,16 +1213,17 @@ object VegetaPlaylists {
                 // Anche se la categoria sul pannello non aveva "IT" nel titolo (es. "VIP SPORT", "DAZN", "LIVE"),
                 // controlla se il canale stesso è esplicitamente italiano e la sua categoria non è estera!
                 val rawCat = allCatNames[catId] ?: inlineCatName
-                if (rawCat.isNotEmpty() && (isAdult(rawCat) || (!isExplicitItalianCat(rawCat) && isExplicitForeign(rawCat)))) {
+                val isItalianGroup = isItalianServerGroup(rawCat, dedicatedItaly)
+                if (isAdult(rawCat) || (!isItalianGroup && isExplicitForeign(rawCat))) {
                     onForeign()
                     continue
                 }
-                val explicitIt = isExplicitItalianName(name) || (rawCat.isNotEmpty() && isExplicitItalianCat(rawCat) && !isExplicitForeign(name))
+                val explicitIt = if (isItalianGroup) isAllowedInItalianGroup(name, rawCat) else isExplicitItalianName(name)
                 if (explicitIt) {
                     if (explicitOut.size < limit) {
                         buildXtreamChannel(name, rawCat, icon, livePrefix, streamId)?.let { explicitOut.add(it) }
                     }
-                } else if (isExplicitForeign(name)) {
+                } else if (isItalianGroup || isExplicitForeign(name)) {
                     onForeign()
                 } else if (dedicatedItaly && allowedCatNames.isEmpty() && genericOut.size < limit) {
                     buildXtreamChannel(name, rawCat, icon, livePrefix, streamId)?.let { genericOut.add(it) }
@@ -1243,7 +1246,7 @@ object VegetaPlaylists {
         val group = cleanCategoryLabel(rawCategory)
         val encId = encodeSegment(streamId)
         val hlsUrl = "$livePrefix$encId.m3u8"
-        return Categorizer.build(cleaned, group, icon, hlsUrl, sourceRank = SOURCE_RANK)
+        return buildItalianChannel(cleaned, group, icon, hlsUrl)
     }
 
     // ---------- 4) Parser streaming M3U (per playlist dirette o fallback get.php) ----------
@@ -1259,14 +1262,16 @@ object VegetaPlaylists {
                 "Cache-Control" to "no-cache"
             )
             val res = openGetStream(url, headers, API_CONNECT_MS, STREAMS_READ_MS, deadlineMs) { rawStream ->
-                parseM3uStream(LimitedInputStream(rawStream, MAX_M3U_BYTES), dedicatedItaly, deadlineMs)
+                parseM3uStream(LimitedInputStream(rawStream, MAX_M3U_BYTES), dedicatedItaly) {
+                    Thread.currentThread().isInterrupted || remainingMs(deadlineMs) <= 0L
+                }
             }
             if (!res.isNullOrEmpty()) return res
         }
         return emptyList()
     }
 
-    private fun parseM3uStream(input: InputStream, dedicatedItaly: Boolean, deadlineMs: Long): List<Channel> {
+    internal fun parseM3uStream(input: InputStream, dedicatedItaly: Boolean, shouldStop: () -> Boolean): List<Channel> {
         val explicitOut = ArrayList<Channel>()
         val genericOut = ArrayList<Channel>()
         var sawForeign = false
@@ -1281,7 +1286,7 @@ object VegetaPlaylists {
 
         BufferedReader(InputStreamReader(input, Charsets.UTF_8), 16 * 1024).use { br ->
             while (linesRead < MAX_M3U_LINES) {
-                if ((linesRead and 255) == 0 && (Thread.currentThread().isInterrupted || SystemClock.elapsedRealtime() > deadlineMs)) {
+                if ((linesRead and 255) == 0 && shouldStop()) {
                     break
                 }
                 val raw = br.readLine() ?: break
@@ -1326,9 +1331,11 @@ object VegetaPlaylists {
                         continue
                     }
 
-                    val groupIsIt = isExplicitItalianCat(curGroup)
-                    val groupIsFor = !groupIsIt && isExplicitForeign(curGroup)
-                    if (groupIsFor) {
+                    val groupIsIt = isItalianServerGroup(curGroup, dedicatedItaly)
+                    val rejectedGroup = !groupIsIt && isExplicitForeign(curGroup)
+                    val foreignLaLigaChannel = groupIsIt && isDaznLaLigaGroup(curGroup) &&
+                        !isAllowedInItalianGroup(curName, curGroup)
+                    if (rejectedGroup || foreignLaLigaChannel) {
                         sawForeign = true
                         continue
                     }
@@ -1354,7 +1361,7 @@ object VegetaPlaylists {
 
                     val cleaned = cleanChannelName(curName)
                     if (cleaned.isEmpty()) continue
-                    val ch = Categorizer.build(cleaned, cleanCategoryLabel(curGroup), curLogo, playUrl, sourceRank = SOURCE_RANK)
+                    val ch = buildItalianChannel(cleaned, cleanCategoryLabel(curGroup), curLogo, playUrl)
                     if (isIt) explicitOut.add(ch) else genericOut.add(ch)
                 }
             }
@@ -1421,10 +1428,34 @@ object VegetaPlaylists {
         return !isExplicitForeign(name) && italianChannelNameRe.containsMatchIn(norm)
     }
 
+    private val daznLaLigaGroupRe = Regex("""(?:(?:it|ita|italia|italy) )?dazn la ?liga(?: (?:it|ita|italia|italy))?""")
+    private val laLigaWordRe = Regex("""\bla ?liga\b""")
+
+    private fun isDaznLaLigaGroup(group: String): Boolean =
+        group.contains("dazn", ignoreCase = true) && !hasOtherRegionFlag(group) &&
+            daznLaLigaGroupRe.matches(nonAlnumRe.replace(normalizeForMatch(group), " ").trim())
+
+    internal fun isItalianServerGroup(group: String, dedicatedItalyServer: Boolean): Boolean =
+        isExplicitItalianCat(group) || (dedicatedItalyServer && isDaznLaLigaGroup(group))
+
+    private fun isAllowedInItalianGroup(name: String, group: String): Boolean {
+        if (isExplicitItalianName(name)) return true
+        // In questo gruppo italiano «LaLiga» identifica il campionato, non la regione del flusso.
+        if (!isDaznLaLigaGroup(group)) return !isExplicitForeign(name)
+        val normalizedName = normalizeForMatch(name)
+        return !hasOtherRegionFlag(name) && !foreignPrefixRe.containsMatchIn(normalizedName) &&
+            !foreignWordRe.containsMatchIn(laLigaWordRe.replace(normalizedName, " "))
+    }
+
+    private fun buildItalianChannel(name: String, group: String, icon: String, url: String): Channel {
+        val channel = Categorizer.build(name, group, icon, url, sourceRank = SOURCE_RANK)
+        return if (isDaznLaLigaGroup(group)) channel.copy(category = Categorizer.DAZN_LALIGA) else channel
+    }
+
     private fun selectItalianCategories(cats: List<XtreamCat>, dedicatedItalyServer: Boolean): List<XtreamCat> {
         val nonAdult = cats.filter { !isAdult(it.name) }
         if (nonAdult.isEmpty()) return emptyList()
-        val explicitIt = nonAdult.filter { isExplicitItalianCat(it.name) }
+        val explicitIt = nonAdult.filter { isItalianServerGroup(it.name, dedicatedItalyServer) }
         if (explicitIt.isNotEmpty()) return explicitIt
         if (!dedicatedItalyServer) return emptyList()
         // Server dedicato 🇮🇹 senza prefissi paese (es. "Generali", "Sport", "Cinema"): tiene tutte le categorie non estere

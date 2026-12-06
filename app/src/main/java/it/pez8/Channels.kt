@@ -170,11 +170,13 @@ object M3U {
  */
 object Categorizer {
     const val ALTRI = "Altro"
+    const val DAZN_LALIGA = "DAZN - LaLiga"
 
     // Ordine fisso delle categorie italiane richieste dall'utente
     private val ORDER = listOf(
         "Canali TV",
         "DAZN",
+        DAZN_LALIGA,
         "SKY",
         "Serie A",
         "Serie B",

@@ -480,13 +480,14 @@ object LiveFixtures {
         val skyIdx = if (league == "C") skyIndex(playlist) else emptyMap()
         val spainIndex = if (league == LALIGA) LaLigaChannels.Index(playlist) else null
         val byPriority = compareBy<Channel>({ it.sourceRank }, { qualityRank(it.quality) })
+        val byLaLigaTeamPriority = compareBy<Channel> { it.category != Categorizer.DAZN_LALIGA }.then(byPriority)
         return matches.filter { !removed.has(key(it)) }.map { f ->
             val candidates = ArrayList<Channel>()
             if (league == "C") candidates.addAll(skyChannels(f, skyIdx))
             if (spainIndex != null) {
                 val (event, team) = spainIndex.candidates(f.home, f.away)
                 candidates.addAll(event.sortedWith(byPriority))
-                candidates.addAll(team.sortedWith(byPriority))
+                candidates.addAll(team.sortedWith(byLaLigaTeamPriority))
             } else {
                 candidates.addAll(findChannels(f.home, playlist, partial = league != "C"))
             }

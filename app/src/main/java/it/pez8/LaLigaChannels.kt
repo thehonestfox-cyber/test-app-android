@@ -34,11 +34,15 @@ internal object LaLigaChannels {
     }
 
     class Index(playlist: List<Channel>) {
+        private val eventLabels = Regex("""\b(dazn|la ?liga)\b""")
         private val names = playlist.mapNotNull { channel ->
             if (channel.url.isBlank()) return@mapNotNull null
             val name = plain(channel.name)
             if (otherTeams.containsMatchIn(name)) return@mapNotNull null
-            channel to " ${normalized(name)} "
+            val label = if (channel.category == Categorizer.DAZN_LALIGA) eventLabels.replace(name, " ") else name
+            val team = normalized(label)
+            val key = if (channel.category == Categorizer.DAZN_LALIGA && team == "deportivo") "deportivo la coruna" else team
+            channel to " $key "
         }
 
         fun candidates(home: String, away: String): Pair<List<Channel>, List<Channel>> {
