@@ -1139,11 +1139,12 @@ class MainActivity : AppCompatActivity() {
             useEchoBackFeedback()
         }
         val group = settingsGroupCard().apply {
-            setPadding(dp(8), dp(8), dp(8), dp(8))
+            setPadding(dp(24), dp(24), dp(24), dp(24))
             EventCountry.entries.forEachIndexed { index, country ->
                 val tile = ExploreBannerTile(
                     this@MainActivity, R.drawable.ic_sec_globe, country.label, country.subtitle,
-                    getColor(R.color.echo_settings_row), getColor(R.color.echo_settings_surface), on, sub, on, sub
+                    getColor(R.color.echo_settings_row), getColor(R.color.echo_settings_surface), on, sub, on, sub,
+                    echoSingleLine = true
                 ) { showUser(eventsSectionId, country = country) }
                 addView(tile, LinearLayout.LayoutParams(MATCH, WRAP).apply {
                     if (index > 0) topMargin = dp(8)
