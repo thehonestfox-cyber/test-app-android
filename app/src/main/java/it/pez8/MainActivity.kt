@@ -1136,16 +1136,16 @@ class MainActivity : AppCompatActivity() {
         val bg = c(android.R.attr.colorBackground)
         val on = c(MR.attr.colorOnSurface)
         val sub = c(MR.attr.colorOnSurfaceVariant)
-        val bar = MaterialToolbar(this).apply {
-            title = "Eventi"
-            setBackgroundColor(Color.TRANSPARENT)
-            setNavigationIcon(R.drawable.echo_ic_back)
-            setNavigationIconTint(on)
-            setTitleTextColor(on)
-            setNavigationOnClickListener { goHome() }
-            useEchoBackFeedback()
+        val page = layoutInflater.inflate(R.layout.view_settings_page, null, false)
+        val hero = page.findViewById<ImageView>(R.id.settingsHeroIcon).apply {
+            setImageResource(R.drawable.ic_sec_library)
         }
-        val group = settingsGroupCard().apply {
+        page.findViewById<CollapsingToolbarLayout>(R.id.settingsCollapsingToolbar).title = "Eventi"
+        bindEventHeader(page, hero) { goHome() }
+        page.background = if (bgGradientOn()) {
+            EchoHomeGradient.createFlag(this, bg, R.drawable.bg_event_countries)
+        } else ColorDrawable(bg)
+        page.findViewById<LinearLayout>(R.id.settingsList).apply {
             setPadding(dp(24), dp(24), dp(24), dp(24))
             EventCountry.entries.forEachIndexed { index, country ->
                 val tile = ExploreBannerTile(
@@ -1160,19 +1160,7 @@ class MainActivity : AppCompatActivity() {
                 })
             }
         }
-        val scroll = ScrollView(this).apply {
-            scrollbar()
-            isFillViewport = true
-            setPadding(dp(16), dp(12), dp(16), dp(12))
-            // Il figlio diretto riempie lo spazio disponibile anche con due sole voci.
-            addView(group, FrameLayout.LayoutParams(MATCH, WRAP))
-        }
-        eventsHubView = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            background = EchoHomeGradient.create(this@MainActivity, bg, getColor(R.color.pez_home_glow))
-            addView(bar, LinearLayout.LayoutParams(MATCH, WRAP))
-            addView(scroll, lp(0, 1f))
-        }
+        eventsHubView = page
     }
 
     // ---------- Menu (pulsante in alto a destra della home) ----------
@@ -3328,7 +3316,6 @@ class MainActivity : AppCompatActivity() {
         page.visibility = View.GONE
         countryLivePage = page
         countryLiveAppBar = page.findViewById(R.id.settingsAppBar)
-        countryLiveAppBar.background = null
         countryLiveTitle = page.findViewById(R.id.settingsCollapsingToolbar)
         countryLiveFlag = page.findViewById<ImageView>(R.id.settingsHeroIcon).apply {
             imageTintList = null
@@ -3338,17 +3325,23 @@ class MainActivity : AppCompatActivity() {
             background = livePanelBackground()
         }
         countryLiveList = page.findViewById<LinearLayout>(R.id.settingsList).apply { setPadding(0, 0, 0, 0) }
+        bindEventHeader(page, countryLiveFlag) { leaveUser() }
+    }
+
+    private fun bindEventHeader(page: View, hero: ImageView, onBack: () -> Unit) {
         page.findViewById<MaterialToolbar>(R.id.settingsToolbar).apply {
-            setNavigationOnClickListener { leaveUser() }
+            setNavigationOnClickListener { onBack() }
             useEchoBackFeedback()
         }
-        val flag = countryLiveFlag
         val outline = page.findViewById<View>(R.id.settingsAppBarOutline)
-        countryLiveAppBar.addOnOffsetChangedListener(AppBarLayout.OnOffsetChangedListener { bar, offset ->
-            val progress = (-offset.toFloat() / bar.totalScrollRange.coerceAtLeast(1)).coerceIn(0f, 1f)
-            flag.alpha = 1f - progress
-            outline.alpha = progress
-        })
+        page.findViewById<AppBarLayout>(R.id.settingsAppBar).apply {
+            background = null
+            addOnOffsetChangedListener(AppBarLayout.OnOffsetChangedListener { bar, offset ->
+                val progress = (-offset.toFloat() / bar.totalScrollRange.coerceAtLeast(1)).coerceIn(0f, 1f)
+                hero.alpha = 1f - progress
+                outline.alpha = progress
+            })
+        }
     }
 
     private fun activeLiveScroll(): ViewGroup = if (eventCountry != null) countryLiveScroll else liveScroll
@@ -5313,11 +5306,6 @@ class MainActivity : AppCompatActivity() {
     private fun preferenceGroup(build: LinearLayout.() -> Unit) = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
         build()
-    }
-
-    private fun settingsGroupCard() = preferenceGroup {
-        setBackgroundResource(R.drawable.bg_settings_group)
-        clipToOutline = true
     }
 
     private fun expressiveSectionHeader(title: String): TextView {
