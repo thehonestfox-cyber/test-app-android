@@ -10,9 +10,6 @@ import android.content.pm.PackageManager
 import android.content.Intent
 import android.content.res.ColorStateList
 import android.content.res.Configuration
-import android.net.ConnectivityManager
-import android.net.Network
-import android.net.NetworkCapabilities
 import android.net.Uri
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -205,7 +202,6 @@ class MainActivity : AppCompatActivity() {
     private lateinit var homeView: View
     private lateinit var homeContent: LinearLayout
     private lateinit var homeCards: LinearLayout
-    private lateinit var homeOffline: View
     private var lastSystemInsets: androidx.core.graphics.Insets = androidx.core.graphics.Insets.NONE
     private lateinit var completaHubView: View
     private lateinit var completaHubList: LinearLayout
@@ -776,18 +772,6 @@ class MainActivity : AppCompatActivity() {
             addView(header, LinearLayout.LayoutParams(MATCH, WRAP).apply {
                 setMargins(-gutter, 0, -gutter, headerGap)
             })
-            homeOffline = layoutInflater.inflate(R.layout.view_home_offline, this, false).apply {
-                findViewById<MaterialButton>(R.id.homeOfflineRetry).apply {
-                    ring(24)
-                    setOnClickListener {
-                        if (!updateHomeConnection()) toast(getString(R.string.home_offline_message))
-                    }
-                }
-            }
-            addView(homeOffline, LinearLayout.LayoutParams(MATCH, WRAP).apply {
-                topMargin = dp(40)
-                bottomMargin = dp(16)
-            })
             addView(cards, LinearLayout.LayoutParams(MATCH, WRAP, 1f))
         }
         homeContent = content
@@ -825,39 +809,7 @@ class MainActivity : AppCompatActivity() {
             addView(homeScroll, FrameLayout.LayoutParams(MATCH, MATCH))
             addView(topOutline, FrameLayout.LayoutParams(MATCH, WRAP, Gravity.TOP))
         }
-        updateHomeConnection(refreshOnReconnect = false)
         refreshHome()
-    }
-
-    private val connectivity by lazy { getSystemService(ConnectivityManager::class.java) }
-    private var observingConnection = false
-    private val updateConnection = Runnable {
-        if (observingConnection) updateHomeConnection()
-    }
-    private val homeNetworkCallback = object : ConnectivityManager.NetworkCallback() {
-        override fun onAvailable(network: Network) = scheduleConnectionCheck()
-        override fun onLost(network: Network) = scheduleConnectionCheck()
-        override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) = scheduleConnectionCheck()
-    }
-
-    private fun scheduleConnectionCheck() {
-        // Evita di mostrare l’avviso per un istante nel passaggio da Wi-Fi a rete mobile.
-        ui.removeCallbacks(updateConnection)
-        ui.postDelayed(updateConnection, 400L)
-    }
-
-    private fun updateHomeConnection(refreshOnReconnect: Boolean = true): Boolean {
-        val connected = connectivity?.let { manager ->
-            manager.activeNetwork?.let(manager::getNetworkCapabilities)
-                ?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true
-        } ?: true
-        if (!::homeOffline.isInitialized) return connected
-        val wasOffline = homeOffline.visibility == View.VISIBLE
-        val restoreFocus = connected && wasOffline && homeOffline.hasFocus() && currentView === homeView
-        homeOffline.visibility = if (connected) View.GONE else View.VISIBLE
-        if (connected && wasOffline && refreshOnReconnect) refreshHome()
-        if (restoreFocus) homeCards.getChildAt(0)?.requestFocus()
-        return connected
     }
 
     // Le card della home: le sezioni create dall'admin, poi Completa e Impostazioni
@@ -3495,7 +3447,7 @@ class MainActivity : AppCompatActivity() {
     private fun isEventFinished(ch: Channel, now: Long = System.currentTimeMillis()): Boolean =
         ch.start > 0L && now >= eventEndMs(ch)
 
-    // Tag in alto a sinistra: LIVE se l'evento è in corso (o l'orario non si sa), Terminato se concluso, altrimenti l'orario di inizio
+    // Tag in alto a sinistra: l’orario resta visibile anche quando l’evento è in corso.
     private fun paintTag(t: TextView, ch: Channel) {
         val start = ch.start
         val end = eventEndMs(ch)
@@ -3503,10 +3455,11 @@ class MainActivity : AppCompatActivity() {
         val zone = ZoneId.systemDefault()
         val live = start <= 0L || (now >= start && now < end)
         val finished = start > 0L && now >= end
+        val time = timeLabel(start, zone)
         t.text = when {
-            live -> "LIVE"
-            finished -> "Terminato · " + timeLabel(start, zone)
-            else -> timeLabel(start, zone)
+            live -> "LIVE · $time"
+            finished -> "Terminato · $time"
+            else -> time
         }
         // ruoli del tema: in corso = error, deve ancora iniziare = tertiary container, finito = surface variant
         val (bg, on) = when {
@@ -3701,13 +3654,16 @@ class MainActivity : AppCompatActivity() {
             .show()
     }
 
-    // Riga sotto il nome dell'evento: la qualità del canale trovato, oppure (calendario MandraKodi) i canali della
-    // guida su cui va in onda, così si capisce quale manca nelle playlist
-    private fun liveSub(ch: Channel): String = when {
-        ch.quality.isNotEmpty() -> ch.quality
-        ch.url.isNotEmpty() -> "Diretta"
-        ch.tv.isNotEmpty() -> "Su ${ch.tv}"
-        else -> "Canale non trovato"
+    // Nome originale del canale abbinato; se manca la fonte usa i nomi della guida TV.
+    private fun liveSub(ch: Channel): String {
+        val channelName = ch.rawName.trim()
+        val guideName = ch.tv.trim()
+        return when {
+            ch.url.isNotBlank() && channelName.isNotEmpty() && (channelName != ch.name || guideName.isEmpty()) -> channelName
+            guideName.isNotEmpty() -> guideName
+            ch.url.isNotBlank() -> ch.name
+            else -> "Canale non trovato"
+        }
     }
 
     private fun liveCard(ch: Channel): View {
@@ -3741,8 +3697,8 @@ class MainActivity : AppCompatActivity() {
             }
             badge.maxLines = 2
             badge.ellipsize = TextUtils.TruncateAt.END
-            addView(badge, FrameLayout.LayoutParams(WRAP, WRAP, Gravity.BOTTOM or Gravity.START).apply {
-                setMargins(dp(4), 0, dp(4), dp(4))
+            addView(badge, FrameLayout.LayoutParams(WRAP, WRAP, Gravity.TOP or Gravity.START).apply {
+                setMargins(dp(8), dp(8), dp(8), 0)
             })
         }
         val col = LinearLayout(this).apply {
@@ -3752,10 +3708,7 @@ class MainActivity : AppCompatActivity() {
                 maxLines = 2
                 ellipsize = TextUtils.TruncateAt.END
             }, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(4) })
-            addView(tv(liveSub(ch), 12f, getColor(R.color.echo_events_secondary)).apply {
-                maxLines = 1
-                ellipsize = TextUtils.TruncateAt.END
-            }, LinearLayout.LayoutParams(MATCH, WRAP))
+            addView(tv(liveSub(ch), 12f, getColor(R.color.echo_events_secondary)), LinearLayout.LayoutParams(MATCH, WRAP))
         }
         return MaterialCardView(this).apply {
             radius = dp(16).toFloat()
@@ -6708,11 +6661,6 @@ class MainActivity : AppCompatActivity() {
 
     override fun onStart() {
         super.onStart()
-        connectivity?.let { manager ->
-            manager.registerDefaultNetworkCallback(homeNetworkCallback)
-            observingConnection = true
-        }
-        updateHomeConnection()
         syncSystemBarsChrome()
         if (resumeAfterStop && currentUrl.isNotEmpty()) {
             resumeAfterStop = false
@@ -6728,11 +6676,6 @@ class MainActivity : AppCompatActivity() {
 
     override fun onStop() {
         super.onStop()
-        if (observingConnection) {
-            observingConnection = false
-            connectivity?.unregisterNetworkCallback(homeNetworkCallback)
-        }
-        ui.removeCallbacks(updateConnection)
         // In Picture-in-Picture Android mantiene l'activity in stato PAUSED (non STARTED), ma su diverse ROM
         // (Samsung One UI, Xiaomi, transizioni tastiera/split) può invocare onStop transitori mentre la finestra
         // PiP è ancora attiva: non fermare né riavviare mai il player finché il PiP è aperto (evita salti di 5s!).

@@ -22,8 +22,4 @@ Nelle schermate di confronto, il centro di «Indietro» coincide (x≈109 px), m
 
 ## Elenco delle sezioni Eventi
 
-La schermata riprende il riferimento Echo Expressive: barra con Indietro e titolo, sfumatura grigio-blu e pannello arrotondato a 16dp dai lati. Le categorie hanno titoli da 20sp e caroselli con copertine orizzontali da 220 × 124dp separate da 8dp. I nomi e le informazioni restano sotto la copertina; lo stato dell’evento è in basso a sinistra sull’immagine. Non vengono inseriti controlli Cerca o Filtra. La schermata di dettaglio, la Home e il player restano separati.
-
-## Home offline
-
-Quando Android non rileva una connessione Internet convalidata, sotto il titolo PEZ8 compare un avviso centrato con il pulsante tonale «Aggiorna». Il pulsante ricontrolla la connessione; quando torna disponibile, anche senza toccarlo, la Home si aggiorna e l’avviso scompare. Le sezioni restano accessibili offline e non è stata aggiunta una barra inferiore.
+La schermata riprende il riferimento Echo Expressive: barra con Indietro e titolo, sfumatura grigio-blu e pannello arrotondato a 16dp dai lati. Le categorie hanno titoli da 20sp e caroselli con copertine orizzontali da 220 × 124dp separate da 8dp. Il titolo e il nome completo del canale restano sotto la copertina; l’orario e lo stato dell’evento sono in alto a sinistra sull’immagine. Non vengono inseriti controlli Cerca o Filtra. La schermata di dettaglio, la Home e il player restano separati.
