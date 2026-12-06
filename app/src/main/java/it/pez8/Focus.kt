@@ -7,8 +7,10 @@ import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.InsetDrawable
+import android.graphics.drawable.LayerDrawable
 import android.graphics.drawable.RippleDrawable
 import android.graphics.drawable.StateListDrawable
+import android.view.Gravity
 import android.view.View
 import androidx.core.content.ContextCompat
 import androidx.core.graphics.ColorUtils
@@ -84,6 +86,30 @@ fun View.usePreferenceFeedback() {
         fill,
         ColorDrawable(Color.WHITE)
     )
+}
+
+/** In Echo il cerchio dei comandi di barra è più piccolo dell'area premibile. */
+fun View.useEchoToolbarFeedback() {
+    defaultFocusHighlightEnabled = false
+    FocusRingDrawable.find(background)?.setFocusRingEnabled(false)
+    (background as? RippleDrawable)?.setColor(ColorStateList.valueOf(Color.TRANSPARENT))
+
+    fun circle(color: Int) = GradientDrawable().apply {
+        shape = GradientDrawable.OVAL
+        setColor(color)
+    }
+    val focus = StateListDrawable().apply {
+        addState(focusAndPressStates[0], circle(focusOverlay(context)))
+        addState(focusAndPressStates[2], ColorDrawable(Color.TRANSPARENT))
+    }
+    val size = resources.getDimensionPixelSize(R.dimen.echo_toolbar_feedback_size)
+    val ripple = RippleDrawable(
+        context.getColorStateList(R.color.echo_touch_ripple), focus, circle(Color.WHITE)
+    ).apply { radius = size / 2 }
+    foreground = LayerDrawable(arrayOf(ripple)).apply {
+        setLayerSize(0, size, size)
+        setLayerGravity(0, Gravity.CENTER)
+    }
 }
 
 /** I controlli senza una card usano lo stesso fondo grigio, senza dipendere dal colore d'accento. */

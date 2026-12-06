@@ -586,7 +586,7 @@ class MainActivity : AppCompatActivity() {
         if (Build.VERSION.SDK_INT >= 28) Typeface.create(base, 500, false)
         else Typeface.create(base, Typeface.BOLD)
 
-    private fun iconBtn(res: Int, tint: Int, pad: Int, bg: Int?, onClick: () -> Unit) =
+    private fun iconBtn(res: Int, tint: Int, pad: Int, bg: Int?, onClick: (() -> Unit)? = null) =
         ImageButton(this).apply {
             setImageResource(res)
             imageTintList = ColorStateList.valueOf(tint)
@@ -600,12 +600,12 @@ class MainActivity : AppCompatActivity() {
             }
             grayFocus(0, oval = true)
             isFocusable = true
-            setOnClickListener { onClick() }
+            if (onClick != null) setOnClickListener { onClick() }
         }
 
-    private fun MaterialToolbar.grayNavigationFocus() {
+    private fun MaterialToolbar.useEchoBackFeedback() {
         if (navigationContentDescription.isNullOrEmpty()) navigationContentDescription = "Indietro"
-        for (i in 0 until childCount) (getChildAt(i) as? ImageButton)?.grayFocus(0, oval = true)
+        for (i in 0 until childCount) (getChildAt(i) as? ImageButton)?.useEchoToolbarFeedback()
     }
 
     private fun hideVideoSurfaces() {
@@ -980,7 +980,7 @@ class MainActivity : AppCompatActivity() {
             setNavigationIconTint(c(MR.attr.colorOnSurface))
             setTitleTextColor(c(MR.attr.colorOnSurface))
             setNavigationOnClickListener { goHome() }
-            grayNavigationFocus()
+            useEchoBackFeedback()
         }
 
         val list = LinearLayout(this).apply {
@@ -3157,7 +3157,7 @@ class MainActivity : AppCompatActivity() {
             setNavigationIcon(R.drawable.echo_ic_back)
             setNavigationIconTint(getColor(R.color.echo_events_text))
             setNavigationOnClickListener { goHome() }
-            grayNavigationFocus()
+            useEchoBackFeedback()
             setTitleTextColor(c(MR.attr.colorOnSurface))
             visibility = View.GONE
         }
@@ -3202,7 +3202,7 @@ class MainActivity : AppCompatActivity() {
             setNavigationIconTint(c(MR.attr.colorOnSurface))
             setTitleTextColor(c(MR.attr.colorOnSurface))
             setNavigationOnClickListener { leaveUser() }
-            grayNavigationFocus()
+            useEchoBackFeedback()
             visibility = View.GONE
         }
         // listPanel viene aggiunto da applyUserLayout() nel posto giusto
@@ -3529,8 +3529,8 @@ class MainActivity : AppCompatActivity() {
                 showEventMoreDialog(ch)
                 true
             }
-            grayNavigationFocus()
-            post { findViewById<View>(R.id.menu_more)?.grayFocus(0, oval = true) }
+            useEchoBackFeedback()
+            post { findViewById<View>(R.id.menu_more)?.useEchoToolbarFeedback() }
         }
 
         val fallbackLogo = ImageView(this).apply {
@@ -4675,7 +4675,7 @@ class MainActivity : AppCompatActivity() {
         }
         page.findViewById<MaterialToolbar>(R.id.settingsToolbar).apply {
             setNavigationOnClickListener { adminBack() }
-            grayNavigationFocus()
+            useEchoBackFeedback()
         }
 
         val icon = adminHeroIcon
@@ -5957,7 +5957,8 @@ class MainActivity : AppCompatActivity() {
         val tint = c(MR.attr.colorOnSurfaceVariant)
         val moreSize = resources.getDimensionPixelSize(R.dimen.echo_more_button_size)
         val iconSize = resources.getDimensionPixelSize(R.dimen.echo_toolbar_icon_size)
-        val more = iconBtn(R.drawable.ic_more_horiz, tint, (moreSize - iconSize) / 2, null) {}.apply {
+        val more = iconBtn(R.drawable.ic_more_horiz, tint, (moreSize - iconSize) / 2, null).apply {
+            useEchoToolbarFeedback()
             scaleType = ImageView.ScaleType.CENTER
             contentDescription = "Altro"
             setOnClickListener { showCategoryMenu(it, i, cat, total) }
