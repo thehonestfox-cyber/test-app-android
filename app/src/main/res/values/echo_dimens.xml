@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <dimen name="echo_home_gutter">20dp</dimen>
+    <dimen name="echo_home_vertical_padding">8dp</dimen>
+    <dimen name="echo_home_header_gap">4dp</dimen>
+    <dimen name="echo_home_header_action_slot">48dp</dimen>
+    <dimen name="echo_home_top_padding">20dp</dimen>
+    <dimen name="echo_menu_row_min_height">64dp</dimen>
+    <dimen name="echo_tab_outer_padding">24dp</dimen>
+    <dimen name="echo_tab_spacing">4dp</dimen>
+    <dimen name="echo_toolbar_icon_size">24dp</dimen>
+    <dimen name="echo_toolbar_feedback_size">40dp</dimen>
+    <dimen name="echo_back_button_width">56dp</dimen>
+    <dimen name="echo_more_button_size">48dp</dimen>
+    <dimen name="echo_more_button_side_padding">4dp</dimen>
+</resources>

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Palette DAZN - tema scuro: sfondo nero, selezione grigio chiaro (il giallo è solo il bordo del focus) -->
+    <!-- Palette DAZN - tema scuro: sfondo nero, selezione grigio chiaro -->
     <color name="pez_background">#000000</color>
     <color name="pez_surface">#000000</color>
     <color name="pez_toolbar">#0C161C</color>            <!-- barra del titolo (grigio scuro DAZN) -->
@@ -30,7 +30,7 @@
     <color name="pez_menu_divider">#1AFFFFFF</color> <!-- linea AppBarOutline di Echo Expressive -->
     <color name="pez_menu_accent">#E9C4DF</color>   <!-- pulsante azione rosa pastello del menu -->
     <color name="pez_menu_on_accent">#2D122B</color>
-    <color name="pez_settings_card">#0F1117</color> <!-- contenitore arrotondato impostazioni -->
+    <color name="pez_settings_card">#0D0E13</color> <!-- contenitore arrotondato impostazioni -->
 
     <!-- Palette accenti personalizzati (tema scuro, stile Echo Expressive) -->
     <color name="pez_custom_blue_primary">#AFC6FF</color>

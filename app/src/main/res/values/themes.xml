@@ -23,6 +23,10 @@
     </style>
 
     <style name="Theme.IPTV" parent="Theme.Material3Expressive.DayNight.NoActionBar">
+        <item name="android:colorFocusedHighlight">@color/echo_focus_overlay</item>
+        <item name="android:colorControlHighlight">@color/echo_focus_overlay</item>
+        <item name="colorControlHighlight">@color/echo_focus_overlay</item>
+        <item name="toolbarNavigationButtonStyle">@style/Widget.Pez.EchoNavigationButton</item>
         <item name="tabStyle">@style/Widget.IPTV.TabLayout</item>
         <item name="snackbarStyle">@style/Widget.IPTV.Snackbar</item>
         <item name="circularProgressIndicatorStyle">@style/Widget.IPTV.CircularProgress</item>
@@ -69,6 +73,23 @@
         <item name="pezSelection">?attr/colorSecondaryContainer</item>
     </style>
 
+    <style name="Widget.Pez.EchoNavigationButton" parent="Widget.Material3.Toolbar.Button.Navigation">
+        <item name="android:minWidth">@dimen/echo_back_button_width</item>
+        <item name="android:scaleType">center</item>
+    </style>
+
+    <!-- Solo la toolbar di dettaglio ha un'azione Altro nel menu AppCompat. -->
+    <style name="ThemeOverlay.Pez.EchoActions" parent="">
+        <item name="actionButtonStyle">@style/Widget.Pez.EchoActionButton</item>
+    </style>
+
+    <style name="Widget.Pez.EchoActionButton" parent="Widget.AppCompat.ActionButton">
+        <item name="android:minWidth">@dimen/echo_more_button_size</item>
+        <item name="android:minHeight">@dimen/echo_more_button_size</item>
+        <item name="android:paddingStart">@dimen/echo_more_button_side_padding</item>
+        <item name="android:paddingEnd">@dimen/echo_more_button_side_padding</item>
+    </style>
+
     <!-- Stili esatti del menu Impostazioni copiati da Echo Expressive 4.1.2 (styles.xml) -->
     <style name="EchoBottomSheetDialog" parent="ThemeOverlay.Material3.BottomSheetDialog">
         <item name="bottomSheetStyle">@style/EchoBottomSheetStyle</item>
@@ -76,47 +97,27 @@
     </style>
 
     <style name="EchoBottomSheetStyle" parent="Widget.Material3.BottomSheet">
-        <item name="backgroundTint">@color/pez_menu_sheet</item>
+        <item name="backgroundTint">@color/echo_settings_surface</item>
         <item name="behavior_peekHeight">512dp</item>
-    </style>
-
-    <style name="EchoMenuCloseButton" parent="Widget.Material3Expressive.Button.IconButton.Outlined">
-        <item name="android:layout_width">36dp</item>
-        <item name="android:layout_height">36dp</item>
-        <item name="android:minWidth">36dp</item>
-        <item name="android:minHeight">36dp</item>
-        <item name="android:insetLeft">0dp</item>
-        <item name="android:insetRight">0dp</item>
-        <item name="android:insetTop">0dp</item>
-        <item name="android:insetBottom">0dp</item>
-        <item name="android:paddingStart">0dp</item>
-        <item name="android:paddingEnd">0dp</item>
-        <item name="android:paddingTop">0dp</item>
-        <item name="android:paddingBottom">0dp</item>
-        <item name="strokeWidth">0dp</item>
-        <item name="iconGravity">textStart</item>
-        <item name="iconPadding">0dp</item>
-        <item name="iconSize">18dp</item>
-        <item name="iconTint">?attr/colorOnSurface</item>
     </style>
 
     <style name="EchoMenuSideBarButton" parent="Widget.Material3Expressive.Button.OutlinedButton">
         <item name="android:layout_width">match_parent</item>
         <item name="android:layout_height">wrap_content</item>
         <item name="android:gravity">start|center_vertical</item>
-        <item name="iconPadding">12dp</item>
-        <item name="android:paddingStart">16dp</item>
-        <item name="android:paddingEnd">16dp</item>
-        <item name="android:insetLeft">0dp</item>
-        <item name="android:insetRight">0dp</item>
-        <item name="android:minHeight">56dp</item>
-        <item name="android:maxLines">1</item>
         <item name="android:ellipsize">end</item>
-        <item name="android:layout_marginBottom">8dp</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:layout_marginBottom">12dp</item>
+        <item name="android:minHeight">@dimen/echo_menu_row_min_height</item>
+        <item name="android:paddingStart">20dp</item>
+        <item name="android:paddingEnd">20dp</item>
+        <item name="android:insetLeft">4dp</item>
+        <item name="android:insetRight">4dp</item>
+        <item name="iconPadding">16dp</item>
         <item name="strokeWidth">0dp</item>
-        <item name="android:textColor">?attr/colorOnSurface</item>
-        <item name="iconTint">?attr/colorOnSurface</item>
-        <item name="android:backgroundTint">@color/pez_menu_button</item>
+        <item name="android:textColor">@color/echo_settings_text</item>
+        <item name="iconTint">@color/echo_settings_text</item>
+        <item name="backgroundTint">@color/echo_settings_row</item>
     </style>
 
     <style name="EchoMenuIconButtonTonal" parent="Widget.Material3Expressive.Button.IconButton.Tonal">
@@ -125,20 +126,28 @@
         <item name="android:layout_height">wrap_content</item>
         <item name="android:layout_width">wrap_content</item>
         <item name="android:textSize">12sp</item>
+        <item name="android:insetLeft">4dp</item>
+        <item name="android:insetRight">4dp</item>
+        <item name="android:paddingStart">0dp</item>
+        <item name="android:paddingEnd">0dp</item>
         <item name="iconGravity">textStart</item>
         <item name="iconPadding">0dp</item>
-        <item name="android:backgroundTint">@color/pez_menu_button</item>
-        <item name="iconTint">?attr/colorOnSurfaceVariant</item>
+        <item name="backgroundTint">@color/echo_settings_tonal</item>
+        <item name="iconTint">@color/echo_settings_on_tonal</item>
     </style>
 
     <style name="EchoMenuIconButtonAccent" parent="Widget.Material3Expressive.Button.IconButton">
         <item name="android:layout_height">wrap_content</item>
         <item name="android:layout_width">wrap_content</item>
         <item name="android:textSize">12sp</item>
+        <item name="android:insetLeft">4dp</item>
+        <item name="android:insetRight">4dp</item>
+        <item name="android:paddingStart">0dp</item>
+        <item name="android:paddingEnd">0dp</item>
         <item name="iconGravity">textStart</item>
         <item name="iconPadding">0dp</item>
-        <item name="android:backgroundTint">@color/pez_menu_accent</item>
-        <item name="iconTint">@color/pez_menu_on_accent</item>
+        <item name="backgroundTint">@color/echo_settings_accent</item>
+        <item name="iconTint">@color/echo_settings_on_accent</item>
     </style>
 
     <style name="EchoAppBarOutline">
@@ -150,95 +159,16 @@
         <item name="android:background">@color/pez_menu_divider</item>
     </style>
 
-    <!-- Stili schermata dettaglio evento copiati da Echo Expressive 4.1.2 (fragment_media.xml + item_media_header.xml + item_feed_buttons.xml) -->
-    <style name="EchoMediaCollapsingBar" parent="Widget.Material3.CollapsingToolbar.Large">
-        <item name="expandedTitleMarginBottom">20dp</item>
-        <item name="expandedTitleMarginEnd">24dp</item>
-        <item name="expandedTitleMarginStart">64dp</item>
-        <item name="titleCollapseMode">scale</item>
-        <item name="layout_scrollFlags">scroll|exitUntilCollapsed|snap</item>
-        <item name="contentScrim">@android:color/transparent</item>
-        <item name="statusBarScrim">@android:color/transparent</item>
-    </style>
-
-    <style name="EchoMediaToolbar" parent="Widget.Material3.Toolbar">
-        <item name="android:layout_marginStart">8dp</item>
-        <item name="android:layout_marginEnd">8dp</item>
-        <item name="android:paddingEnd">4dp</item>
-        <item name="android:layout_width">match_parent</item>
-        <item name="android:layout_height">?attr/actionBarSize</item>
-        <item name="android:background">@android:color/transparent</item>
-        <item name="layout_collapseMode">pin</item>
-        <item name="navigationContentDescription">Indietro</item>
-        <item name="navigationIcon">@drawable/ic_back</item>
-        <item name="navigationIconTint">?attr/colorOnSurface</item>
-    </style>
-
-    <style name="EchoItemCover">
-        <item name="android:layout_width">0dp</item>
-        <item name="android:layout_height">0dp</item>
-        <item name="cardBackgroundColor">?attr/colorSurfaceContainerHigh</item>
-        <item name="cardCornerRadius">28dp</item>
-        <item name="cardElevation">0dp</item>
-        <item name="strokeWidth">0dp</item>
-        <item name="layout_constraintDimensionRatio">1,1</item>
-        <item name="layout_constraintEnd_toEndOf">parent</item>
-        <item name="layout_constraintHeight_max">384dp</item>
-        <item name="layout_constraintStart_toStartOf">parent</item>
-        <item name="layout_constraintTop_toTopOf">parent</item>
-        <item name="layout_constraintWidth_max">384dp</item>
-    </style>
-
-    <style name="EchoMediaButtonOutlined" parent="Widget.Material3Expressive.Button.IconButton.Outlined">
-        <item name="android:layout_height">wrap_content</item>
-        <item name="android:layout_width">wrap_content</item>
-        <item name="android:textSize">12sp</item>
-        <item name="iconGravity">textStart</item>
-        <item name="iconTint">?attr/colorOnSurface</item>
-        <item name="android:textColor">?attr/colorOnSurface</item>
-        <item name="strokeColor">?attr/colorOutline</item>
-        <item name="android:backgroundTint">@color/pez_menu_sheet</item>
-    </style>
-
-    <style name="EchoMediaButtonTonal" parent="Widget.Material3Expressive.Button.IconButton.Tonal">
-        <item name="android:layout_height">wrap_content</item>
-        <item name="android:layout_width">wrap_content</item>
-        <item name="android:textSize">12sp</item>
-        <item name="iconGravity">textStart</item>
-        <item name="iconPadding">0dp</item>
-        <item name="android:backgroundTint">@color/pez_menu_button</item>
-        <item name="iconTint">?attr/colorOnSurface</item>
-    </style>
-
-    <style name="EchoMediaCookieButton" parent="Widget.Material3Expressive.Button.IconButton">
-        <item name="android:layout_width">48dp</item>
-        <item name="android:layout_height">48dp</item>
-        <item name="android:minWidth">48dp</item>
-        <item name="android:minHeight">48dp</item>
-        <item name="android:insetLeft">0dp</item>
-        <item name="android:insetRight">0dp</item>
-        <item name="android:insetTop">0dp</item>
-        <item name="android:insetBottom">0dp</item>
-        <item name="android:paddingLeft">0dp</item>
-        <item name="android:paddingRight">0dp</item>
-        <item name="android:paddingTop">0dp</item>
-        <item name="android:paddingBottom">0dp</item>
-        <item name="iconGravity">textStart</item>
-        <item name="iconPadding">0dp</item>
-        <item name="iconSize">24dp</item>
-        <item name="iconTint">@color/pez_menu_on_accent</item>
-    </style>
-
     <!-- Nero AMOLED (tema scuro): sfondo e superfici di base a nero puro, senza toccare i colori d'accento.
          Le card (surfaceContainer e sopra) restano grigio scuro, così si distinguono dallo sfondo. -->
-    <style name="ThemeOverlay.IPTV.PitchBlack" parent="">
+    <style name="PezPitchBlack" parent="">
         <item name="android:colorBackground">@android:color/black</item>
         <item name="colorSurface">@android:color/black</item>
         <item name="colorSurfaceContainerLowest">@android:color/black</item>
     </style>
 
     <!-- Accenti personalizzati per "Aspetto e stile" -> Colore Tema Personalizzato -->
-    <style name="ThemeOverlay.IPTV.AccentBlue" parent="">
+    <style name="PezAccentBlue" parent="">
         <item name="colorPrimary">@color/pez_custom_blue_primary</item>
         <item name="colorOnPrimary">@color/pez_custom_blue_on_primary</item>
         <item name="colorPrimaryContainer">@color/pez_custom_blue_container</item>
@@ -246,7 +176,7 @@
         <item name="colorSecondaryContainer">@color/pez_custom_blue_container</item>
         <item name="colorOnSecondaryContainer">@color/pez_custom_blue_on_container</item>
     </style>
-    <style name="ThemeOverlay.IPTV.AccentLavender" parent="">
+    <style name="PezAccentLavender" parent="">
         <item name="colorPrimary">@color/pez_custom_lavender_primary</item>
         <item name="colorOnPrimary">@color/pez_custom_lavender_on_primary</item>
         <item name="colorPrimaryContainer">@color/pez_custom_lavender_container</item>
@@ -254,7 +184,7 @@
         <item name="colorSecondaryContainer">@color/pez_custom_lavender_container</item>
         <item name="colorOnSecondaryContainer">@color/pez_custom_lavender_on_container</item>
     </style>
-    <style name="ThemeOverlay.IPTV.AccentEmerald" parent="">
+    <style name="PezAccentEmerald" parent="">
         <item name="colorPrimary">@color/pez_custom_emerald_primary</item>
         <item name="colorOnPrimary">@color/pez_custom_emerald_on_primary</item>
         <item name="colorPrimaryContainer">@color/pez_custom_emerald_container</item>
@@ -262,7 +192,7 @@
         <item name="colorSecondaryContainer">@color/pez_custom_emerald_container</item>
         <item name="colorOnSecondaryContainer">@color/pez_custom_emerald_on_container</item>
     </style>
-    <style name="ThemeOverlay.IPTV.AccentAmber" parent="">
+    <style name="PezAccentAmber" parent="">
         <item name="colorPrimary">@color/pez_custom_amber_primary</item>
         <item name="colorOnPrimary">@color/pez_custom_amber_on_primary</item>
         <item name="colorPrimaryContainer">@color/pez_custom_amber_container</item>
@@ -270,7 +200,7 @@
         <item name="colorSecondaryContainer">@color/pez_custom_amber_container</item>
         <item name="colorOnSecondaryContainer">@color/pez_custom_amber_on_container</item>
     </style>
-    <style name="ThemeOverlay.IPTV.AccentRose" parent="">
+    <style name="PezAccentRose" parent="">
         <item name="colorPrimary">@color/pez_custom_rose_primary</item>
         <item name="colorOnPrimary">@color/pez_custom_rose_on_primary</item>
         <item name="colorPrimaryContainer">@color/pez_custom_rose_container</item>
@@ -278,7 +208,7 @@
         <item name="colorSecondaryContainer">@color/pez_custom_rose_container</item>
         <item name="colorOnSecondaryContainer">@color/pez_custom_rose_on_container</item>
     </style>
-    <style name="ThemeOverlay.IPTV.AccentTeal" parent="">
+    <style name="PezAccentTeal" parent="">
         <item name="colorPrimary">@color/pez_custom_teal_primary</item>
         <item name="colorOnPrimary">@color/pez_custom_teal_on_primary</item>
         <item name="colorPrimaryContainer">@color/pez_custom_teal_container</item>

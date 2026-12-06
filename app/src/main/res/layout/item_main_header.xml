@@ -4,24 +4,25 @@
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:layout_marginStart="-20dp"
-    android:layout_marginEnd="-20dp"
-    android:layout_marginBottom="8dp"
     android:clipToPadding="false"
-    android:gravity="center_vertical"
-    android:paddingHorizontal="20dp">
+    android:gravity="center"
+    android:paddingHorizontal="@dimen/echo_home_gutter">
+
+    <!-- Mantiene il titolo centrato rispetto alla card Impostazioni. -->
+    <Space
+        android:layout_width="@dimen/echo_home_header_action_slot"
+        android:layout_height="0dp" />
 
     <TextView
         android:id="@+id/homeTitle"
         android:layout_width="0dp"
         android:layout_height="48dp"
         android:layout_gravity="center_vertical"
-        android:layout_marginStart="4dp"
         android:layout_weight="1"
         android:autoSizeMaxTextSize="22sp"
         android:autoSizeTextType="uniform"
         android:ellipsize="end"
-        android:gravity="start|center_vertical"
+        android:gravity="center"
         android:maxLines="2"
         android:text="PEZ8"
         android:textAppearance="@style/TextAppearance.Material3.ActionBar.Title"

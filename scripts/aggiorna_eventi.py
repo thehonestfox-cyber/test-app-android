@@ -3,7 +3,7 @@
 Legge i siti delle leghe e scrive eventi.json nella radice del repo.
 Gira su GitHub Actions (.github/workflows/eventi.yml); l'app scarica solo il JSON.
 
-  - Serie A: sport.sky.it/calcio/serie-a/calendario-risultati
+  - Serie A e LaLiga: sport.sky.it (calendari con orario)
   - Serie B: legab.it/seriebkt
   - Serie C: seriec.com (partite) + sport.sky.it (canale Sky di ogni partita)
   - Calendario multisport di MandraKodi: output/calendario_sport.json di campipaolo/Livesoccer (la stessa fonte che
@@ -30,6 +30,7 @@ ROME = ZoneInfo("Europe/Rome")
 OUT = Path(__file__).resolve().parent.parent / "eventi.json"
 
 URL_A = "https://sport.sky.it/calcio/serie-a/calendario-risultati"
+URL_LALIGA = "https://sport.sky.it/calcio/liga/calendario-risultati"
 URL_B = "https://www.legab.it/seriebkt"
 URL_C = "https://www.seriec.com/"
 SKY_INDEX = ["https://sport.sky.it/calcio/serie-c", "https://sport.sky.it/argomenti/guida-tv"]
@@ -293,8 +294,16 @@ def undouble(w):
 
 
 def parse_serie_a(html):
+    return parse_sky_league(html, "serie-a", "A")
+
+
+def parse_laliga(html):
+    return parse_sky_league(html, "liga", "ES")
+
+
+def parse_sky_league(html, slug, league):
     flat = blank_tags(html)
-    link_re = re.compile(r"/calcio/serie-a/partite/\d{4}/giornata-(\d+)/([a-z0-9\-]+)")
+    link_re = re.compile(rf"/calcio/{re.escape(slug)}/partite/\d{{4}}/giornata-(\d+)/([a-z0-9\-]+)")
     links = list(link_re.finditer(html))
     if not links:
         return []
@@ -336,7 +345,7 @@ def parse_serie_a(html):
             d = date(int(head.group(3)), IT_MONTHS[head.group(2).lower()], int(head.group(1)))
         except ValueError:
             continue
-        out[key] = Fixture("A", rnd, home, away, to_ms(d, h, mi))
+        out[key] = Fixture(league, rnd, home, away, to_ms(d, h, mi))
     return list(out.values())
 
 
@@ -523,7 +532,7 @@ def main():
     midnight_ms = to_ms(today, 0, 0)
 
     sources = [("A", URL_A, parse_serie_a), ("B", URL_B, parse_serie_b),
-               ("C", URL_C, lambda h: parse_serie_c(h, today))]
+               ("C", URL_C, lambda h: parse_serie_c(h, today)), ("ES", URL_LALIGA, parse_laliga)]
     fixtures, stato = {}, {}
     for league, url, parse in sources:
         html = http(url)
@@ -535,7 +544,7 @@ def main():
                 parsed = parse(html)
                 stato[league] = "ok" if parsed else "nessuna partita letta"
             except Exception as e:
-                print(f"Serie {league}: errore di lettura {e!r}", file=sys.stderr)
+                print(f"Campionato {league}: errore di lettura {e!r}", file=sys.stderr)
                 stato[league] = "errore di lettura"
         old_list = old.get("fixtures", {}).get(league, [])
         if parsed:
@@ -547,7 +556,7 @@ def main():
         else:
             lst = [f for f in old_list if f["s"] > now_ms - KEEP_MS]     # sito non leggibile: resta il vecchio
         fixtures[league] = sorted(lst, key=lambda f: (f["s"], f["r"], f["h"]))
-        print(f"Serie {league}: {stato[league]}, {len(parsed)} partite lette, {len(fixtures[league])} nel file")
+        print(f"Campionato {league}: {stato[league]}, {len(parsed)} partite lette, {len(fixtures[league])} nel file")
 
     # guida Sky (canali della Serie C)
     sky, sky_at = old.get("sky", []), old.get("sky_at", 0)

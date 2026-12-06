@@ -1,0 +1,25 @@
+name: Verifica APK della pull request
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  assemble:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verifica il generatore di eventi.json
+        run: python3 -m unittest discover -s scripts -p 'test_*.py'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.13'
+      - name: Compila APK senza pubblicare una release
+        run: gradle testDebugUnitTest assembleRelease --no-daemon
