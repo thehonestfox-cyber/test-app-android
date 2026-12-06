@@ -2848,94 +2848,11 @@
    ]
   }
  ],
- "sky_at": 1796425200000,
+ "sky_at": 1796511600000,
  "sport": {
-  "aggiornato": "2026-12-05T23:17:10+01:00",
+  "aggiornato": "2026-12-06T03:21:07+01:00",
   "stato": "ok",
   "eventi": [
-   {
-    "t": "United Rugby Championship: Glasgow Warriors-Benetton Treviso",
-    "c": "Altri sport",
-    "s": "Rugby",
-    "i": 1796499900000,
-    "d": 150,
-    "tv": [
-     "Sky Sport Arena"
-    ]
-   },
-   {
-    "t": "United Rugby Championship: Zebre-Munster",
-    "c": "Altri sport",
-    "s": "Rugby",
-    "i": 1796499900000,
-    "d": 150,
-    "tv": [
-     "Sky Sport Mix"
-    ]
-   },
-   {
-    "t": "Serie A: Napoli-Lecce",
-    "c": "Calcio",
-    "s": "Serie A",
-    "i": 1796499900000,
-    "d": 150,
-    "tv": [
-     "Sky",
-     "DAZN",
-     "Sky Sport Calcio"
-    ]
-   },
-   {
-    "t": "Premier League: Brentford-Manchester City",
-    "c": "Calcio",
-    "s": "Premier League",
-    "i": 1796500800000,
-    "d": 150,
-    "tv": [
-     "Sky Sport Max"
-    ]
-   },
-   {
-    "t": "Premier League: Brentord-Manchester City",
-    "c": "Calcio",
-    "s": "Premier League",
-    "i": 1796500800000,
-    "d": 150,
-    "tv": [
-     "Sky Sport 1"
-    ]
-   },
-   {
-    "t": "Serie A1: San Giovanni in Marignano-Talmassons",
-    "c": "Volley",
-    "s": "Serie A1 femminile",
-    "i": 1796500800000,
-    "d": 150,
-    "tv": [
-     "Rai Sport"
-    ]
-   },
-   {
-    "t": "Qualificazioni Mondiali Brasile: Italia-Finlandia",
-    "c": "Calcio",
-    "s": "Qualificazioni Mondiali Brasile femminile",
-    "i": 1796501700000,
-    "d": 150,
-    "tv": [
-     "Rai 2"
-    ]
-   },
-   {
-    "t": "Serie B: Pisa vs Sampdoria",
-    "c": "Calcio",
-    "s": "Serie B",
-    "i": 1796508000000,
-    "d": 150,
-    "tv": [
-     "LAB Channel",
-     "DAZN Italia"
-    ]
-   },
    {
     "t": "Serie B: Calcio Padova vs Vicenza",
     "c": "Calcio",
@@ -4303,6 +4220,252 @@
     "c": "Basket",
     "s": "Serie A2",
     "i": 1797019200000,
+    "d": 150,
+    "tv": [
+     "Rai Sport"
+    ]
+   },
+   {
+    "t": "Coppa del Mondo – Val d’Isere: Slalom Gigante M (1a manche): 1a manche",
+    "c": "Altri sport",
+    "s": "Sci alpino",
+    "i": 1797066000000,
+    "d": 150,
+    "tv": [
+     "Eurosport",
+     "Rai 2"
+    ]
+   },
+   {
+    "t": "Primavera 1: Sassuolo-Milan",
+    "c": "Calcio",
+    "s": "Primavera 1",
+    "i": 1797069600000,
+    "d": 150,
+    "tv": [
+     "Sportitalia"
+    ]
+   },
+   {
+    "t": "Coppa del Mondo – Val d’Isere: Slalom Gigante M (2a manche): 2a manche",
+    "c": "Altri sport",
+    "s": "Sci alpino",
+    "i": 1797076800000,
+    "d": 150,
+    "tv": [
+     "Rai Sport",
+     "Eurosport"
+    ]
+   },
+   {
+    "t": "Bundesliga 2: Hertha BSC-SV Darmstadt 98",
+    "c": "Calcio",
+    "s": "Bundesliga 2",
+    "i": 1797076800000,
+    "d": 150,
+    "tv": [
+     "Sky Sport 1"
+    ]
+   },
+   {
+    "t": "Primavera 1: Juventus-Roma",
+    "c": "Calcio",
+    "s": "Primavera 1",
+    "i": 1797076800000,
+    "d": 150,
+    "tv": [
+     "Sportitalia"
+    ]
+   },
+   {
+    "t": "Serie C: Cavese-Inter U23",
+    "c": "Calcio",
+    "s": "Serie C",
+    "i": 1797082200000,
+    "d": 150,
+    "tv": [
+     "Sky Sport Calcio"
+    ]
+   },
+   {
+    "t": "Primavera 1: Bologna-Genoa",
+    "c": "Calcio",
+    "s": "Primavera 1",
+    "i": 1797084000000,
+    "d": 150,
+    "tv": [
+     "Sportitalia"
+    ]
+   },
+   {
+    "t": "Serie A: Cagliari-Venezia",
+    "c": "Calcio",
+    "s": "Serie A",
+    "i": 1797084000000,
+    "d": 150,
+    "tv": [
+     "DAZN"
+    ]
+   },
+   {
+    "t": "Serie A: Roma-Inter",
+    "c": "Calcio",
+    "s": "Serie A femminile",
+    "i": 1797084000000,
+    "d": 150,
+    "tv": [
+     "Rai Sport"
+    ]
+   },
+   {
+    "t": "Serie B: Juve Stabia-Padova",
+    "c": "Calcio",
+    "s": "Serie B",
+    "i": 1797084000000,
+    "d": 150,
+    "tv": [
+     "DAZN"
+    ]
+   },
+   {
+    "t": "Serie B: Mantova-Benevento",
+    "c": "Calcio",
+    "s": "Serie B",
+    "i": 1797084000000,
+    "d": 150,
+    "tv": [
+     "DAZN"
+    ]
+   },
+   {
+    "t": "Serie B: Pisa-Ascoli",
+    "c": "Calcio",
+    "s": "Serie B",
+    "i": 1797084000000,
+    "d": 150,
+    "tv": [
+     "DAZN"
+    ]
+   },
+   {
+    "t": "Bundesliga: Borussia Dortmund-Augsburg",
+    "c": "Calcio",
+    "s": "Bundesliga",
+    "i": 1797085800000,
+    "d": 150,
+    "tv": [
+     "Sky Sport Arena"
+    ]
+   },
+   {
+    "t": "Premier League: Fulham-Brentford",
+    "c": "Calcio",
+    "s": "Premier League",
+    "i": 1797087600000,
+    "d": 150,
+    "tv": [
+     "Sky Sport Mix"
+    ]
+   },
+   {
+    "t": "Premier League: Liverpool-Leeds United",
+    "c": "Calcio",
+    "s": "Premier League",
+    "i": 1797087600000,
+    "d": 150,
+    "tv": [
+     "Sky Sport 1"
+    ]
+   },
+   {
+    "t": "Serie B: Cesena-Palermo",
+    "c": "Calcio",
+    "s": "Serie B",
+    "i": 1797092100000,
+    "d": 150,
+    "tv": [
+     "DAZN"
+    ]
+   },
+   {
+    "t": "Serie C: Foggia-Altamura",
+    "c": "Calcio",
+    "s": "Serie C",
+    "i": 1797093000000,
+    "d": 150,
+    "tv": [
+     "Sky Sport Calcio"
+    ]
+   },
+   {
+    "t": "Serie A: Lecce-Sassuolo",
+    "c": "Calcio",
+    "s": "Serie A",
+    "i": 1797094800000,
+    "d": 150,
+    "tv": [
+     "DAZN"
+    ]
+   },
+   {
+    "t": "Bundesliga: Borussia Monchengladbach-Eintracht Francoforte",
+    "c": "Calcio",
+    "s": "Bundesliga",
+    "i": 1797096600000,
+    "d": 150,
+    "tv": [
+     "Sky Sport Arena"
+    ]
+   },
+   {
+    "t": "Premier League: Manchester City-Chelsea",
+    "c": "Calcio",
+    "s": "Premier League",
+    "i": 1797096600000,
+    "d": 150,
+    "tv": [
+     "Sky Sport 1"
+    ]
+   },
+   {
+    "t": "Coppa del Mondo: Beaver Creek. Discesa Libera F",
+    "c": "Altri sport",
+    "s": "Sci alpino",
+    "i": 1797098400000,
+    "d": 150,
+    "tv": [
+     "Eurosport",
+     "Rai 2"
+    ]
+   },
+   {
+    "t": "Serie B: Sampdoria-Vicenza",
+    "c": "Calcio",
+    "s": "Serie B",
+    "i": 1797100200000,
+    "d": 150,
+    "tv": [
+     "DAZN"
+    ]
+   },
+   {
+    "t": "Serie A: Como-Bologna",
+    "c": "Calcio",
+    "s": "Serie A",
+    "i": 1797104700000,
+    "d": 150,
+    "tv": [
+     "Sky",
+     "DAZN",
+     "Sky Sport 1",
+     "Sky Sport Calcio"
+    ]
+   },
+   {
+    "t": "Serie A1: Chieri-Scandicci",
+    "c": "Volley",
+    "s": "Serie A1 femminile",
+    "i": 1797104700000,
     "d": 150,
     "tv": [
      "Rai Sport"
