@@ -23,8 +23,15 @@ class TeamColorsTest {
     }
 
     @Test fun keepsTheLocalFallbackAndDoesNotInventASecondColor() {
-        assertEquals(listOf(0x5B2C83, 0xFFFFFF), TeamColors.palette("Fiorentina"))
+        assertEquals(listOf(0xF4A6B8, 0x1A1A1A), TeamColors.palette("Palermo"))
         assertEquals(0xFFC60B46.toInt(), TeamColors.background("Levante"))
         assertNull(TeamColors.alternative("Levante"))
+    }
+
+    @Test fun usesTheImportedColorsInPlaceOfTheOldPalette() {
+        assertEquals(listOf(0x002350, 0xAD002A, 0xFFFFFF), TeamColors.palette("Cagliari"))
+        assertEquals(listOf(0xFB090B, 0x000000), TeamColors.palette("AC Milan"))
+        assertEquals(listOf(0x482E92, 0xFFFFFF, 0xA29160), TeamColors.palette("Fiorentina"))
+        assertEquals(listOf(0xFFFFFF, 0x99834A, 0x1F1A17), TeamColors.palette("Spezia"))
     }
 }
