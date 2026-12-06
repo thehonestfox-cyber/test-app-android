@@ -82,9 +82,9 @@ object MatchThumb {
         val teams = SportsDb.teams(eventName)
         val nameL = teams?.first ?: ""
         val nameR = teams?.second ?: ""
-        var colL = TeamColors.background(nameL)
+        val colL = TeamColors.background(nameL)
         var colR = TeamColors.background(nameR)
-        if (colL != null && colL == colR) colR = TeamColors.alternative(nameR)   // stesso colore: l'altro colore sociale
+        if (colL != null && colL == colR) colR = TeamColors.alternative(nameR) ?: colR
         colL?.let { bgL.setBackgroundColor(shade(it, 0.95f)) }
         colR?.let { bgR.setBackgroundColor(shade(it, 0.78f)) }
         return root
