@@ -19,3 +19,7 @@ Il confronto tra le due immagini su telefono mantiene l'altezza di apertura dell
 Il filmato mostra il collasso e la riapertura durante il trascinamento verticale. Nel codice compilato di Echo, l’avanzamento `p = -offset / corsa` guida anche la dissolvenza: opacità copertina `1 - p`, separatore `p`, sfondo della barra `max(0, int(255 × p) − 191)` con sfumatura attiva (senza sfumatura non si sottrae 191). La barra usa lo snap in verticale ma non in orizzontale. PEZ8 applica le stesse regole senza aggiungere i contenuti musicali del video.
 
 Nelle schermate di confronto, il centro di «Indietro» coincide (x≈109 px), mentre «Altro» in Echo è 12 px più all’interno (x≈972 px contro x≈984 px su immagini da 1080 px). Nelle build #332 e #334 i padding relativi non spostavano l’icona: PEZ8 non dichiara `supportsRtl` e Android dà precedenza al `paddingRight` ereditato dalla toolbar. Il dettaglio imposta quindi `paddingRight="4dp"` direttamente, senza cambiare i margini della toolbar o la spaziatura di «Indietro».
+
+## Elenco delle sezioni Eventi
+
+La schermata riprende il riferimento Echo Expressive: barra con Indietro e titolo, sfumatura grigio-blu e pannello arrotondato a 16dp dai lati. Le categorie hanno titoli da 20sp e caroselli con copertine da 128dp separate da 8dp. I nomi e le informazioni restano sotto la copertina; lo stato dell’evento è in basso a sinistra sull’immagine. Non vengono inseriti controlli Cerca o Filtra. La schermata di dettaglio, la Home e il player restano separati.

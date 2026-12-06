@@ -234,6 +234,10 @@ class MainActivity : AppCompatActivity() {
     private lateinit var channelList: RecyclerView
     private lateinit var liveScroll: ScrollView
     private lateinit var liveBar: MaterialToolbar
+    private lateinit var liveOutline: View
+    private lateinit var liveStatus: TextView
+    private lateinit var liveBackdrop: Drawable
+    private lateinit var channelBackdrop: Drawable
     private lateinit var liveBox: LinearLayout
     private val liveCards = mutableListOf<Pair<MaterialCardView, String>>()
     private lateinit var searchField: TextInputLayout
@@ -3140,29 +3144,45 @@ class MainActivity : AppCompatActivity() {
             setPadding(dp(16), 0, dp(16), dp(16))
         }
 
-        // Sezioni "eventi live": categorie con carosello orizzontale di card (al posto della lista)
-        liveBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        // Sezioni Eventi: un pannello con caroselli a filo del bordo, come in Echo Expressive.
+        liveBox = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, 0, 0, dp(24))
+        }
+        liveStatus = tv("", 14f, getColor(R.color.echo_events_secondary)).apply {
+            setPadding(dp(24), dp(24), dp(24), dp(24))
+            accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+            visibility = View.GONE
+        }
         liveScroll = ScrollView(this).apply {
             scrollbar()
-            clipToPadding = false
-            // riquadro arrotondato che stacca categorie ed eventi dal bordo dello schermo
+            isFillViewport = true
             background = GradientDrawable().apply {
-                cornerRadius = dp(28).toFloat()
-                setColor(c(MR.attr.colorSurfaceContainer))
+                cornerRadius = dp(16).toFloat()
+                setColor(getColor(R.color.echo_events_panel))
             }
             clipToOutline = true
-            setPadding(dp(12), dp(4), dp(12), dp(16))
             visibility = View.GONE
-            addView(liveBox)
+            addView(LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                addView(liveStatus, LinearLayout.LayoutParams(MATCH, WRAP))
+                addView(liveBox, LinearLayout.LayoutParams(MATCH, WRAP))
+            })
         }
-        // Barra con freccia indietro e nome della sezione (solo nelle sezioni eventi live)
-        val liveBarBg = ColorDrawable(c(MR.attr.colorSurfaceContainer)).mutate().apply { alpha = 0 }
+        // Solo Indietro e il nome della sezione: nessun menu Cerca o Filtra.
+        val liveBarBg = ColorDrawable(getColor(R.color.echo_events_panel)).apply { alpha = 0 }
         liveBar = MaterialToolbar(this).apply {
             background = liveBarBg
-            setNavigationIcon(R.drawable.ic_back)
-            setNavigationIconTint(c(MR.attr.colorOnSurface))
-            setTitleTextColor(c(MR.attr.colorOnSurface))
+            setNavigationIcon(R.drawable.echo_ic_back)
+            setNavigationIconTint(getColor(R.color.echo_events_text))
+            navigationContentDescription = "Indietro"
             setNavigationOnClickListener { goHome() }
+            setTitleTextColor(c(MR.attr.colorOnSurface))
+            visibility = View.GONE
+        }
+        liveOutline = View(this).apply {
+            setBackgroundColor(getColor(R.color.pez_menu_divider))
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
             visibility = View.GONE
         }
         liveScroll.setOnScrollChangeListener { _, _, scrollY, _, _ ->
@@ -3178,14 +3198,14 @@ class MainActivity : AppCompatActivity() {
         listPanel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             addView(liveBar, LinearLayout.LayoutParams(MATCH, WRAP).apply {
-                marginStart = dp(8)
-                marginEnd = dp(8)
+                setMargins(dp(8), 0, dp(8), 0)
             })
+            addView(liveOutline, lp(dp(1)))
             addView(listStatus)
             addView(chipBar, LinearLayout.LayoutParams(MATCH, WRAP))
             addView(searchField, LinearLayout.LayoutParams(MATCH, WRAP))
             addView(channelList, lp(0, 1f))
-            addView(liveScroll, lp(0, 1f).apply { setMargins(dp(16), dp(8), dp(16), dp(16)) })
+            addView(liveScroll, lp(0, 1f).apply { setMargins(dp(16), dp(12), dp(16), dp(4)) })
         }
         // Player + info sul canale (a destra in orizzontale, sopra in verticale)
         rightColumn = LinearLayout(this).apply {
@@ -3205,14 +3225,17 @@ class MainActivity : AppCompatActivity() {
         }
         // listPanel viene aggiunto da applyUserLayout() nel posto giusto
         userContent = LinearLayout(this).apply { addView(rightColumn) }
+        val bgColor = c(android.R.attr.colorBackground)
+        fun userBackdrop(glow: Int): Drawable = if (bgGradientOn()) {
+            EchoHomeGradient.create(this, bgColor, glow)
+        } else {
+            ColorDrawable(bgColor)
+        }
+        channelBackdrop = userBackdrop(focusColor(this))
+        liveBackdrop = userBackdrop(getColor(R.color.echo_events_glow))
         userView = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            val bgColor = c(android.R.attr.colorBackground)
-            background = if (bgGradientOn()) {
-                EchoHomeGradient.create(this@MainActivity, bgColor, focusColor(this@MainActivity))
-            } else {
-                ColorDrawable(bgColor)
-            }
+            background = channelBackdrop
             addView(userTopBar, LinearLayout.LayoutParams(MATCH, WRAP).apply {
                 marginStart = dp(8)
                 marginEnd = dp(8)
@@ -3295,6 +3318,11 @@ class MainActivity : AppCompatActivity() {
         channelList.visibility = if (live) View.GONE else View.VISIBLE
         liveScroll.visibility = if (live) View.VISIBLE else View.GONE
         liveBar.visibility = if (live) View.VISIBLE else View.GONE
+        liveOutline.visibility = liveBar.visibility
+        listStatus.visibility = if (live) View.GONE else View.VISIBLE
+        userView.background = if (live) liveBackdrop else channelBackdrop
+        setLiveStatus(null)
+        liveScroll.scrollTo(0, 0)
         liveBar.title = section?.let { id -> Sections.load(prefs).firstOrNull { it.id == id }?.name } ?: ""
         userTopBar.title = source?.name ?: "Completa"
         liveBuildGen++   // ferma le card ancora in costruzione della sezione precedente
@@ -3331,11 +3359,13 @@ class MainActivity : AppCompatActivity() {
         }
         val all = cats.flatMap { it.channels }
         setChannels(all, cats.filter { it.channels.isNotEmpty() }.map { it.name })
-        if (live) buildLive(cats)
-        val noun = if (live) "eventi" else "canali"
-        listStatus.text =
-            if (all.isEmpty()) "Nessun ${if (live) "evento" else "canale"} in $name: aggiungili da Impostazioni › Admin."
-            else "$name · ${all.size} $noun"
+        if (live) {
+            buildLive(cats)
+            setLiveStatus(if (all.isEmpty()) "Nessun evento in $name: aggiungilo da Impostazioni › Admin." else null)
+        } else {
+            listStatus.text = if (all.isEmpty()) "Nessun canale in $name: aggiungili da Impostazioni › Admin."
+                else "$name · ${all.size} canali"
+        }
     }
 
     // Eventi delle categorie "Serie A / B / C" della sezione aperta, creati da soli dai siti delle leghe (per nome categoria)
@@ -3347,11 +3377,20 @@ class MainActivity : AppCompatActivity() {
             if (LiveFixtures.isAuto(c.name)) c.copy(channels = autoEvents[c.name] ?: emptyList()) else c
         }
 
-    private fun showLiveCats(cats: List<FeaturedCategory>, name: String) {
+    private fun setLiveStatus(message: String?) {
+        liveStatus.text = message.orEmpty()
+        liveStatus.visibility = if (message == null) View.GONE else View.VISIBLE
+    }
+
+    private fun showLiveCats(cats: List<FeaturedCategory>, name: String, loading: Boolean = false) {
         val all = cats.flatMap { it.channels }
         setChannels(all, cats.filter { it.channels.isNotEmpty() }.map { it.name })
         buildLive(cats)
-        listStatus.text = if (all.isEmpty()) "Nessun evento in $name." else "$name · ${all.size} eventi"
+        setLiveStatus(when {
+            all.isNotEmpty() -> null
+            loading -> "Caricamento eventi…"
+            else -> "Nessun evento in $name."
+        })
     }
 
     // Sezione live con categorie automatiche: mostra subito gli eventi dell'admin, poi crea quelli delle partite
@@ -3360,8 +3399,7 @@ class MainActivity : AppCompatActivity() {
         // eventi gia' pronti (preparati all'avvio): si vedono subito e poi si aggiornano in silenzio
         val warm = warmEvents[section]
         if (warm != null) autoEvents = warm
-        showLiveCats(liveCats(section), name)
-        if (warm == null) listStatus.text = "$name · caricamento eventi…"
+        showLiveCats(liveCats(section), name, loading = warm == null)
         var built = warm != null
         var finalShown = false
         loadPlaylistChannels { playlist, _, final ->
@@ -3631,51 +3669,57 @@ class MainActivity : AppCompatActivity() {
         val cardKey = if (ch.url.isEmpty()) "evento:" + ch.name else ch.url
         val key = if (ch.url.isEmpty()) ch.copy(url = cardKey) else ch
         var badgesRow: View? = null
+        val coverSize = dp(128)
         val thumb = FrameLayout(this).apply {
+            background = GradientDrawable().apply {
+                cornerRadius = dp(16).toFloat()
+                setColor(c(MR.attr.colorSurfaceContainerLow))
+            }
+            clipToOutline = true
             val logo = ImageView(context).apply {
                 scaleType = ImageView.ScaleType.FIT_CENTER
-                setPadding(dp(24), dp(16), dp(24), dp(16))
-                background = logoBackground(context, 12)
-                clipToOutline = true   // arrotonda anche l'immagine a tutto riquadro
+                setPadding(dp(16), dp(16), dp(16), dp(16))
+                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
             }
             addView(logo, FrameLayout.LayoutParams(MATCH, MATCH))
-            loadChannelLogo(logo, key)   // intanto il logo del canale; se ci sono gli stemmi della partita li sostituiscono
+            loadChannelLogo(logo, key)
             SportsDb.loadThumb(logo, key) { home, away, league ->
-                // thumb ricreata con gli stemmi delle due squadre e il logo del campionato (repo GitHub)
                 if (badgesRow == null) {
-                    val v = MatchThumb.build(context, home, away, league, ch.name)
+                    val v = MatchThumb.build(context, home, away, league, ch.name, cornerRadiusDp = 0, compact = true)
                     badgesRow = v
                     addView(v, 1, FrameLayout.LayoutParams(MATCH, MATCH))
                 }
             }
-            addView(badge, FrameLayout.LayoutParams(WRAP, WRAP, Gravity.TOP or Gravity.START).apply {
-                setMargins(dp(8), dp(8), 0, 0)
+            badge.maxLines = 2
+            badge.ellipsize = TextUtils.TruncateAt.END
+            addView(badge, FrameLayout.LayoutParams(WRAP, WRAP, Gravity.BOTTOM or Gravity.START).apply {
+                setMargins(dp(4), 0, dp(4), dp(4))
             })
         }
         val col = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            addView(thumb, LinearLayout.LayoutParams(MATCH, dp(124)).apply { setMargins(dp(8), dp(8), dp(8), 0) })
-            addView(tv(ch.name, 14f, c(MR.attr.colorOnSurface), true).apply {
-                minLines = 2
+            addView(thumb, LinearLayout.LayoutParams(MATCH, coverSize))
+            addView(tv(ch.name, 14f, getColor(R.color.echo_events_text)).apply {
                 maxLines = 2
                 ellipsize = TextUtils.TruncateAt.END
-                setPadding(dp(12), dp(10), dp(12), 0)
-            })
-            addView(tv(liveSub(ch), 12f, c(MR.attr.colorOnSurfaceVariant)).apply {
+            }, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(4) })
+            addView(tv(liveSub(ch), 12f, getColor(R.color.echo_events_secondary)).apply {
                 maxLines = 1
-                setPadding(dp(12), dp(2), dp(12), dp(12))
-            })
+                ellipsize = TextUtils.TruncateAt.END
+            }, LinearLayout.LayoutParams(MATCH, WRAP))
         }
         return MaterialCardView(this).apply {
-            radius = dp(12).toFloat()
+            radius = dp(16).toFloat()
             cardElevation = 0f
-            setCardBackgroundColor(c(MR.attr.colorSurfaceContainerLow))
+            preventCornerOverlap = false
+            strokeWidth = 0
+            setCardBackgroundColor(Color.TRANSPARENT)
             isClickable = true
             isFocusable = true
             enableFocusRing()
             setOnClickListener { onChannelTap(ch) }
-            addView(col)
-            layoutParams = LinearLayout.LayoutParams(dp(236), WRAP).apply { rightMargin = dp(12) }
+            addView(col, FrameLayout.LayoutParams(MATCH, WRAP))
+            layoutParams = LinearLayout.LayoutParams(coverSize, WRAP)
             liveCards.add(this to cardKey)
         }
     }
@@ -3705,16 +3749,25 @@ class MainActivity : AppCompatActivity() {
         val gen = ++liveBuildGen
         liveBox.removeAllViews()
         liveCards.clear()
-        cats.filter { it.channels.isNotEmpty() }.forEach { cat ->
-            liveBox.addView(tv(cat.name, 20f, c(MR.attr.colorOnSurface), true).apply {
-                setPadding(dp(4), dp(16), dp(4), dp(8))
+        cats.filter { it.channels.isNotEmpty() }.forEachIndexed { index, cat ->
+            liveBox.addView(tv(cat.name, 20f, getColor(R.color.echo_events_text)).apply {
+                setPadding(dp(24), 0, dp(24), 0)
+                ViewCompat.setAccessibilityHeading(this, true)
+            }, LinearLayout.LayoutParams(MATCH, WRAP).apply {
+                topMargin = dp(if (index == 0) 24 else 32)
+                bottomMargin = dp(16)
             })
             val items = cat.channels
             val row = LinearLayout(this).apply {
-                setPadding(dp(4), 0, dp(4), 0)
-                val firstN = minOf(items.size, 5)
-                for (k in 0 until firstN) addView(liveCard(items[k]))
+                setPadding(dp(24), 0, dp(24), 0)
             }
+            fun addCard(position: Int) {
+                val card = liveCard(items[position])
+                if (position > 0) (card.layoutParams as LinearLayout.LayoutParams).leftMargin = dp(8)
+                row.addView(card)
+            }
+            val firstN = minOf(items.size, 5)
+            for (k in 0 until firstN) addCard(k)
             fixRowEdges(row)
             if (items.size > 5) {
                 var next = 5
@@ -3722,7 +3775,7 @@ class MainActivity : AppCompatActivity() {
                     override fun run() {
                         if (gen != liveBuildGen) return
                         val end = minOf(items.size, next + 3)
-                        for (k in next until end) row.addView(liveCard(items[k]))
+                        for (k in next until end) addCard(k)
                         next = end
                         fixRowEdges(row)
                         liveSelect(currentChannel?.url)

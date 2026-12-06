@@ -7,4 +7,9 @@
     <color name="echo_settings_on_tonal">#FFFFFF</color>
     <color name="echo_settings_accent">#543A55</color>
     <color name="echo_settings_on_accent">#FFFFFF</color>
+
+    <color name="echo_events_panel">#F6F5FB</color>
+    <color name="echo_events_text">#25242C</color>
+    <color name="echo_events_secondary">#575661</color>
+    <color name="echo_events_glow">#D5D8E8</color>
 </resources>
