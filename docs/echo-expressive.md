@@ -31,3 +31,14 @@ Con il telecomando, le schede Eventi conservano il focus per la navigazione e us
 Home, Completa, canali, Impostazioni e controlli condividono un riempimento grigio per il focus, senza anello giallo. Le schede Eventi conservano il loro fondo grigio Echo. I colori delle selezioni persistenti (ad esempio il filtro attivo) restano distinti dal focus; il giallo della sfumatura Home non cambia.
 
 Nel filmato delle 12:55, l’animazione è il feedback alla pressione sulla scheda, non il cambio di schermata. Il layout `item_shelf_lists_media` di Echo usa `Selectable` → `ripple_item_container`: un ripple in primo piano con maschera arrotondata da 16dp e colori `#1F000000` (chiaro) e `#33FFFFFF` (scuro). PEZ8 usa la stessa onda nativa sulle schede Eventi e mantiene separato il fondo grigio del focus.
+
+### Pagine delle Impostazioni
+
+Riferimenti analizzati: filmato Drive `Screen_Recording_20261206_135010_Echo Expressive.mp4` e `Echo_4.1.2_Expressive.apk` scaricato da Drive (SHA-256 `38b065299ea103a4dd01ae1709ff2c582e728a45ce81d9aeee676a1d765e16cd`).
+
+- `fragment_generic_collapsable`, `TopCollapsingBar`, `EchoCollapsingBar`, `Toolbar`: barra Material con titolo che interpola verso la toolbar fissata e icona 48dp. Margini del pannello 16dp orizzontali / 12dp verticali, raggio 16dp. `scroll|exitUntilCollapsed|snap` in verticale, senza `snap` in orizzontale.
+- DEX: `Lxm3;` («Aspetto e stile») eredita `Lbk;`, che carica quel layout e registra `La64;`. `La64;` ricava `p = -offset / totalScrollRange`; `Lak;` applica `1 − p` all'icona e `p` al separatore. Lo sfondo della barra usa `max(0, floor(255*p) + offset)` con offset −191 se è attiva la sfumatura. `Lxm3$a;` costruisce le categorie e le preferenze.
+- `preference`, `preference_common`, `preference_switch`, `preference_color_list` e `item_color_card`: riga 24dp/20dp, titolo 18sp, testo secondario attenuato, `MaterialSwitch` e campioni da 48dp. La riga usa `selectableItemBackground` (ripple rettangolare confinato); il telecomando ha un riempimento grigio stabile, senza il ripple.
+- Il layout delle pagine riusa lo stesso pannello e le stesse righe in PEZ8. Le opzioni restano quelle supportate; i due interruttori della sezione Animazione agiscono su apertura e ritorno delle sole Impostazioni. Le opzioni specifiche del player musicale di Echo non sono replicate. Il menu inferiore non usa questo layout e mantiene il fix della #349.
+
+Controlli su dispositivo: aprire «Aspetto e stile», far scorrere fino alle ultime opzioni e tornare in cima; verificare tasto Indietro, titolo compatto e dissolvenza dell'icona. Tenere premuto «Tema» e trascinare via per vedere l'onda senza aprire il dialogo. Navigare con D-pad fino all'ultima riga e risalire; il grigio non deve uscire dal pannello. Cambiare tema/colore e verificare che la posizione non salti.

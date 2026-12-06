@@ -212,11 +212,9 @@ class MainActivity : AppCompatActivity() {
     private lateinit var listPanel: LinearLayout
     private lateinit var rightColumn: LinearLayout
     private lateinit var infoRow: LinearLayout
-    private lateinit var adminTopTitle: TextView
-    private lateinit var adminTopDivider: View
-    private lateinit var adminHeroBox: LinearLayout
+    private lateinit var adminAppBar: AppBarLayout
+    private lateinit var adminCollapsing: CollapsingToolbarLayout
     private lateinit var adminHeroIcon: ImageView
-    private lateinit var adminHeroTitle: TextView
     private lateinit var adminNavFade: View
     private lateinit var adminScroll: androidx.core.widget.NestedScrollView
     private var scrollToCat = -1
@@ -327,10 +325,7 @@ class MainActivity : AppCompatActivity() {
                 when {
                     fullscreen -> setFullscreen(false)
                     eventDetailView != null && currentView === eventDetailView -> closeEventDetail()
-                    ::adminView.isInitialized && currentView === adminView && adminTab == 2 && adminEditing != null -> {
-                        adminEditing = null
-                        refreshAdmin(keepScroll = false)
-                    }
+                    ::adminView.isInitialized && currentView === adminView -> adminBack()
                     ::userView.isInitialized && currentView === userView -> leaveUser()
                     ::homeView.isInitialized && currentView !== homeView -> goHome()
                     else -> finish()
@@ -492,7 +487,9 @@ class MainActivity : AppCompatActivity() {
         // (confrontarle dopo faceva sempre cadere nel "else" e riportava alla home).
         screenTransition.cancelAll()
         val wasAdmin = currentView === adminView
-        val prevAdminScrollY = if (wasAdmin && ::adminScroll.isInitialized) adminScroll.scrollY else 0
+        val adminState = if (wasAdmin) android.util.SparseArray<android.os.Parcelable>().also {
+            adminView.saveHierarchyState(it)
+        } else null
         val wasCompletaHub = currentView === completaHubView
         val wasEventDetail = eventDetailView != null && currentView === eventDetailView
         val prevEventChannel = eventDetailChannel
@@ -510,13 +507,9 @@ class MainActivity : AppCompatActivity() {
         lastLand = null
         when {
             wasAdmin -> {
-                applyAdminLayout()
-                refreshAdmin(keepScroll = true)
+                refreshAdmin()
+                adminState?.let { adminView.restoreHierarchyState(it) }
                 show(adminView, NavDir.NONE)
-                adminScroll.post {
-                    adminScroll.scrollTo(0, prevAdminScrollY)
-                    syncAdminCollapse(prevAdminScrollY)
-                }
             }
             wasCompletaHub -> showCompletaHub(dir = NavDir.NONE)
             // sezione/lista che stavi guardando: stessa sezione, stesso canale in riproduzione (il player non si ferma)
@@ -3709,7 +3702,7 @@ class MainActivity : AppCompatActivity() {
             isFocusable = true
             defaultFocusHighlightEnabled = false
             // Come ripple_item_container di Echo: onda dal punto di tocco, limitata alla forma da 16dp.
-            setRippleColor(getColorStateList(R.color.echo_event_card_ripple))
+            setRippleColor(getColorStateList(R.color.echo_touch_ripple))
             setOnClickListener { onChannelTap(ch) }
             addView(col, FrameLayout.LayoutParams(MATCH, WRAP))
             layoutParams = LinearLayout.LayoutParams(coverWidth + 2 * inset, WRAP)
@@ -4656,18 +4649,6 @@ class MainActivity : AppCompatActivity() {
         else -> R.drawable.ic_info to "Informazioni"
     }
 
-    private fun syncAdminCollapse(scrollY: Int) {
-        if (!::adminHeroBox.isInitialized) return
-        val maxCollapse = dp(128).toFloat().coerceAtLeast(1f)
-        val p = (scrollY / maxCollapse).coerceIn(0f, 1f)
-        // L'icona grande e il titolo grande sfumano e salgono mentre la barra compatta compare
-        adminHeroBox.alpha = (1f - p * 1.35f).coerceIn(0f, 1f)
-        adminHeroBox.translationY = -scrollY * 0.25f
-        val compactAlpha = ((p - 0.55f) / 0.45f).coerceIn(0f, 1f)
-        adminTopTitle.alpha = compactAlpha
-        adminTopDivider.alpha = compactAlpha
-    }
-
     private fun updateAdminNavFade() {
         if (!::adminNavFade.isInitialized) return
         val bg = c(android.R.attr.colorBackground)
@@ -4679,64 +4660,33 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun buildAdmin() {
-        val bg = c(android.R.attr.colorBackground)
-        val onC = c(MR.attr.colorOnSurface)
-
-        val backBtn = iconBtn(R.drawable.ic_back, onC, dp(12), null) { adminBack() }.apply {
-            contentDescription = "Indietro"
+        val page = layoutInflater.inflate(R.layout.view_settings_page, null, false)
+        adminAppBar = page.findViewById(R.id.settingsAppBar)
+        adminCollapsing = page.findViewById(R.id.settingsCollapsingToolbar)
+        adminHeroIcon = page.findViewById(R.id.settingsHeroIcon)
+        adminScroll = page.findViewById(R.id.settingsScroll)
+        adminList = page.findViewById(R.id.settingsList)
+        adminScroll.background = GradientDrawable().apply {
+            cornerRadius = dp(16).toFloat()
+            setColor(getColor(R.color.pez_settings_card))
         }
-        adminTopTitle = tv("Aspetto e stile", 22f, onC, false).apply {
-            alpha = 0f
-            maxLines = 1
-            ellipsize = TextUtils.TruncateAt.END
-        }
-        val topBar = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setBackgroundColor(bg)
-            setPadding(dp(8), dp(4), dp(16), dp(4))
-            minimumHeight = dp(56)
-            addView(backBtn, LinearLayout.LayoutParams(dp(48), dp(48)))
-            addView(adminTopTitle, LinearLayout.LayoutParams(0, WRAP, 1f).apply { marginStart = dp(12) })
-        }
-        adminTopDivider = View(this).apply {
-            setBackgroundColor(c(MR.attr.colorOutlineVariant))
-            alpha = 0f
+        page.findViewById<MaterialToolbar>(R.id.settingsToolbar).apply {
+            setNavigationOnClickListener { adminBack() }
+            grayNavigationFocus()
         }
 
-        adminHeroIcon = ImageView(this).apply {
-            setImageResource(R.drawable.ic_palette)
-            imageTintList = ColorStateList.valueOf(onC)
-        }
-        adminHeroTitle = tv("Aspetto e stile", 34f, onC, false).apply {
-            setPadding(0, dp(20), 0, 0)
-        }
-        adminHeroBox = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(24), dp(18), dp(24), dp(24))
-            addView(adminHeroIcon, LinearLayout.LayoutParams(dp(48), dp(48)))
-            addView(adminHeroTitle, LinearLayout.LayoutParams(MATCH, WRAP))
-        }
-
-        adminList = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(16), 0, dp(16), dp(96))
-        }
-
-        val scrollContent = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            addView(adminHeroBox, LinearLayout.LayoutParams(MATCH, WRAP))
-            addView(adminList, LinearLayout.LayoutParams(MATCH, WRAP))
-        }
-
-        adminScroll = androidx.core.widget.NestedScrollView(this).apply {
-            scrollbar()
-            isFillViewport = true
-            addView(scrollContent, ViewGroup.LayoutParams(MATCH, WRAP))
-            setOnScrollChangeListener { _, _, scrollY, _, _ ->
-                syncAdminCollapse(scrollY)
-            }
-        }
+        val icon = adminHeroIcon
+        val outline = page.findViewById<View>(R.id.settingsAppBarOutline)
+        val backdrop = ColorDrawable(c(android.R.attr.colorBackground)).apply { alpha = 0 }
+        val alphaOffset = if (bgGradientOn()) -191 else 0
+        adminAppBar.background = backdrop
+        adminAppBar.addOnOffsetChangedListener(AppBarLayout.OnOffsetChangedListener { bar, offset ->
+            // Stesso progresso normalizzato del listener Echo: nessun animatore separato.
+            val progress = (-offset.toFloat() / bar.totalScrollRange.coerceAtLeast(1)).coerceIn(0f, 1f)
+            icon.alpha = 1f - progress
+            outline.alpha = progress
+            backdrop.alpha = ((255f * progress).toInt() + alphaOffset).coerceAtLeast(0)
+        })
 
         fab = ExtendedFloatingActionButton(this).apply {
             grayFocus(24)
@@ -4746,23 +4696,14 @@ class MainActivity : AppCompatActivity() {
                 if (adminTab == 2 && adminEditing != null) categoryDialog(null)
             }
         }
-
-        val column = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            addView(topBar, LinearLayout.LayoutParams(MATCH, WRAP))
-            addView(adminTopDivider, LinearLayout.LayoutParams(MATCH, dp(1)))
-            addView(adminScroll, lp(0, 1f))
-        }
-
         adminNavFade = View(this).apply {
             isClickable = false
             isFocusable = false
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         }
-        updateAdminNavFade()
 
         adminView = FrameLayout(this).apply {
-            setBackgroundColor(bg)
-            addView(column, FrameLayout.LayoutParams(MATCH, MATCH))
+            addView(page, FrameLayout.LayoutParams(MATCH, MATCH))
             addView(adminNavFade, FrameLayout.LayoutParams(MATCH, dp(36), Gravity.BOTTOM))
             addView(fab, FrameLayout.LayoutParams(WRAP, WRAP, Gravity.BOTTOM or Gravity.END).apply {
                 setMargins(0, 0, dp(16), dp(16))
@@ -4773,24 +4714,19 @@ class MainActivity : AppCompatActivity() {
 
     private fun applyAdminLayout() {
         val (iconRes, titleText) = adminCategoryMeta()
-        if (::adminHeroIcon.isInitialized) {
-            adminHeroIcon.setImageResource(iconRes)
-            adminHeroTitle.text = titleText
-            adminTopTitle.text = titleText
-        }
+        adminHeroIcon.setImageResource(iconRes)
+        adminCollapsing.title = titleText
         updateAdminNavFade()
     }
 
     private fun showAdmin(resetEditing: Boolean = true, dir: NavDir = NavDir.FORWARD) {
         if (resetEditing) adminEditing = null
-        applyAdminLayout()
         refreshAdmin(keepScroll = false)
-        show(adminView, dir)
+        show(adminView, if (prefs.getBoolean("settings_enter_motion", true)) dir else NavDir.NONE)
     }
 
     private fun refreshAdmin(keepScroll: Boolean = true) {
         applyAdminLayout()
-        val prevY = if (keepScroll && ::adminScroll.isInitialized) adminScroll.scrollY else 0
         adminList.removeAllViews()
         // Il pulsante flottante serve solo dentro una sezione (nuova categoria)
         fab.visibility = if (adminTab == 2 && adminEditing != null) View.VISIBLE else View.GONE
@@ -4806,11 +4742,9 @@ class MainActivity : AppCompatActivity() {
             else -> refreshAboutSettings()
         }
         linkRows(adminList)
-        if (!keepScroll && ::adminScroll.isInitialized) {
+        if (!keepScroll) {
             adminScroll.scrollTo(0, 0)
-            syncAdminCollapse(0)
-        } else if (::adminScroll.isInitialized) {
-            syncAdminCollapse(prevY)
+            adminAppBar.setExpanded(true, false)
         }
     }
 
@@ -4859,13 +4793,15 @@ class MainActivity : AppCompatActivity() {
         if (adminTab == 2 && adminEditing != null) {
             adminEditing = null
             refreshAdmin(keepScroll = false)
-        } else goHome()
+        } else {
+            goHome(if (prefs.getBoolean("settings_back_motion", true)) NavDir.BACK else NavDir.NONE)
+        }
     }
 
     // --- Tab Admin: elenco delle sezioni della home ---
 
     private fun refreshSections() {
-        val sectionCard = expressiveCard {
+        val sectionCard = preferenceGroup {
             addView(expressiveSectionHeader("Sezioni della home"))
             addView(
                 tv(
@@ -5145,65 +5081,56 @@ class MainActivity : AppCompatActivity() {
     )
     private fun liveBufferKey(): String = prefs.getString("live_buffer", "balanced") ?: "balanced"
 
-    // Contenitore arrotondato Expressive (28dp) stile Echo Expressive
-    private fun expressiveCard(build: LinearLayout.() -> Unit): LinearLayout {
-        return LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            background = GradientDrawable().apply {
-                cornerRadius = dp(28).toFloat()
-                setColor(ContextCompat.getColor(context, R.color.pez_settings_card))
-            }
-            outlineProvider = ViewOutlineProvider.BACKGROUND
-            clipToOutline = true
-            setPadding(0, dp(22), 0, dp(22))
-            layoutParams = LinearLayout.LayoutParams(MATCH, WRAP).apply {
-                bottomMargin = dp(16)
-            }
-            build()
-        }
+    // Le categorie condividono la superficie della pagina, come nella lista di preferenze di Echo.
+    private fun preferenceGroup(build: LinearLayout.() -> Unit) = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        build()
     }
 
-    // Intestazione sezione interna (es. "Colori", "Riproduzione") in colore d'accento
     private fun expressiveSectionHeader(title: String): TextView {
-        val accentCol = if (customAccentOn()) {
-            c(androidx.appcompat.R.attr.colorPrimary)
-        } else {
-            // Anche senza accento personalizzato usa un azzurro morbido leggibile in stile Echo Expressive
-            ContextCompat.getColor(this, R.color.pez_custom_blue_primary)
-        }
-        return tv(title, 14f, accentCol, true).apply {
-            setPadding(dp(24), 0, dp(24), dp(14))
+        val accentCol = if (customAccentOn()) c(androidx.appcompat.R.attr.colorPrimary)
+            else getColor(R.color.pez_custom_blue_primary)
+        return tv(title, 14f, accentCol).apply {
+            setTypeface(typeface, Typeface.BOLD)
+            setPadding(dp(24), dp(24), dp(24), dp(24))
+            ViewCompat.setAccessibilityHeading(this, true)
         }
     }
 
-    // Riga impostazione cliccabile stile Echo Expressive (titolo grande + sottotitolo + eventuale nota)
+    private fun preferenceLabels(title: String, subtitle: String, note: String? = null) =
+        LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_VERTICAL
+            minimumHeight = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 44f, resources.displayMetrics).toInt()
+            addView(tv(title, 18f, c(MR.attr.colorOnSurface)))
+            addView(tv(subtitle, 14f, c(MR.attr.colorOnSurfaceVariant)).apply { alpha = 0.66f })
+            note?.let {
+                addView(tv(it, 14f, c(MR.attr.colorOnSurfaceVariant)).apply {
+                    alpha = 0.66f
+                    setPadding(0, dp(14), 0, 0)
+                })
+            }
+        }
+
+    private fun preferenceRow(onClick: () -> Unit) = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        isBaselineAligned = false
+        usePreferenceFeedback()
+        setPadding(dp(24), dp(20), dp(24), dp(20))
+        isFocusable = true
+        setOnClickListener { onClick() }
+    }
+
     private fun expressiveClickRow(
         title: String,
         subtitle: String,
         note: String? = null,
         onClick: () -> Unit
-    ): View {
-        val box = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(24), dp(14), dp(24), dp(14))
-            grayFocus(16)
-            isClickable = true
-            isFocusable = true
-            setOnClickListener { onClick() }
-            addView(tv(title, 19f, c(MR.attr.colorOnSurface), false))
-            addView(tv(subtitle, 14f, c(MR.attr.colorOnSurfaceVariant)).apply {
-                setPadding(0, dp(3), 0, 0)
-            })
-            if (note != null) {
-                addView(tv(note, 14f, c(MR.attr.colorOnSurfaceVariant)).apply {
-                    setPadding(0, dp(12), 0, 0)
-                })
-            }
-        }
-        return box
+    ): View = preferenceRow(onClick).apply {
+        addView(preferenceLabels(title, subtitle, note), LinearLayout.LayoutParams(0, WRAP, 1f))
     }
 
-    // Riga con interruttore Material 3 stile Echo Expressive
     private fun expressiveSwitchRow(
         title: String,
         subtitle: String,
@@ -5214,26 +5141,23 @@ class MainActivity : AppCompatActivity() {
             isChecked = checked
             isClickable = false
             isFocusable = false
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         }
-        val texts = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            addView(tv(title, 19f, c(MR.attr.colorOnSurface), false))
-            addView(tv(subtitle, 14f, c(MR.attr.colorOnSurfaceVariant)).apply {
-                setPadding(0, dp(3), 0, 0)
-            })
-        }
-        return LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(24), dp(16), dp(24), dp(16))
-            grayFocus(16)
-            isClickable = true
-            isFocusable = true
-            setOnClickListener {
-                sw.toggle()
-                onChange(sw.isChecked)
+        return preferenceRow {
+            sw.toggle()
+            onChange(sw.isChecked)
+        }.apply {
+            accessibilityDelegate = object : View.AccessibilityDelegate() {
+                override fun onInitializeAccessibilityNodeInfo(host: View, info: android.view.accessibility.AccessibilityNodeInfo) {
+                    super.onInitializeAccessibilityNodeInfo(host, info)
+                    info.className = android.widget.Switch::class.java.name
+                    info.isCheckable = true
+                    info.isChecked = sw.isChecked
+                }
             }
-            addView(texts, LinearLayout.LayoutParams(0, WRAP, 1f).apply { marginEnd = dp(16) })
+            addView(preferenceLabels(title, subtitle), LinearLayout.LayoutParams(0, WRAP, 1f).apply {
+                marginEnd = dp(24)
+            })
             addView(sw, LinearLayout.LayoutParams(WRAP, WRAP))
         }
     }
@@ -5248,7 +5172,7 @@ class MainActivity : AppCompatActivity() {
         val row = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(4), dp(8), dp(4), dp(12))
+            setPadding(dp(24), dp(20), dp(24), dp(20))
         }
 
         // Cerchio "+" per scegliere rapidamente da elenco colori
@@ -5260,26 +5184,26 @@ class MainActivity : AppCompatActivity() {
             }
             isClickable = true
             isFocusable = true
-            grayFocus(26)
+            grayFocus(0, oval = true)
             contentDescription = "Scegli colore tema"
             setOnClickListener { accentPickerDialog() }
             addView(ImageView(context).apply {
                 setImageResource(R.drawable.ic_add)
                 imageTintList = ColorStateList.valueOf(onC)
-            }, FrameLayout.LayoutParams(dp(22), dp(22), Gravity.CENTER))
+            }, FrameLayout.LayoutParams(dp(24), dp(24), Gravity.CENTER))
         }
-        row.addView(plusBtn, LinearLayout.LayoutParams(dp(52), dp(52)).apply { marginEnd = dp(12) })
+        row.addView(plusBtn, LinearLayout.LayoutParams(dp(48), dp(48)).apply { marginEnd = dp(16) })
 
         // Cerchio "predefinito di sistema" (mostra la spunta quando Colore Tema Personalizzato è spento)
         val defaultCircle = FrameLayout(this).apply {
             background = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
-                setColor(Color.TRANSPARENT)
-                setStroke(dp(if (!isCustom) 2 else 1), if (!isCustom) onC else outlineC)
+                setColor(if (isCustom) Color.TRANSPARENT else c(MR.attr.colorSurfaceContainerHigh))
+                if (isCustom) setStroke(dp(1), outlineC)
             }
             isClickable = true
             isFocusable = true
-            grayFocus(26)
+            grayFocus(0, oval = true)
             contentDescription = "Tema predefinito"
             setOnClickListener {
                 if (customAccentOn()) {
@@ -5291,10 +5215,10 @@ class MainActivity : AppCompatActivity() {
                 addView(ImageView(context).apply {
                     setImageResource(R.drawable.ic_check)
                     imageTintList = ColorStateList.valueOf(onC)
-                }, FrameLayout.LayoutParams(dp(22), dp(22), Gravity.CENTER))
+                }, FrameLayout.LayoutParams(dp(24), dp(24), Gravity.CENTER))
             }
         }
-        row.addView(defaultCircle, LinearLayout.LayoutParams(dp(52), dp(52)).apply { marginEnd = dp(12) })
+        row.addView(defaultCircle, LinearLayout.LayoutParams(dp(48), dp(48)).apply { marginEnd = dp(16) })
 
         // Cerchi dei colori personalizzati
         accentSwatches.forEachIndexed { idx, (key, label, swatchColor) ->
@@ -5307,7 +5231,7 @@ class MainActivity : AppCompatActivity() {
                 }
                 isClickable = true
                 isFocusable = true
-                grayFocus(26)
+                grayFocus(0, oval = true)
                 contentDescription = label
                 setOnClickListener {
                     prefs.edit()
@@ -5320,11 +5244,11 @@ class MainActivity : AppCompatActivity() {
                     addView(ImageView(context).apply {
                         setImageResource(R.drawable.ic_check)
                         imageTintList = ColorStateList.valueOf(Color.rgb(20, 24, 32))
-                    }, FrameLayout.LayoutParams(dp(22), dp(22), Gravity.CENTER))
+                    }, FrameLayout.LayoutParams(dp(24), dp(24), Gravity.CENTER))
                 }
             }
-            row.addView(swatch, LinearLayout.LayoutParams(dp(52), dp(52)).apply {
-                if (idx < accentSwatches.lastIndex) marginEnd = dp(12)
+            row.addView(swatch, LinearLayout.LayoutParams(dp(48), dp(48)).apply {
+                if (idx < accentSwatches.lastIndex) marginEnd = dp(16)
             })
         }
 
@@ -5356,14 +5280,15 @@ class MainActivity : AppCompatActivity() {
             .show()
     }
 
-    // 1) Schermata "Aspetto e stile" (modellata esattamente sugli screenshot Echo Expressive)
+    // 1) Aspetto e stile: proporzioni di Echo, preferenze effettivamente supportate da PEZ8.
     private fun refreshAppearanceSettings() {
         val i = themeKeys.indexOf(prefs.getString("theme", "system")).coerceAtLeast(0)
-        adminList.addView(expressiveCard {
+        adminList.addView(preferenceGroup {
             addView(expressiveSectionHeader("Colori"))
             addView(expressiveClickRow(
                 title = "Tema",
-                subtitle = "Valore : ${themeLabels[i]}"
+                subtitle = "Valore : ${themeLabels[i]}",
+                note = "Scegli il tema chiaro, scuro o di sistema."
             ) { themeDialog() })
 
             addView(expressiveSwitchRow(
@@ -5391,17 +5316,30 @@ class MainActivity : AppCompatActivity() {
             })
 
             addView(expressiveSwitchRow(
-                title = "Sfumatura dello sfondo",
+                title = "Sfondo sfumato",
                 subtitle = "Mostra la sfumatura in alto nella schermata principale",
                 checked = bgGradientOn()
             ) { on -> setColorPref("bg_gradient", on) })
+        })
+        adminList.addView(preferenceGroup {
+            addView(expressiveSectionHeader("Animazione"))
+            addView(expressiveSwitchRow(
+                title = "Animazioni indietro",
+                subtitle = "Anima il ritorno dalle Impostazioni alla Home",
+                checked = prefs.getBoolean("settings_back_motion", true)
+            ) { prefs.edit().putBoolean("settings_back_motion", it).apply() })
+            addView(expressiveSwitchRow(
+                title = "Animazioni",
+                subtitle = "Anima l’apertura delle pagine delle Impostazioni",
+                checked = prefs.getBoolean("settings_enter_motion", true)
+            ) { prefs.edit().putBoolean("settings_enter_motion", it).apply() })
         })
     }
 
     // 0) Schermata "Lettore"
     private fun refreshPlayerSettings() {
         val b = bufferKeys.indexOf(liveBufferKey()).coerceAtLeast(1)
-        adminList.addView(expressiveCard {
+        adminList.addView(preferenceGroup {
             addView(expressiveSectionHeader("Riproduzione"))
             addView(expressiveClickRow(
                 title = "Buffer dirette",
@@ -5421,7 +5359,7 @@ class MainActivity : AppCompatActivity() {
 
     // 2) Schermata "Altro" (Sorgenti automatiche + Sezioni della home)
     private fun refreshOtherSettings() {
-        adminList.addView(expressiveCard {
+        adminList.addView(preferenceGroup {
             addView(expressiveSectionHeader("Sorgenti automatiche"))
             addView(expressiveSwitchRow(
                 title = "Playlist italiane Vegeta TV",
@@ -5454,7 +5392,7 @@ class MainActivity : AppCompatActivity() {
         val pkg = try { packageManager.getPackageInfo(packageName, 0) } catch (_: Exception) { null }
         val verName = pkg?.versionName ?: "1.0"
         val buildCode = pkg?.longVersionCode ?: 0L
-        adminList.addView(expressiveCard {
+        adminList.addView(preferenceGroup {
             addView(expressiveSectionHeader("Applicazione"))
             addView(expressiveClickRow(
                 title = "PEZ8",
@@ -5619,7 +5557,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun refreshPlaylists() {
-        val customCard = expressiveCard {
+        val customCard = preferenceGroup {
             addView(expressiveSectionHeader("Le tue playlist M3U"))
             addView(
                 tv("Gli indirizzi M3U da cui l'app legge i canali.", 13f, c(MR.attr.colorOnSurfaceVariant))
@@ -5659,7 +5597,7 @@ class MainActivity : AppCompatActivity() {
         linkRows(customCard)
 
         // Tutti i server sincronizzati automaticamente da Vegeta TV (solo canali italiani estratti)
-        val vegetaCard = expressiveCard {
+        val vegetaCard = preferenceGroup {
             addView(expressiveSectionHeader("Server Vegeta TV (solo canali italiani)"))
             if (!vegetaAutoOn()) {
                 addView(

@@ -72,6 +72,20 @@ fun MaterialButton.useMenuFocus() {
     }
 }
 
+/** Eco delle preferenze Android: sfondo ripple confinato alla riga, focus grigio stabile. */
+fun View.usePreferenceFeedback() {
+    defaultFocusHighlightEnabled = false
+    val fill = StateListDrawable().apply {
+        addState(focusAndPressStates[0], ColorDrawable(focusOverlay(context)))
+        addState(focusAndPressStates[2], ColorDrawable(Color.TRANSPARENT))
+    }
+    background = RippleDrawable(
+        context.getColorStateList(R.color.echo_touch_ripple),
+        fill,
+        ColorDrawable(Color.WHITE)
+    )
+}
+
 /** I controlli senza una card usano lo stesso fondo grigio, senza dipendere dal colore d'accento. */
 fun <T : View> T.grayFocus(radiusDp: Int, oval: Boolean = false): T {
     defaultFocusHighlightEnabled = false
