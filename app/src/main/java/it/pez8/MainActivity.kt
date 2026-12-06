@@ -3708,7 +3708,8 @@ class MainActivity : AppCompatActivity() {
             isClickable = true
             isFocusable = true
             defaultFocusHighlightEnabled = false
-            rippleColor = ColorStateList.valueOf(Color.TRANSPARENT)
+            // Come ripple_item_container di Echo: onda dal punto di tocco, limitata alla forma da 16dp.
+            setRippleColor(getColorStateList(R.color.echo_event_card_ripple))
             setOnClickListener { onChannelTap(ch) }
             addView(col, FrameLayout.LayoutParams(MATCH, WRAP))
             layoutParams = LinearLayout.LayoutParams(coverWidth + 2 * inset, WRAP)

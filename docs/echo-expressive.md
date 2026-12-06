@@ -29,3 +29,5 @@ Con il telecomando, le schede Eventi conservano il focus per la navigazione e us
 ## Evidenza del telecomando
 
 Home, Completa, canali, Impostazioni e controlli condividono un riempimento grigio per il focus, senza anello giallo. Le schede Eventi conservano il loro fondo grigio Echo. I colori delle selezioni persistenti (ad esempio il filtro attivo) restano distinti dal focus; il giallo della sfumatura Home non cambia.
+
+Nel filmato delle 12:55, l’animazione è il feedback alla pressione sulla scheda, non il cambio di schermata. Il layout `item_shelf_lists_media` di Echo usa `Selectable` → `ripple_item_container`: un ripple in primo piano con maschera arrotondata da 16dp e colori `#1F000000` (chiaro) e `#33FFFFFF` (scuro). PEZ8 usa la stessa onda nativa sulle schede Eventi e mantiene separato il fondo grigio del focus.
