@@ -2233,9 +2233,33 @@
    },
    {
     "r": 20,
+    "h": "Foggia",
+    "a": "Crotone",
+    "s": 1798975800000
+   },
+   {
+    "r": 20,
     "h": "Lumezzane",
     "a": "Ospitaletto F.",
     "s": 1798975800000
+   },
+   {
+    "r": 20,
+    "h": "Albinoleffe",
+    "a": "Giana Erminio",
+    "s": 1798983000000
+   },
+   {
+    "r": 20,
+    "h": "Arzignano V.",
+    "a": "Lecco",
+    "s": 1798983000000
+   },
+   {
+    "r": 20,
+    "h": "Atalanta Under 23",
+    "a": "Vado",
+    "s": 1798983000000
    },
    {
     "r": 20,
@@ -2248,13 +2272,1468 @@
     "h": "Gubbio",
     "a": "Guidonia M.",
     "s": 1798983000000
+   },
+   {
+    "r": 20,
+    "h": "Inter Under 23",
+    "a": "Catania",
+    "s": 1798983000000
+   },
+   {
+    "r": 20,
+    "h": "Carpi",
+    "a": "Union Brescia",
+    "s": 1798993800000
+   },
+   {
+    "r": 20,
+    "h": "Desenzano",
+    "a": "Pro Vercelli",
+    "s": 1798993800000
+   },
+   {
+    "r": 20,
+    "h": "Pergolettese",
+    "a": "Cittadella",
+    "s": 1798993800000
+   },
+   {
+    "r": 20,
+    "h": "Ravenna",
+    "a": "Reggiana",
+    "s": 1798993800000
+   },
+   {
+    "r": 20,
+    "h": "Renate",
+    "a": "Alcione Milano",
+    "s": 1798993800000
+   },
+   {
+    "r": 20,
+    "h": "Treviso",
+    "a": "Trento",
+    "s": 1798993800000
+   },
+   {
+    "r": 20,
+    "h": "Barletta",
+    "a": "Casertana",
+    "s": 1799091000000
+   },
+   {
+    "r": 20,
+    "h": "Ostiamare",
+    "a": "Perugia",
+    "s": 1799091000000
+   },
+   {
+    "r": 20,
+    "h": "Scafatese",
+    "a": "Giugliano",
+    "s": 1799091000000
+   },
+   {
+    "r": 20,
+    "h": "Vis Pesaro",
+    "a": "Pescara",
+    "s": 1799091000000
+   }
+  ],
+  "ES": [
+   {
+    "r": 15,
+    "h": "Atletico Madrid Atletico M.",
+    "a": "Betis Siviglia Betis S.",
+    "s": 1796587200000
+   },
+   {
+    "r": 15,
+    "h": "Siviglia",
+    "a": "Malaga",
+    "s": 1796673600000
+   },
+   {
+    "r": 8,
+    "h": "Rayo Vallecano Rayo V.",
+    "a": "Athletic Bilbao Athletic B.",
+    "s": 1796842800000
+   },
+   {
+    "r": 16,
+    "h": "Elche",
+    "a": "Siviglia",
+    "s": 1797019200000
+   },
+   {
+    "r": 16,
+    "h": "Levante",
+    "a": "Alaves",
+    "s": 1797080400000
+   },
+   {
+    "r": 16,
+    "h": "Villarreal",
+    "a": "Rayo Vallecano Rayo V.",
+    "s": 1797088500000
+   },
+   {
+    "r": 16,
+    "h": "Malaga",
+    "a": "Barcellona",
+    "s": 1797096600000
+   },
+   {
+    "r": 16,
+    "h": "Betis Siviglia Betis S.",
+    "a": "Racing Santander Racing S.",
+    "s": 1797105600000
+   },
+   {
+    "r": 16,
+    "h": "Atletico Madrid Atletico M.",
+    "a": "Valencia",
+    "s": 1797166800000
+   },
+   {
+    "r": 16,
+    "h": "Deportivo La Coruna Deportivo L.",
+    "a": "Athletic Bilbao Athletic B.",
+    "s": 1797174900000
+   },
+   {
+    "r": 16,
+    "h": "Real Sociedad Real S.",
+    "a": "Getafe",
+    "s": 1797183000000
+   },
+   {
+    "r": 16,
+    "h": "Real Madrid",
+    "a": "Osasuna",
+    "s": 1797192000000
+   },
+   {
+    "r": 16,
+    "h": "Espanyol",
+    "a": "Celta Vigo",
+    "s": 1797278400000
+   },
+   {
+    "r": 17,
+    "h": "Siviglia",
+    "a": "Racing Santander Racing S.",
+    "s": 1797685200000
+   },
+   {
+    "r": 17,
+    "h": "Valencia",
+    "a": "Espanyol",
+    "s": 1797693300000
+   },
+   {
+    "r": 17,
+    "h": "Osasuna",
+    "a": "Villarreal",
+    "s": 1797701400000
+   },
+   {
+    "r": 17,
+    "h": "Barcellona",
+    "a": "Real Sociedad Real S.",
+    "s": 1797710400000
+   },
+   {
+    "r": 17,
+    "h": "Rayo Vallecano Rayo V.",
+    "a": "Malaga",
+    "s": 1797771600000
+   },
+   {
+    "r": 17,
+    "h": "Celta Vigo",
+    "a": "Atletico Madrid Atletico M.",
+    "s": 1797779700000
+   },
+   {
+    "r": 17,
+    "h": "Alaves",
+    "a": "Elche",
+    "s": 1797787800000
+   },
+   {
+    "r": 17,
+    "h": "Getafe",
+    "a": "Levante",
+    "s": 1797787800000
+   },
+   {
+    "r": 17,
+    "h": "Deportivo La Coruna Deportivo L.",
+    "a": "Real Madrid",
+    "s": 1797796800000
+   },
+   {
+    "r": 17,
+    "h": "Athletic Bilbao Athletic B.",
+    "a": "Betis Siviglia Betis S.",
+    "s": 1797883200000
+   },
+   {
+    "r": 18,
+    "h": "Rayo Vallecano Rayo V.",
+    "a": "Atletico Madrid Atletico M.",
+    "s": 1798894800000
+   },
+   {
+    "r": 18,
+    "h": "Levante",
+    "a": "Valencia",
+    "s": 1798902900000
+   },
+   {
+    "r": 18,
+    "h": "Real Sociedad Real S.",
+    "a": "Osasuna",
+    "s": 1798911000000
+   },
+   {
+    "r": 18,
+    "h": "Espanyol",
+    "a": "Barcellona",
+    "s": 1798920000000
+   },
+   {
+    "r": 18,
+    "h": "Villarreal",
+    "a": "Siviglia",
+    "s": 1798981200000
+   },
+   {
+    "r": 18,
+    "h": "Real Madrid",
+    "a": "Getafe",
+    "s": 1798989300000
+   },
+   {
+    "r": 18,
+    "h": "Malaga",
+    "a": "Elche",
+    "s": 1798997400000
+   },
+   {
+    "r": 18,
+    "h": "Racing Santander Racing S.",
+    "a": "Athletic Bilbao Athletic B.",
+    "s": 1798997400000
+   },
+   {
+    "r": 18,
+    "h": "Celta Vigo",
+    "a": "Deportivo La Coruna Deportivo L.",
+    "s": 1799006400000
+   },
+   {
+    "r": 18,
+    "h": "Betis Siviglia Betis S.",
+    "a": "Alaves",
+    "s": 1799092800000
+   },
+   {
+    "r": 19,
+    "h": "Alaves",
+    "a": "Real Sociedad Real S.",
+    "s": 1799596800000
+   },
+   {
+    "r": 19,
+    "h": "Athletic Bilbao Athletic B.",
+    "a": "Villarreal",
+    "s": 1799596800000
+   },
+   {
+    "r": 19,
+    "h": "Atletico Madrid Atletico M.",
+    "a": "Racing Santander Racing S.",
+    "s": 1799596800000
+   },
+   {
+    "r": 19,
+    "h": "Deportivo La Coruna Deportivo L.",
+    "a": "Rayo Vallecano Rayo V.",
+    "s": 1799596800000
+   },
+   {
+    "r": 19,
+    "h": "Elche",
+    "a": "Getafe",
+    "s": 1799596800000
+   },
+   {
+    "r": 19,
+    "h": "Espanyol",
+    "a": "Betis Siviglia Betis S.",
+    "s": 1799596800000
+   },
+   {
+    "r": 19,
+    "h": "Osasuna",
+    "a": "Barcellona",
+    "s": 1799596800000
+   },
+   {
+    "r": 19,
+    "h": "Real Madrid",
+    "a": "Levante",
+    "s": 1799596800000
+   },
+   {
+    "r": 19,
+    "h": "Siviglia",
+    "a": "Celta Vigo",
+    "s": 1799596800000
+   },
+   {
+    "r": 19,
+    "h": "Valencia",
+    "a": "Malaga",
+    "s": 1799596800000
+   },
+   {
+    "r": 20,
+    "h": "Atletico Madrid Atletico M.",
+    "a": "Real Sociedad Real S.",
+    "s": 1800201600000
+   },
+   {
+    "r": 20,
+    "h": "Barcellona",
+    "a": "Elche",
+    "s": 1800201600000
+   },
+   {
+    "r": 20,
+    "h": "Betis Siviglia Betis S.",
+    "a": "Deportivo La Coruna Deportivo L.",
+    "s": 1800201600000
+   },
+   {
+    "r": 20,
+    "h": "Celta Vigo",
+    "a": "Valencia",
+    "s": 1800201600000
+   },
+   {
+    "r": 20,
+    "h": "Getafe",
+    "a": "Athletic Bilbao Athletic B.",
+    "s": 1800201600000
+   },
+   {
+    "r": 20,
+    "h": "Levante",
+    "a": "Espanyol",
+    "s": 1800201600000
+   },
+   {
+    "r": 20,
+    "h": "Malaga",
+    "a": "Real Madrid",
+    "s": 1800201600000
+   },
+   {
+    "r": 20,
+    "h": "Racing Santander Racing S.",
+    "a": "Osasuna",
+    "s": 1800201600000
+   },
+   {
+    "r": 20,
+    "h": "Rayo Vallecano Rayo V.",
+    "a": "Siviglia",
+    "s": 1800201600000
+   },
+   {
+    "r": 20,
+    "h": "Villarreal",
+    "a": "Alaves",
+    "s": 1800201600000
+   },
+   {
+    "r": 21,
+    "h": "Alaves",
+    "a": "Barcellona",
+    "s": 1800806400000
+   },
+   {
+    "r": 21,
+    "h": "Athletic Bilbao Athletic B.",
+    "a": "Levante",
+    "s": 1800806400000
+   },
+   {
+    "r": 21,
+    "h": "Deportivo La Coruna Deportivo L.",
+    "a": "Atletico Madrid Atletico M.",
+    "s": 1800806400000
+   },
+   {
+    "r": 21,
+    "h": "Elche",
+    "a": "Rayo Vallecano Rayo V.",
+    "s": 1800806400000
+   },
+   {
+    "r": 21,
+    "h": "Espanyol",
+    "a": "Villarreal",
+    "s": 1800806400000
+   },
+   {
+    "r": 21,
+    "h": "Getafe",
+    "a": "Osasuna",
+    "s": 1800806400000
+   },
+   {
+    "r": 21,
+    "h": "Racing Santander Racing S.",
+    "a": "Celta Vigo",
+    "s": 1800806400000
+   },
+   {
+    "r": 21,
+    "h": "Real Madrid",
+    "a": "Betis Siviglia Betis S.",
+    "s": 1800806400000
+   },
+   {
+    "r": 21,
+    "h": "Real Sociedad Real S.",
+    "a": "Malaga",
+    "s": 1800806400000
+   },
+   {
+    "r": 21,
+    "h": "Valencia",
+    "a": "Siviglia",
+    "s": 1800806400000
+   },
+   {
+    "r": 22,
+    "h": "Atletico Madrid Atletico M.",
+    "a": "Espanyol",
+    "s": 1801411200000
+   },
+   {
+    "r": 22,
+    "h": "Barcellona",
+    "a": "Valencia",
+    "s": 1801411200000
+   },
+   {
+    "r": 22,
+    "h": "Betis Siviglia Betis S.",
+    "a": "Elche",
+    "s": 1801411200000
+   },
+   {
+    "r": 22,
+    "h": "Celta Vigo",
+    "a": "Getafe",
+    "s": 1801411200000
+   },
+   {
+    "r": 22,
+    "h": "Levante",
+    "a": "Real Sociedad Real S.",
+    "s": 1801411200000
+   },
+   {
+    "r": 22,
+    "h": "Malaga",
+    "a": "Alaves",
+    "s": 1801411200000
+   },
+   {
+    "r": 22,
+    "h": "Osasuna",
+    "a": "Deportivo La Coruna Deportivo L.",
+    "s": 1801411200000
+   },
+   {
+    "r": 22,
+    "h": "Rayo Vallecano Rayo V.",
+    "a": "Real Madrid",
+    "s": 1801411200000
+   },
+   {
+    "r": 22,
+    "h": "Siviglia",
+    "a": "Athletic Bilbao Athletic B.",
+    "s": 1801411200000
+   },
+   {
+    "r": 22,
+    "h": "Villarreal",
+    "a": "Racing Santander Racing S.",
+    "s": 1801411200000
+   },
+   {
+    "r": 23,
+    "h": "Alaves",
+    "a": "Celta Vigo",
+    "s": 1802016000000
+   },
+   {
+    "r": 23,
+    "h": "Athletic Bilbao Athletic B.",
+    "a": "Osasuna",
+    "s": 1802016000000
+   },
+   {
+    "r": 23,
+    "h": "Betis Siviglia Betis S.",
+    "a": "Siviglia",
+    "s": 1802016000000
+   },
+   {
+    "r": 23,
+    "h": "Deportivo La Coruna Deportivo L.",
+    "a": "Malaga",
+    "s": 1802016000000
+   },
+   {
+    "r": 23,
+    "h": "Elche",
+    "a": "Levante",
+    "s": 1802016000000
+   },
+   {
+    "r": 23,
+    "h": "Espanyol",
+    "a": "Rayo Vallecano Rayo V.",
+    "s": 1802016000000
+   },
+   {
+    "r": 23,
+    "h": "Getafe",
+    "a": "Villarreal",
+    "s": 1802016000000
+   },
+   {
+    "r": 23,
+    "h": "Valencia",
+    "a": "Racing Santander Racing S.",
+    "s": 1802016000000
+   },
+   {
+    "r": 24,
+    "h": "Celta Vigo",
+    "a": "Rayo Vallecano Rayo V.",
+    "s": 1802620800000
+   },
+   {
+    "r": 24,
+    "h": "Elche",
+    "a": "Deportivo La Coruna Deportivo L.",
+    "s": 1802620800000
+   },
+   {
+    "r": 24,
+    "h": "Levante",
+    "a": "Malaga",
+    "s": 1802620800000
+   },
+   {
+    "r": 24,
+    "h": "Osasuna",
+    "a": "Atletico Madrid Atletico M.",
+    "s": 1802620800000
+   },
+   {
+    "r": 24,
+    "h": "Racing Santander Racing S.",
+    "a": "Getafe",
+    "s": 1802620800000
+   },
+   {
+    "r": 24,
+    "h": "Real Madrid",
+    "a": "Athletic Bilbao Athletic B.",
+    "s": 1802620800000
+   },
+   {
+    "r": 24,
+    "h": "Real Sociedad Real S.",
+    "a": "Betis Siviglia Betis S.",
+    "s": 1802620800000
+   },
+   {
+    "r": 24,
+    "h": "Siviglia",
+    "a": "Espanyol",
+    "s": 1802620800000
+   },
+   {
+    "r": 24,
+    "h": "Valencia",
+    "a": "Alaves",
+    "s": 1802620800000
+   },
+   {
+    "r": 24,
+    "h": "Villarreal",
+    "a": "Barcellona",
+    "s": 1802620800000
+   },
+   {
+    "r": 25,
+    "h": "Alaves",
+    "a": "Racing Santander Racing S.",
+    "s": 1803225600000
+   },
+   {
+    "r": 25,
+    "h": "Athletic Bilbao Athletic B.",
+    "a": "Celta Vigo",
+    "s": 1803225600000
+   },
+   {
+    "r": 25,
+    "h": "Atletico Madrid Atletico M.",
+    "a": "Elche",
+    "s": 1803225600000
+   },
+   {
+    "r": 25,
+    "h": "Barcellona",
+    "a": "Levante",
+    "s": 1803225600000
+   },
+   {
+    "r": 25,
+    "h": "Deportivo La Coruna Deportivo L.",
+    "a": "Real Sociedad Real S.",
+    "s": 1803225600000
+   },
+   {
+    "r": 25,
+    "h": "Espanyol",
+    "a": "Osasuna",
+    "s": 1803225600000
+   },
+   {
+    "r": 25,
+    "h": "Malaga",
+    "a": "Betis Siviglia Betis S.",
+    "s": 1803225600000
+   },
+   {
+    "r": 25,
+    "h": "Rayo Vallecano Rayo V.",
+    "a": "Getafe",
+    "s": 1803225600000
+   },
+   {
+    "r": 25,
+    "h": "Siviglia",
+    "a": "Real Madrid",
+    "s": 1803225600000
+   },
+   {
+    "r": 25,
+    "h": "Villarreal",
+    "a": "Valencia",
+    "s": 1803225600000
+   },
+   {
+    "r": 26,
+    "h": "Athletic Bilbao Athletic B.",
+    "a": "Barcellona",
+    "s": 1803830400000
+   },
+   {
+    "r": 26,
+    "h": "Betis Siviglia Betis S.",
+    "a": "Villarreal",
+    "s": 1803830400000
+   },
+   {
+    "r": 26,
+    "h": "Celta Vigo",
+    "a": "Espanyol",
+    "s": 1803830400000
+   },
+   {
+    "r": 26,
+    "h": "Getafe",
+    "a": "Alaves",
+    "s": 1803830400000
+   },
+   {
+    "r": 26,
+    "h": "Levante",
+    "a": "Deportivo La Coruna Deportivo L.",
+    "s": 1803830400000
+   },
+   {
+    "r": 26,
+    "h": "Malaga",
+    "a": "Atletico Madrid Atletico M.",
+    "s": 1803830400000
+   },
+   {
+    "r": 26,
+    "h": "Osasuna",
+    "a": "Siviglia",
+    "s": 1803830400000
+   },
+   {
+    "r": 26,
+    "h": "Racing Santander Racing S.",
+    "a": "Rayo Vallecano Rayo V.",
+    "s": 1803830400000
+   },
+   {
+    "r": 26,
+    "h": "Real Madrid",
+    "a": "Valencia",
+    "s": 1803830400000
+   },
+   {
+    "r": 26,
+    "h": "Real Sociedad Real S.",
+    "a": "Elche",
+    "s": 1803830400000
+   },
+   {
+    "r": 27,
+    "h": "Alaves",
+    "a": "Athletic Bilbao Athletic B.",
+    "s": 1804435200000
+   },
+   {
+    "r": 27,
+    "h": "Atletico Madrid Atletico M.",
+    "a": "Celta Vigo",
+    "s": 1804435200000
+   },
+   {
+    "r": 27,
+    "h": "Barcellona",
+    "a": "Betis Siviglia Betis S.",
+    "s": 1804435200000
+   },
+   {
+    "r": 27,
+    "h": "Deportivo La Coruna Deportivo L.",
+    "a": "Getafe",
+    "s": 1804435200000
+   },
+   {
+    "r": 27,
+    "h": "Elche",
+    "a": "Malaga",
+    "s": 1804435200000
+   },
+   {
+    "r": 27,
+    "h": "Espanyol",
+    "a": "Racing Santander Racing S.",
+    "s": 1804435200000
+   },
+   {
+    "r": 27,
+    "h": "Rayo Vallecano Rayo V.",
+    "a": "Osasuna",
+    "s": 1804435200000
+   },
+   {
+    "r": 27,
+    "h": "Siviglia",
+    "a": "Real Sociedad Real S.",
+    "s": 1804435200000
+   },
+   {
+    "r": 27,
+    "h": "Valencia",
+    "a": "Levante",
+    "s": 1804435200000
+   },
+   {
+    "r": 27,
+    "h": "Villarreal",
+    "a": "Real Madrid",
+    "s": 1804435200000
+   },
+   {
+    "r": 28,
+    "h": "Alaves",
+    "a": "Siviglia",
+    "s": 1805040000000
+   },
+   {
+    "r": 28,
+    "h": "Athletic Bilbao Athletic B.",
+    "a": "Valencia",
+    "s": 1805040000000
+   },
+   {
+    "r": 28,
+    "h": "Barcellona",
+    "a": "Deportivo La Coruna Deportivo L.",
+    "s": 1805040000000
+   },
+   {
+    "r": 28,
+    "h": "Betis Siviglia Betis S.",
+    "a": "Levante",
+    "s": 1805040000000
+   },
+   {
+    "r": 28,
+    "h": "Elche",
+    "a": "Villarreal",
+    "s": 1805040000000
+   },
+   {
+    "r": 28,
+    "h": "Getafe",
+    "a": "Real Sociedad Real S.",
+    "s": 1805040000000
+   },
+   {
+    "r": 28,
+    "h": "Malaga",
+    "a": "Rayo Vallecano Rayo V.",
+    "s": 1805040000000
+   },
+   {
+    "r": 28,
+    "h": "Osasuna",
+    "a": "Celta Vigo",
+    "s": 1805040000000
+   },
+   {
+    "r": 28,
+    "h": "Racing Santander Racing S.",
+    "a": "Atletico Madrid Atletico M.",
+    "s": 1805040000000
+   },
+   {
+    "r": 28,
+    "h": "Real Madrid",
+    "a": "Espanyol",
+    "s": 1805040000000
+   },
+   {
+    "r": 29,
+    "h": "Atletico Madrid Atletico M.",
+    "a": "Getafe",
+    "s": 1805644800000
+   },
+   {
+    "r": 29,
+    "h": "Celta Vigo",
+    "a": "Real Madrid",
+    "s": 1805644800000
+   },
+   {
+    "r": 29,
+    "h": "Espanyol",
+    "a": "Athletic Bilbao Athletic B.",
+    "s": 1805644800000
+   },
+   {
+    "r": 29,
+    "h": "Levante",
+    "a": "Osasuna",
+    "s": 1805644800000
+   },
+   {
+    "r": 29,
+    "h": "Racing Santander Racing S.",
+    "a": "Betis Siviglia Betis S.",
+    "s": 1805644800000
+   },
+   {
+    "r": 29,
+    "h": "Rayo Vallecano Rayo V.",
+    "a": "Barcellona",
+    "s": 1805644800000
+   },
+   {
+    "r": 29,
+    "h": "Real Sociedad Real S.",
+    "a": "Alaves",
+    "s": 1805644800000
+   },
+   {
+    "r": 29,
+    "h": "Siviglia",
+    "a": "Elche",
+    "s": 1805644800000
+   },
+   {
+    "r": 29,
+    "h": "Valencia",
+    "a": "Deportivo La Coruna Deportivo L.",
+    "s": 1805644800000
+   },
+   {
+    "r": 29,
+    "h": "Villarreal",
+    "a": "Malaga",
+    "s": 1805644800000
+   },
+   {
+    "r": 30,
+    "h": "Athletic Bilbao Athletic B.",
+    "a": "Racing Santander Racing S.",
+    "s": 1806850800000
+   },
+   {
+    "r": 30,
+    "h": "Barcellona",
+    "a": "Siviglia",
+    "s": 1806850800000
+   },
+   {
+    "r": 30,
+    "h": "Betis Siviglia Betis S.",
+    "a": "Celta Vigo",
+    "s": 1806850800000
+   },
+   {
+    "r": 30,
+    "h": "Deportivo La Coruna Deportivo L.",
+    "a": "Villarreal",
+    "s": 1806850800000
+   },
+   {
+    "r": 30,
+    "h": "Elche",
+    "a": "Alaves",
+    "s": 1806850800000
+   },
+   {
+    "r": 30,
+    "h": "Getafe",
+    "a": "Espanyol",
+    "s": 1806850800000
+   },
+   {
+    "r": 30,
+    "h": "Levante",
+    "a": "Rayo Vallecano Rayo V.",
+    "s": 1806850800000
+   },
+   {
+    "r": 30,
+    "h": "Malaga",
+    "a": "Osasuna",
+    "s": 1806850800000
+   },
+   {
+    "r": 30,
+    "h": "Real Madrid",
+    "a": "Atletico Madrid Atletico M.",
+    "s": 1806850800000
+   },
+   {
+    "r": 30,
+    "h": "Real Sociedad Real S.",
+    "a": "Valencia",
+    "s": 1806850800000
+   },
+   {
+    "r": 31,
+    "h": "Alaves",
+    "a": "Betis Siviglia Betis S.",
+    "s": 1807455600000
+   },
+   {
+    "r": 31,
+    "h": "Atletico Madrid Atletico M.",
+    "a": "Levante",
+    "s": 1807455600000
+   },
+   {
+    "r": 31,
+    "h": "Celta Vigo",
+    "a": "Elche",
+    "s": 1807455600000
+   },
+   {
+    "r": 31,
+    "h": "Espanyol",
+    "a": "Malaga",
+    "s": 1807455600000
+   },
+   {
+    "r": 31,
+    "h": "Osasuna",
+    "a": "Real Madrid",
+    "s": 1807455600000
+   },
+   {
+    "r": 31,
+    "h": "Racing Santander Racing S.",
+    "a": "Barcellona",
+    "s": 1807455600000
+   },
+   {
+    "r": 31,
+    "h": "Rayo Vallecano Rayo V.",
+    "a": "Real Sociedad Real S.",
+    "s": 1807455600000
+   },
+   {
+    "r": 31,
+    "h": "Siviglia",
+    "a": "Deportivo La Coruna Deportivo L.",
+    "s": 1807455600000
+   },
+   {
+    "r": 31,
+    "h": "Valencia",
+    "a": "Getafe",
+    "s": 1807455600000
+   },
+   {
+    "r": 31,
+    "h": "Villarreal",
+    "a": "Athletic Bilbao Athletic B.",
+    "s": 1807455600000
+   },
+   {
+    "r": 32,
+    "h": "Alaves",
+    "a": "Rayo Vallecano Rayo V.",
+    "s": 1808060400000
+   },
+   {
+    "r": 32,
+    "h": "Atletico Madrid Atletico M.",
+    "a": "Siviglia",
+    "s": 1808060400000
+   },
+   {
+    "r": 32,
+    "h": "Barcellona",
+    "a": "Espanyol",
+    "s": 1808060400000
+   },
+   {
+    "r": 32,
+    "h": "Betis Siviglia Betis S.",
+    "a": "Athletic Bilbao Athletic B.",
+    "s": 1808060400000
+   },
+   {
+    "r": 32,
+    "h": "Deportivo La Coruna Deportivo L.",
+    "a": "Celta Vigo",
+    "s": 1808060400000
+   },
+   {
+    "r": 32,
+    "h": "Elche",
+    "a": "Osasuna",
+    "s": 1808060400000
+   },
+   {
+    "r": 32,
+    "h": "Getafe",
+    "a": "Real Madrid",
+    "s": 1808060400000
+   },
+   {
+    "r": 32,
+    "h": "Levante",
+    "a": "Villarreal",
+    "s": 1808060400000
+   },
+   {
+    "r": 32,
+    "h": "Malaga",
+    "a": "Valencia",
+    "s": 1808060400000
+   },
+   {
+    "r": 32,
+    "h": "Real Sociedad Real S.",
+    "a": "Racing Santander Racing S.",
+    "s": 1808060400000
+   },
+   {
+    "r": 33,
+    "h": "Athletic Bilbao Athletic B.",
+    "a": "Deportivo La Coruna Deportivo L.",
+    "s": 1808319600000
+   },
+   {
+    "r": 33,
+    "h": "Celta Vigo",
+    "a": "Barcellona",
+    "s": 1808319600000
+   },
+   {
+    "r": 33,
+    "h": "Espanyol",
+    "a": "Real Sociedad Real S.",
+    "s": 1808319600000
+   },
+   {
+    "r": 33,
+    "h": "Getafe",
+    "a": "Betis Siviglia Betis S.",
+    "s": 1808319600000
+   },
+   {
+    "r": 33,
+    "h": "Osasuna",
+    "a": "Alaves",
+    "s": 1808319600000
+   },
+   {
+    "r": 33,
+    "h": "Racing Santander Racing S.",
+    "a": "Malaga",
+    "s": 1808319600000
+   },
+   {
+    "r": 33,
+    "h": "Real Madrid",
+    "a": "Elche",
+    "s": 1808319600000
+   },
+   {
+    "r": 33,
+    "h": "Siviglia",
+    "a": "Levante",
+    "s": 1808319600000
+   },
+   {
+    "r": 33,
+    "h": "Valencia",
+    "a": "Rayo Vallecano Rayo V.",
+    "s": 1808319600000
+   },
+   {
+    "r": 33,
+    "h": "Villarreal",
+    "a": "Atletico Madrid Atletico M.",
+    "s": 1808319600000
+   },
+   {
+    "r": 34,
+    "h": "Atletico Madrid Atletico M.",
+    "a": "Alaves",
+    "s": 1809270000000
+   },
+   {
+    "r": 34,
+    "h": "Barcellona",
+    "a": "Osasuna",
+    "s": 1809270000000
+   },
+   {
+    "r": 34,
+    "h": "Betis Siviglia Betis S.",
+    "a": "Valencia",
+    "s": 1809270000000
+   },
+   {
+    "r": 34,
+    "h": "Celta Vigo",
+    "a": "Siviglia",
+    "s": 1809270000000
+   },
+   {
+    "r": 34,
+    "h": "Deportivo La Coruna Deportivo L.",
+    "a": "Racing Santander Racing S.",
+    "s": 1809270000000
+   },
+   {
+    "r": 34,
+    "h": "Elche",
+    "a": "Espanyol",
+    "s": 1809270000000
+   },
+   {
+    "r": 34,
+    "h": "Levante",
+    "a": "Real Madrid",
+    "s": 1809270000000
+   },
+   {
+    "r": 34,
+    "h": "Malaga",
+    "a": "Getafe",
+    "s": 1809270000000
+   },
+   {
+    "r": 34,
+    "h": "Rayo Vallecano Rayo V.",
+    "a": "Villarreal",
+    "s": 1809270000000
+   },
+   {
+    "r": 34,
+    "h": "Real Sociedad Real S.",
+    "a": "Athletic Bilbao Athletic B.",
+    "s": 1809270000000
+   },
+   {
+    "r": 35,
+    "h": "Alaves",
+    "a": "Levante",
+    "s": 1809874800000
+   },
+   {
+    "r": 35,
+    "h": "Athletic Bilbao Athletic B.",
+    "a": "Malaga",
+    "s": 1809874800000
+   },
+   {
+    "r": 35,
+    "h": "Betis Siviglia Betis S.",
+    "a": "Espanyol",
+    "s": 1809874800000
+   },
+   {
+    "r": 35,
+    "h": "Getafe",
+    "a": "Elche",
+    "s": 1809874800000
+   },
+   {
+    "r": 35,
+    "h": "Osasuna",
+    "a": "Real Sociedad Real S.",
+    "s": 1809874800000
+   },
+   {
+    "r": 35,
+    "h": "Racing Santander Racing S.",
+    "a": "Siviglia",
+    "s": 1809874800000
+   },
+   {
+    "r": 35,
+    "h": "Rayo Vallecano Rayo V.",
+    "a": "Deportivo La Coruna Deportivo L.",
+    "s": 1809874800000
+   },
+   {
+    "r": 35,
+    "h": "Real Madrid",
+    "a": "Barcellona",
+    "s": 1809874800000
+   },
+   {
+    "r": 35,
+    "h": "Valencia",
+    "a": "Atletico Madrid Atletico M.",
+    "s": 1809874800000
+   },
+   {
+    "r": 35,
+    "h": "Villarreal",
+    "a": "Celta Vigo",
+    "s": 1809874800000
+   },
+   {
+    "r": 36,
+    "h": "Atletico Madrid Atletico M.",
+    "a": "Rayo Vallecano Rayo V.",
+    "s": 1810479600000
+   },
+   {
+    "r": 36,
+    "h": "Deportivo La Coruna Deportivo L.",
+    "a": "Alaves",
+    "s": 1810479600000
+   },
+   {
+    "r": 36,
+    "h": "Elche",
+    "a": "Athletic Bilbao Athletic B.",
+    "s": 1810479600000
+   },
+   {
+    "r": 36,
+    "h": "Espanyol",
+    "a": "Valencia",
+    "s": 1810479600000
+   },
+   {
+    "r": 36,
+    "h": "Levante",
+    "a": "Getafe",
+    "s": 1810479600000
+   },
+   {
+    "r": 36,
+    "h": "Malaga",
+    "a": "Celta Vigo",
+    "s": 1810479600000
+   },
+   {
+    "r": 36,
+    "h": "Osasuna",
+    "a": "Betis Siviglia Betis S.",
+    "s": 1810479600000
+   },
+   {
+    "r": 36,
+    "h": "Real Madrid",
+    "a": "Racing Santander Racing S.",
+    "s": 1810479600000
+   },
+   {
+    "r": 36,
+    "h": "Real Sociedad Real S.",
+    "a": "Barcellona",
+    "s": 1810479600000
+   },
+   {
+    "r": 36,
+    "h": "Siviglia",
+    "a": "Villarreal",
+    "s": 1810479600000
+   },
+   {
+    "r": 37,
+    "h": "Alaves",
+    "a": "Real Madrid",
+    "s": 1811084400000
+   },
+   {
+    "r": 37,
+    "h": "Atletico Madrid Atletico M.",
+    "a": "Athletic Bilbao Athletic B.",
+    "s": 1811084400000
+   },
+   {
+    "r": 37,
+    "h": "Barcellona",
+    "a": "Malaga",
+    "s": 1811084400000
+   },
+   {
+    "r": 37,
+    "h": "Celta Vigo",
+    "a": "Real Sociedad Real S.",
+    "s": 1811084400000
+   },
+   {
+    "r": 37,
+    "h": "Deportivo La Coruna Deportivo L.",
+    "a": "Espanyol",
+    "s": 1811084400000
+   },
+   {
+    "r": 37,
+    "h": "Racing Santander Racing S.",
+    "a": "Levante",
+    "s": 1811084400000
+   },
+   {
+    "r": 37,
+    "h": "Rayo Vallecano Rayo V.",
+    "a": "Betis Siviglia Betis S.",
+    "s": 1811084400000
+   },
+   {
+    "r": 37,
+    "h": "Siviglia",
+    "a": "Getafe",
+    "s": 1811084400000
+   },
+   {
+    "r": 37,
+    "h": "Valencia",
+    "a": "Elche",
+    "s": 1811084400000
+   },
+   {
+    "r": 37,
+    "h": "Villarreal",
+    "a": "Osasuna",
+    "s": 1811084400000
+   },
+   {
+    "r": 38,
+    "h": "Athletic Bilbao Athletic B.",
+    "a": "Rayo Vallecano Rayo V.",
+    "s": 1811689200000
+   },
+   {
+    "r": 38,
+    "h": "Betis Siviglia Betis S.",
+    "a": "Atletico Madrid Atletico M.",
+    "s": 1811689200000
+   },
+   {
+    "r": 38,
+    "h": "Elche",
+    "a": "Racing Santander Racing S.",
+    "s": 1811689200000
+   },
+   {
+    "r": 38,
+    "h": "Espanyol",
+    "a": "Alaves",
+    "s": 1811689200000
+   },
+   {
+    "r": 38,
+    "h": "Getafe",
+    "a": "Barcellona",
+    "s": 1811689200000
+   },
+   {
+    "r": 38,
+    "h": "Levante",
+    "a": "Celta Vigo",
+    "s": 1811689200000
+   },
+   {
+    "r": 38,
+    "h": "Malaga",
+    "a": "Siviglia",
+    "s": 1811689200000
+   },
+   {
+    "r": 38,
+    "h": "Osasuna",
+    "a": "Valencia",
+    "s": 1811689200000
+   },
+   {
+    "r": 38,
+    "h": "Real Madrid",
+    "a": "Deportivo La Coruna Deportivo L.",
+    "s": 1811689200000
+   },
+   {
+    "r": 38,
+    "h": "Real Sociedad Real S.",
+    "a": "Villarreal",
+    "s": 1811689200000
    }
   ]
  },
  "stato": {
   "A": "ok",
   "B": "ok",
-  "C": "ok"
+  "C": "ok",
+  "ES": "ok"
  },
  "sky": [
   {
@@ -2850,27 +4329,9 @@
  ],
  "sky_at": 1796511600000,
  "sport": {
-  "aggiornato": "2026-12-06T12:56:46+01:00",
+  "aggiornato": "2026-12-06T13:59:00+01:00",
   "stato": "ok",
   "eventi": [
-   {
-    "t": "Formula 2 e Formula 3: F2 - Abu Dhabi GP - Feature Race",
-    "c": "Motori",
-    "s": "Formula 2 e Formula 3",
-    "i": 1796549100000,
-    "d": 150,
-    "tv": []
-   },
-   {
-    "t": "Primavera 1: Milan-Genoa",
-    "c": "Calcio",
-    "s": "Primavera 1",
-    "i": 1796551200000,
-    "d": 150,
-    "tv": [
-     "Sportitalia"
-    ]
-   },
    {
     "t": "Serie A: Genoa vs Torino",
     "c": "Calcio",
@@ -2986,6 +4447,42 @@
     "d": 150,
     "tv": [
      "Sky Sport 256",
+     "SKY Go Italia",
+     "NOW TV"
+    ]
+   },
+   {
+    "t": "Serie C: Giana Erminio vs Novara",
+    "c": "Calcio",
+    "s": "Serie C",
+    "i": 1796563800000,
+    "d": 150,
+    "tv": [
+     "Sky Sport 255",
+     "SKY Go Italia",
+     "NOW TV"
+    ]
+   },
+   {
+    "t": "Serie C: Picerno vs Foggia",
+    "c": "Calcio",
+    "s": "Serie C",
+    "i": 1796563800000,
+    "d": 150,
+    "tv": [
+     "Sky Sport 253",
+     "SKY Go Italia",
+     "NOW TV"
+    ]
+   },
+   {
+    "t": "Serie C: Trento vs Renate",
+    "c": "Calcio",
+    "s": "Serie C",
+    "i": 1796563800000,
+    "d": 150,
+    "tv": [
+     "Sky Sport 254",
      "SKY Go Italia",
      "NOW TV"
     ]
@@ -3265,21 +4762,11 @@
     "t": "Serie B: Pisa vs Sampdoria",
     "c": "Calcio",
     "s": "Serie B",
-    "i": 1796661000000,
+    "i": 1796662800000,
     "d": 150,
     "tv": [
      "LAB Channel",
      "DAZN Italia"
-    ]
-   },
-   {
-    "t": "Serie B: Pisa vs Sampdoria",
-    "c": "Calcio",
-    "s": "Serie B",
-    "i": 1796662800000,
-    "d": 150,
-    "tv": [
-     "Fox Soccer Plus"
     ]
    },
    {
@@ -3298,7 +4785,7 @@
     "t": "Serie B: Calcio Padova vs Vicenza",
     "c": "Calcio",
     "s": "Serie B",
-    "i": 1796668200000,
+    "i": 1796670000000,
     "d": 150,
     "tv": [
      "LAB Channel",
@@ -3306,14 +4793,13 @@
     ]
    },
    {
-    "t": "Serie B: Calcio Padova vs Vicenza",
+    "t": "Serie B: Padova vs Lr Vicenza",
     "c": "Calcio",
     "s": "Serie B",
     "i": 1796670000000,
     "d": 150,
     "tv": [
-     "LAB Channel",
-     "DAZN Italia"
+     "Fox Soccer Plus"
     ]
    },
    {
@@ -3328,6 +4814,21 @@
     ]
    },
    {
+    "t": "Serie A: Fiorentina vs Cagliari",
+    "c": "Calcio",
+    "s": "Serie A",
+    "i": 1796672700000,
+    "d": 150,
+    "tv": [
+     "Sky Sport 251",
+     "Sky Sport Calcio",
+     "DAZN",
+     "DAZN Italia",
+     "SKY Go Italia",
+     "NOW TV"
+    ]
+   },
+   {
     "t": "Serie A: Venezia vs Sassuolo",
     "c": "Calcio",
     "s": "Serie A",
@@ -3336,17 +4837,6 @@
     "tv": [
      "DAZN Italia",
      "DAZN1"
-    ]
-   },
-   {
-    "t": "Serie B: Verona vs Palermo",
-    "c": "Calcio",
-    "s": "Serie B",
-    "i": 1796675400000,
-    "d": 150,
-    "tv": [
-     "LAB Channel",
-     "DAZN Italia"
     ]
    },
    {
@@ -3367,9 +4857,11 @@
     "i": 1796682600000,
     "d": 150,
     "tv": [
-     "TeleXitos",
-     "DAZN",
-     "Sky Sport Calcio"
+     "Sky Sport 251",
+     "Sky Sport Calcio",
+     "DAZN Italia",
+     "SKY Go Italia",
+     "NOW TV"
     ]
    },
    {
@@ -3642,6 +5134,27 @@
     ]
    },
    {
+    "t": "Serie B: Lr Vicenza vs Mantova",
+    "c": "Calcio",
+    "s": "Serie B",
+    "i": 1796788800000,
+    "d": 150,
+    "tv": [
+     "Fox Soccer Plus"
+    ]
+   },
+   {
+    "t": "Serie B: Vicenza vs Mantova",
+    "c": "Calcio",
+    "s": "Serie B",
+    "i": 1796788800000,
+    "d": 150,
+    "tv": [
+     "LAB Channel",
+     "DAZN Italia"
+    ]
+   },
+   {
     "t": "Eurocup: Lietkabelis-BC Roma",
     "c": "Basket",
     "s": "Eurocup",
@@ -3843,6 +5356,29 @@
     "d": 150,
     "tv": [
      "Sky"
+    ]
+   },
+   {
+    "t": "Serie B: Benevento vs Calcio Padova",
+    "c": "Calcio",
+    "s": "Serie B",
+    "i": 1796853600000,
+    "d": 150,
+    "tv": [
+     "LAB Channel",
+     "DAZN Italia"
+    ]
+   },
+   {
+    "t": "Serie B: Palermo vs Cremonese",
+    "c": "Calcio",
+    "s": "Serie B",
+    "i": 1796860800000,
+    "d": 150,
+    "tv": [
+     "Fox Soccer Plus",
+     "fuboTV",
+     "FOX One"
     ]
    },
    {
@@ -4183,16 +5719,6 @@
     ]
    },
    {
-    "t": "Serie A: Udinese-Frosinone",
-    "c": "Calcio",
-    "s": "Serie A",
-    "i": 1797018300000,
-    "d": 150,
-    "tv": [
-     "DAZN"
-    ]
-   },
-   {
     "t": "Serie A2: Caserta-Urania Milano",
     "c": "Basket",
     "s": "Serie A2",
@@ -4200,6 +5726,18 @@
     "d": 150,
     "tv": [
      "Rai Sport"
+    ]
+   },
+   {
+    "t": "Serie A: Udinese vs Frosinone",
+    "c": "Calcio",
+    "s": "Serie A",
+    "i": 1797028200000,
+    "d": 150,
+    "tv": [
+     "DAZN",
+     "DAZN Italia",
+     "DAZN1"
     ]
    },
    {
