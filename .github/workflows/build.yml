@@ -74,3 +74,8 @@ jobs:
           fi
           gh release create "$tag" pez8.apk "${target[@]}" --latest \
             --title "Build #$BUILD_NUMBER — $subject" --notes "$notes"
+
+      - name: Mantieni le ultime tre release APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/mantieni_release_apk.sh
