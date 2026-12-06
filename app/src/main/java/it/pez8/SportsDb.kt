@@ -26,11 +26,11 @@ import java.util.concurrent.Executors
 object SportsDb {
     private const val TAG = "SportsDb"   // diagnostica: Logcat, filtro "SportsDb"
     private val net = Executors.newCachedThreadPool()   // richieste di rete in parallelo (repo GitHub)
-    private val main = Handler(Looper.getMainLooper())
+    private val main by lazy { Handler(Looper.getMainLooper()) }
     private var app: Context? = null
 
     /** Stemmi trovati nel repo per una partita. */
-    private class Info(val home: String = "", val away: String = "", val league: String = "")
+    internal data class Info(val home: String = "", val away: String = "", val league: String = "")
 
     private val splitRe = Regex("""\s+(?:-|–|—|vs\.?|v)\s+""", RegexOption.IGNORE_CASE)
     private val timeRe = Regex("""\b\d{1,2}[:.]\d{2}\b""")
@@ -102,12 +102,15 @@ object SportsDb {
 
     private const val REPO = "https://raw.githubusercontent.com/fp-pez8/pez8-images/main/"
 
-    private class RepoTeam(val n: String, val file: String, val league: String, val name: String)
+    internal class RepoTeam(val name: String, val file: String, val league: String) {
+        val n = norm(name)
+        val laLigaName = if (file.startsWith("laliga/")) norm(LaLigaChannels.displayName(name)) else ""
+    }
     private class RepoData(val at: Long, val teams: List<RepoTeam>)
     @Volatile private var repo: RepoData? = null
     @Volatile private var repoFailAt = 0L
     private val repoLock = Any()
-    private val repoCache = ConcurrentHashMap<String, Info>()   // nome evento -> stemmi trovati
+    private val repoCache = ConcurrentHashMap<Pair<String, Boolean>, Info>() // nome evento e ambito LaLiga
 
     // Scarica index.json una volta (poi resta in memoria 15 minuti)
     private fun repoTeams(): List<RepoTeam> {
@@ -131,7 +134,7 @@ object SportsDb {
                     for (j in 0 until sq.length()) {
                         val t = sq.getJSONObject(j)
                         val f = t.optString("file", "")
-                        if (f.isNotEmpty()) list.add(RepoTeam(norm(t.optString("nome", "")), f, league, t.optString("nome", "")))
+                        if (f.isNotEmpty()) list.add(RepoTeam(t.optString("nome", ""), f, league))
                     }
                 }
                 repo = RepoData(System.currentTimeMillis(), list)
@@ -143,32 +146,36 @@ object SportsDb {
         }
     }
 
-    // Stemmi delle due squadre e logo del campionato, dal nome dell'evento (es. "Udinese - Lecce"); null se non li trova
-    private fun repoInfo(eventName: String): Info? {
-        repoCache[eventName]?.let { return it }
+    private fun repoInfo(eventName: String, isLaLiga: Boolean): Info? {
+        val key = eventName to isLaLiga
+        repoCache[key]?.let { return it }
+        return resolveBadges(eventName, isLaLiga, repoTeams())?.also { repoCache[key] = it }
+    }
+
+    // Le copertine di LaLiga non devono prendere stemmi omonimi dai campionati italiani.
+    internal fun resolveBadges(eventName: String, isLaLiga: Boolean, index: List<RepoTeam>): Info? {
         val (a, b) = teams(eventName) ?: return null
-        val list = repoTeams()
+        val list = if (isLaLiga) index.filter { it.file.startsWith("laliga/") } else index
         if (list.isEmpty()) return null
-        val na = norm(a)
-        val nb = norm(b)
-        val ca = list.filter { sc(it.n, na) > 0 }
-        val cb = list.filter { sc(it.n, nb) > 0 }
+        fun teamKey(team: String) = norm(if (isLaLiga) LaLigaChannels.displayName(team) else team)
+        fun score(team: RepoTeam, key: String) = sc(if (isLaLiga) team.laLigaName else team.n, key)
+        val na = teamKey(a)
+        val nb = teamKey(b)
+        val ca = list.filter { score(it, na) > 0 }
+        val cb = list.filter { score(it, nb) > 0 }
         var home: RepoTeam? = null
         var away: RepoTeam? = null
         var best = 0
         for (x in ca) for (y in cb) {
-            // meglio nome uguale (2) che parziale (1), e due squadre dello stesso campionato
-            val score = sc(x.n, na) + sc(y.n, nb) + (if (x.league == y.league) 3 else 0)
-            if (score > best) { best = score; home = x; away = y }
+            val pairScore = score(x, na) + score(y, nb) + (if (x.league == y.league) 3 else 0)
+            if (pairScore > best) { best = pairScore; home = x; away = y }
         }
         if (home == null && away == null) {
-            home = ca.maxByOrNull { sc(it.n, na) }
-            away = cb.maxByOrNull { sc(it.n, nb) }
+            home = ca.maxByOrNull { score(it, na) }
+            away = cb.maxByOrNull { score(it, nb) }
         }
         val league = (home ?: away)?.league ?: return null
-        val info = Info(home?.let { REPO + it.file } ?: "", away?.let { REPO + it.file } ?: "", REPO + league)
-        repoCache[eventName] = info
-        return info
+        return Info(home?.let { REPO + it.file } ?: "", away?.let { REPO + it.file } ?: "", league.takeIf { it.isNotEmpty() }?.let { REPO + it } ?: "")
     }
 
     /**
@@ -202,9 +209,9 @@ object SportsDb {
     }
 
     // Cerca gli stemmi su un altro thread e dà il risultato a [cb] sul thread principale
-    private fun repoBadges(eventName: String, cb: (Info?) -> Unit) {
+    private fun repoBadges(channel: Channel, cb: (Info?) -> Unit) {
         net.execute {
-            val r = try { repoInfo(eventName) } catch (_: Exception) { null }
+            val r = try { repoInfo(channel.name, channel.category == LiveFixtures.LALIGA_TITLE) } catch (_: Exception) { null }
             main.post { cb(r) }
         }
     }
@@ -255,8 +262,8 @@ object SportsDb {
 
     /** Scarica in anticipo gli stemmi degli eventi indicati. */
     fun prefetch(channels: List<Channel>) {
-        channels.distinctBy { it.name }.forEach { ch ->
-            repoBadges(ch.name) { r ->
+        channels.distinctBy { it.name to (it.category == LiveFixtures.LALIGA_TITLE) }.forEach { ch ->
+            repoBadges(ch) { r ->
                 if (r != null) {
                     warmBadge(r.home); warmBadge(r.away); warmBadge(r.league)
                 }
@@ -269,7 +276,7 @@ object SportsDb {
      * sul thread principale, se la card [iv] è ancora quella dell'evento [ch].
      */
     fun loadThumb(iv: ImageView, ch: Channel, onBadges: (String, String, String) -> Unit) {
-        repoBadges(ch.name) { r ->
+        repoBadges(ch) { r ->
             if (r != null && iv.tag == ch.url && (r.home.isNotEmpty() || r.away.isNotEmpty())) onBadges(r.home, r.away, r.league)
         }
     }
