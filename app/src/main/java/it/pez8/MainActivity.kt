@@ -3666,7 +3666,7 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun liveCard(ch: Channel): View {
+    private fun liveCard(ch: Channel, inset: Int): View {
         val badge = liveBadge()
         if (ch.start > 0) paintTag(badge, ch)   // orario dal sito della lega; senza orario resta LIVE
         // evento senza canale: url vuoto, quindi per logo e stemmi si usa una chiave tutta sua
@@ -3703,6 +3703,7 @@ class MainActivity : AppCompatActivity() {
         }
         val col = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
+            setPadding(inset, inset, inset, inset)
             addView(thumb, LinearLayout.LayoutParams(MATCH, coverHeight))
             addView(tv(ch.name, 14f, getColor(R.color.echo_events_text)).apply {
                 maxLines = 2
@@ -3714,6 +3715,8 @@ class MainActivity : AppCompatActivity() {
             radius = dp(16).toFloat()
             cardElevation = 0f
             preventCornerOverlap = false
+            // Solo la copertina va ritagliata: il bordo della card non deve tagliare il testo.
+            clipToOutline = false
             strokeWidth = 0
             setCardBackgroundColor(Color.TRANSPARENT)
             isClickable = true
@@ -3721,7 +3724,7 @@ class MainActivity : AppCompatActivity() {
             enableFocusRing()
             setOnClickListener { onChannelTap(ch) }
             addView(col, FrameLayout.LayoutParams(MATCH, WRAP))
-            layoutParams = LinearLayout.LayoutParams(coverWidth, WRAP)
+            layoutParams = LinearLayout.LayoutParams(coverWidth + 2 * inset, WRAP)
             liveCards.add(this to cardKey)
         }
     }
@@ -3751,9 +3754,11 @@ class MainActivity : AppCompatActivity() {
         val gen = ++liveBuildGen
         liveBox.removeAllViews()
         liveCards.clear()
+        val cardInset = dp(4)
+        val contentGutter = dp(24)
         cats.filter { it.channels.isNotEmpty() }.forEachIndexed { index, cat ->
             liveBox.addView(tv(cat.name, 20f, getColor(R.color.echo_events_text)).apply {
-                setPadding(dp(24), 0, dp(24), 0)
+                setPadding(contentGutter, 0, contentGutter, 0)
                 ViewCompat.setAccessibilityHeading(this, true)
             }, LinearLayout.LayoutParams(MATCH, WRAP).apply {
                 topMargin = dp(if (index == 0) 24 else 32)
@@ -3761,12 +3766,12 @@ class MainActivity : AppCompatActivity() {
             })
             val items = cat.channels
             val row = LinearLayout(this).apply {
-                setPadding(dp(24), 0, dp(24), 0)
+                // Il contenuto conserva lo stesso allineamento del titolo. Gli inset di due
+                // card adiacenti lasciano 8dp fra le immagini, senza un margine aggiuntivo.
+                setPadding(contentGutter - cardInset, 0, contentGutter - cardInset, 0)
             }
             fun addCard(position: Int) {
-                val card = liveCard(items[position])
-                if (position > 0) (card.layoutParams as LinearLayout.LayoutParams).leftMargin = dp(8)
-                row.addView(card)
+                row.addView(liveCard(items[position], cardInset))
             }
             val firstN = minOf(items.size, 5)
             for (k in 0 until firstN) addCard(k)
