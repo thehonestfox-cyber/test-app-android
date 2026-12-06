@@ -87,6 +87,7 @@ import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
 import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy
 import androidx.media3.extractor.DefaultExtractorsFactory
 import androidx.media3.ui.PlayerView
+import androidx.recyclerview.widget.DefaultItemAnimator
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.appbar.AppBarLayout
@@ -3079,10 +3080,7 @@ class MainActivity : AppCompatActivity() {
         chipsKey = null
         chipScroll = layoutInflater.inflate(R.layout.view_filter_chips, null) as HorizontalScrollView
         chipGroup = chipScroll.findViewById(R.id.buttonGroup)
-        chipAdapter = CategoryChipAdapter(this) { cat ->
-            selectedCategory = cat
-            applyFilter()
-        }
+        chipAdapter = CategoryChipAdapter(this, ::selectCategory)
         chipList = RecyclerView(this).apply {
             layoutManager = LinearLayoutManager(context, LinearLayoutManager.HORIZONTAL, false)
             adapter = chipAdapter
@@ -3119,7 +3117,13 @@ class MainActivity : AppCompatActivity() {
             setItemViewCacheSize(12)
             recycledViewPool.setMaxRecycledViews(1, 24)   // righe canale riusate: meno creazioni durante lo scorrimento
             isNestedScrollingEnabled = false
-            itemAnimator = null   // niente animazioni di cambio: il focus resta sulla riga e la lista è più leggera
+            itemAnimator = DefaultItemAnimator().apply {
+                // Echo: dissolvenza per entrata/uscita e ricomposizione verticale delle righe comuni.
+                addDuration = 120L
+                removeDuration = 120L
+                moveDuration = 250L
+                supportsChangeAnimations = false // il canale in riproduzione si evidenzia senza lampeggiare
+            }
             scrollbar()
             clipToPadding = false
             setPadding(dp(16), 0, dp(16), dp(16))
@@ -4153,16 +4157,12 @@ class MainActivity : AppCompatActivity() {
             b.text = item.label
             b.isChecked = cat == selectedCategory
             b.setOnClickListener {
-                if (cat == selectedCategory) {
-                    b.isChecked = true
-                    return@setOnClickListener
-                }
-                selectedCategory = cat
+                if (cat == selectedCategory) return@setOnClickListener
                 chipsKey = null
                 buttons.forEach { (btn, other) -> btn.isChecked = other == cat }
                 val targetX = (b.left - (chipScroll.width - b.width) / 2).coerceAtLeast(0)
                 chipScroll.smoothScrollTo(targetX, 0)
-                applyFilter()
+                selectCategory(cat)
             }
             buttons += b to cat
         }
@@ -4244,6 +4244,13 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun selectCategory(cat: String?) {
+        if (cat == selectedCategory) return
+        selectedCategory = cat
+        ui.removeCallbacks(filterRun) // il nuovo filtro usa già l'ultima query
+        applyFilter(animateCategoryChange = true)
+    }
+
     private val filterRun = Runnable { applyFilter() }
 
     private var filterGen = 0
@@ -4255,13 +4262,17 @@ class MainActivity : AppCompatActivity() {
     }
 
     // Filtro + raggruppamento per categoria: con migliaia di canali usa i bucket precalcolati in background
-    private fun applyFilter() {
+    private fun applyFilter(animateCategoryChange: Boolean = false) {
+        fun submit(rows: List<ChannelAdapter.Row>, index: Map<String, Int>) {
+            if (animateCategoryChange) channelList.itemAnimator?.endAnimations()
+            channelAdapter.submit(rows, index, animateCategoryChange)
+        }
         val gen = ++filterGen
         val cat = selectedCategory
         val q = query.trim()
         // Caso più comune ("Tutti" senza ricerca): riusa istantaneamente la lista già pronta
         if (cat == null && q.isEmpty() && defaultRows.isNotEmpty()) {
-            channelAdapter.submit(defaultRows, defaultUrlIndex)
+            submit(defaultRows, defaultUrlIndex)
             return
         }
         val source = if (cat != null) (channelsByCat[cat] ?: emptyList()) else allChannels
@@ -4293,7 +4304,7 @@ class MainActivity : AppCompatActivity() {
         }
         if (source.size <= 300) {
             val res = work() ?: return
-            channelAdapter.submit(res.first, res.second)
+            submit(res.first, res.second)
             return
         }
         try {
@@ -4301,12 +4312,12 @@ class MainActivity : AppCompatActivity() {
                 if (gen != filterGen) return@execute
                 val res = try { work() } catch (_: Throwable) { return@execute } ?: return@execute
                 runOnUiThread {
-                    if (gen == filterGen && !isFinishing && !isDestroyed) channelAdapter.submit(res.first, res.second)
+                    if (gen == filterGen && !isFinishing && !isDestroyed) submit(res.first, res.second)
                 }
             }
         } catch (_: Exception) {
             val res = work() ?: return
-            channelAdapter.submit(res.first, res.second)
+            submit(res.first, res.second)
         }
     }
 

@@ -7,4 +7,4 @@
     android:checkable="true"
     android:checked="false"
     android:minWidth="0dp"
-    app:toggleCheckedStateOnClick="true" />
+    app:toggleCheckedStateOnClick="false" />

@@ -119,12 +119,40 @@ class ChannelAdapter(
     private val cOnSurfVar by lazy { col(MR.attr.colorOnSurfaceVariant) }
     private val cOnSec by lazy { col(MR.attr.colorOnSecondaryContainer) }
 
-    fun submit(r: List<Row>, prebuiltIndex: Map<String, Int>? = null) {
-        if (r === rows || (r.size == rows.size && r.size <= 500 && r == rows)) return
+    fun submit(r: List<Row>, prebuiltIndex: Map<String, Int>? = null, animateCategoryChange: Boolean = false) {
+        val previous = rows
+        if (r === previous || (r.size == previous.size && r.size <= 500 && r == previous)) return
         rows = r
         urlIndex = prebuiltIndex
         selectedPos = selectedUrl?.let { findPos(it) } ?: -1
-        notifyDataSetChanged()
+        if (!animateCategoryChange) {
+            notifyDataSetChanged()
+            return
+        }
+
+        // Un filtro di categoria conserva al massimo un blocco contiguo di canali.
+        // Notifiche a intervalli (niente diff quadratico sui cambi di playlist molto grandi).
+        val sharedCount = minOf(previous.size, r.size)
+        val from = if (previous.size <= r.size) 0 else categoryBlockStart(previous, r)
+        val to = if (r.size < previous.size) 0 else categoryBlockStart(r, previous)
+        if (sharedCount == 0 || from < 0 || to < 0) {
+            if (previous.isNotEmpty()) notifyItemRangeRemoved(0, previous.size)
+            if (r.isNotEmpty()) notifyItemRangeInserted(0, r.size)
+            return
+        }
+        val removedAfter = previous.size - from - sharedCount
+        if (removedAfter > 0) notifyItemRangeRemoved(from + sharedCount, removedAfter)
+        if (from > 0) notifyItemRangeRemoved(0, from)
+        if (to > 0) notifyItemRangeInserted(0, to)
+        val insertedAfter = r.size - to - sharedCount
+        if (insertedAfter > 0) notifyItemRangeInserted(to + sharedCount, insertedAfter)
+    }
+
+    private fun categoryBlockStart(list: List<Row>, block: List<Row>): Int {
+        val header = block.firstOrNull() as? Row.Header ?: return -1
+        val start = list.indexOf(header)
+        if (start < 0 || list.size - start < block.size) return -1
+        return if (list.subList(start, start + block.size) == block) start else -1
     }
 
     private fun findPos(url: String): Int {
