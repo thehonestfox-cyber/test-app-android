@@ -2,5 +2,5 @@
 <selector xmlns:android="http://schemas.android.com/apk/res/android">
     <!-- Il telecomando ha già il suo fondo grigio; il ripple è solo per il tocco. -->
     <item android:state_focused="true" android:color="@android:color/transparent" />
-    <item android:color="@color/echo_touch_ripple_tint" />
+    <item android:color="@color/echo_event_ripple_tint" />
 </selector>

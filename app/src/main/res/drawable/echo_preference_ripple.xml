@@ -1,6 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- Come selectableItemBackground: l'onda si ferma ai bordi della riga. -->
-<ripple xmlns:android="http://schemas.android.com/apk/res/android"
-    android:color="@color/echo_touch_ripple">
-    <item android:id="@android:id/mask" android:drawable="@android:color/white" />
-</ripple>
