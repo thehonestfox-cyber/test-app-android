@@ -12,4 +12,7 @@
     <color name="echo_events_text">#CECED9</color>
     <color name="echo_events_secondary">#9696A1</color>
     <color name="echo_events_glow">#7885AA</color>
+
+    <color name="echo_home_retry_fill">#9096AC</color>
+    <color name="echo_home_retry_text">#181C26</color>
 </resources>

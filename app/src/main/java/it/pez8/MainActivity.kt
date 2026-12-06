@@ -10,6 +10,9 @@ import android.content.pm.PackageManager
 import android.content.Intent
 import android.content.res.ColorStateList
 import android.content.res.Configuration
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
 import android.net.Uri
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -202,6 +205,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var homeView: View
     private lateinit var homeContent: LinearLayout
     private lateinit var homeCards: LinearLayout
+    private lateinit var homeOffline: View
     private var lastSystemInsets: androidx.core.graphics.Insets = androidx.core.graphics.Insets.NONE
     private lateinit var completaHubView: View
     private lateinit var completaHubList: LinearLayout
@@ -772,6 +776,18 @@ class MainActivity : AppCompatActivity() {
             addView(header, LinearLayout.LayoutParams(MATCH, WRAP).apply {
                 setMargins(-gutter, 0, -gutter, headerGap)
             })
+            homeOffline = layoutInflater.inflate(R.layout.view_home_offline, this, false).apply {
+                findViewById<MaterialButton>(R.id.homeOfflineRetry).apply {
+                    ring(24)
+                    setOnClickListener {
+                        if (!updateHomeConnection()) toast(getString(R.string.home_offline_message))
+                    }
+                }
+            }
+            addView(homeOffline, LinearLayout.LayoutParams(MATCH, WRAP).apply {
+                topMargin = dp(40)
+                bottomMargin = dp(16)
+            })
             addView(cards, LinearLayout.LayoutParams(MATCH, WRAP, 1f))
         }
         homeContent = content
@@ -809,7 +825,39 @@ class MainActivity : AppCompatActivity() {
             addView(homeScroll, FrameLayout.LayoutParams(MATCH, MATCH))
             addView(topOutline, FrameLayout.LayoutParams(MATCH, WRAP, Gravity.TOP))
         }
+        updateHomeConnection(refreshOnReconnect = false)
         refreshHome()
+    }
+
+    private val connectivity by lazy { getSystemService(ConnectivityManager::class.java) }
+    private var observingConnection = false
+    private val updateConnection = Runnable {
+        if (observingConnection) updateHomeConnection()
+    }
+    private val homeNetworkCallback = object : ConnectivityManager.NetworkCallback() {
+        override fun onAvailable(network: Network) = scheduleConnectionCheck()
+        override fun onLost(network: Network) = scheduleConnectionCheck()
+        override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) = scheduleConnectionCheck()
+    }
+
+    private fun scheduleConnectionCheck() {
+        // Evita di mostrare l’avviso per un istante nel passaggio da Wi-Fi a rete mobile.
+        ui.removeCallbacks(updateConnection)
+        ui.postDelayed(updateConnection, 400L)
+    }
+
+    private fun updateHomeConnection(refreshOnReconnect: Boolean = true): Boolean {
+        val connected = connectivity?.let { manager ->
+            manager.activeNetwork?.let(manager::getNetworkCapabilities)
+                ?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true
+        } ?: true
+        if (!::homeOffline.isInitialized) return connected
+        val wasOffline = homeOffline.visibility == View.VISIBLE
+        val restoreFocus = connected && wasOffline && homeOffline.hasFocus() && currentView === homeView
+        homeOffline.visibility = if (connected) View.GONE else View.VISIBLE
+        if (connected && wasOffline && refreshOnReconnect) refreshHome()
+        if (restoreFocus) homeCards.getChildAt(0)?.requestFocus()
+        return connected
     }
 
     // Le card della home: le sezioni create dall'admin, poi Completa e Impostazioni
@@ -3669,7 +3717,8 @@ class MainActivity : AppCompatActivity() {
         val cardKey = if (ch.url.isEmpty()) "evento:" + ch.name else ch.url
         val key = if (ch.url.isEmpty()) ch.copy(url = cardKey) else ch
         var badgesRow: View? = null
-        val coverSize = dp(128)
+        val coverWidth = dp(220)
+        val coverHeight = dp(124)
         val thumb = FrameLayout(this).apply {
             background = GradientDrawable().apply {
                 cornerRadius = dp(16).toFloat()
@@ -3678,14 +3727,14 @@ class MainActivity : AppCompatActivity() {
             clipToOutline = true
             val logo = ImageView(context).apply {
                 scaleType = ImageView.ScaleType.FIT_CENTER
-                setPadding(dp(16), dp(16), dp(16), dp(16))
+                setPadding(dp(24), dp(16), dp(24), dp(16))
                 importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
             }
             addView(logo, FrameLayout.LayoutParams(MATCH, MATCH))
             loadChannelLogo(logo, key)
             SportsDb.loadThumb(logo, key) { home, away, league ->
                 if (badgesRow == null) {
-                    val v = MatchThumb.build(context, home, away, league, ch.name, cornerRadiusDp = 0, compact = true)
+                    val v = MatchThumb.build(context, home, away, league, ch.name, cornerRadiusDp = 0)
                     badgesRow = v
                     addView(v, 1, FrameLayout.LayoutParams(MATCH, MATCH))
                 }
@@ -3698,7 +3747,7 @@ class MainActivity : AppCompatActivity() {
         }
         val col = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            addView(thumb, LinearLayout.LayoutParams(MATCH, coverSize))
+            addView(thumb, LinearLayout.LayoutParams(MATCH, coverHeight))
             addView(tv(ch.name, 14f, getColor(R.color.echo_events_text)).apply {
                 maxLines = 2
                 ellipsize = TextUtils.TruncateAt.END
@@ -3719,7 +3768,7 @@ class MainActivity : AppCompatActivity() {
             enableFocusRing()
             setOnClickListener { onChannelTap(ch) }
             addView(col, FrameLayout.LayoutParams(MATCH, WRAP))
-            layoutParams = LinearLayout.LayoutParams(coverSize, WRAP)
+            layoutParams = LinearLayout.LayoutParams(coverWidth, WRAP)
             liveCards.add(this to cardKey)
         }
     }
@@ -6659,6 +6708,11 @@ class MainActivity : AppCompatActivity() {
 
     override fun onStart() {
         super.onStart()
+        connectivity?.let { manager ->
+            manager.registerDefaultNetworkCallback(homeNetworkCallback)
+            observingConnection = true
+        }
+        updateHomeConnection()
         syncSystemBarsChrome()
         if (resumeAfterStop && currentUrl.isNotEmpty()) {
             resumeAfterStop = false
@@ -6674,6 +6728,11 @@ class MainActivity : AppCompatActivity() {
 
     override fun onStop() {
         super.onStop()
+        if (observingConnection) {
+            observingConnection = false
+            connectivity?.unregisterNetworkCallback(homeNetworkCallback)
+        }
+        ui.removeCallbacks(updateConnection)
         // In Picture-in-Picture Android mantiene l'activity in stato PAUSED (non STARTED), ma su diverse ROM
         // (Samsung One UI, Xiaomi, transizioni tastiera/split) può invocare onStop transitori mentre la finestra
         // PiP è ancora attiva: non fermare né riavviare mai il player finché il PiP è aperto (evita salti di 5s!).

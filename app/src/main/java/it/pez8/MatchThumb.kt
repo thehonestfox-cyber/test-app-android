@@ -26,7 +26,6 @@ object MatchThumb {
         league: String,
         eventName: String,
         cornerRadiusDp: Int = 12,
-        compact: Boolean = false,
         onImageReady: (() -> Unit)? = null
     ): View {
         val density = ctx.resources.displayMetrics.density
@@ -52,8 +51,7 @@ object MatchThumb {
         // stemmi
         fun badge(url: String): ImageView = ImageView(ctx).apply {
             scaleType = ImageView.ScaleType.FIT_CENTER
-            val inset = dp(if (compact) 6 else 14)
-            setPadding(inset, inset, inset, inset)
+            setPadding(dp(14), dp(14), dp(14), dp(14))
             if (url.isNotEmpty()) SportsDb.loadBadge(this, url, onImageReady)
         }
 
@@ -64,19 +62,17 @@ object MatchThumb {
             if (league.isNotEmpty()) {
                 val box = FrameLayout(ctx).apply {
                     background = GradientDrawable().apply {
-                        cornerRadius = dp(if (compact) 6 else 10).toFloat()
+                        cornerRadius = dp(10).toFloat()
                         setColor(0xF2FFFFFF.toInt())
                     }
                     val lg = ImageView(ctx).apply {
                         scaleType = ImageView.ScaleType.FIT_CENTER
-                        val inset = dp(if (compact) 3 else 6)
-                        setPadding(inset, inset, inset, inset)
+                        setPadding(dp(6), dp(6), dp(6), dp(6))
                     }
                     SportsDb.loadBadge(lg, league, onImageReady)
                     addView(lg, FrameLayout.LayoutParams(MATCH, MATCH))
                 }
-                val size = dp(if (compact) 28 else 48)
-                addView(box, LinearLayout.LayoutParams(size, size))
+                addView(box, LinearLayout.LayoutParams(dp(48), dp(48)))
             }
             addView(badge(away), LinearLayout.LayoutParams(0, MATCH, 1f))
         }
