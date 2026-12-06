@@ -1142,9 +1142,7 @@ class MainActivity : AppCompatActivity() {
         }
         page.findViewById<CollapsingToolbarLayout>(R.id.settingsCollapsingToolbar).title = "Eventi"
         bindEventHeader(page, hero) { goHome() }
-        page.background = if (bgGradientOn()) {
-            EchoHomeGradient.createFlag(this, bg, R.drawable.bg_event_countries)
-        } else ColorDrawable(bg)
+        page.background = EchoHomeGradient.create(this, bg, getColor(R.color.pez_home_glow))
         page.findViewById<LinearLayout>(R.id.settingsList).apply {
             setPadding(dp(24), dp(24), dp(24), dp(24))
             EventCountry.entries.forEachIndexed { index, country ->
