@@ -20,4 +20,4 @@ jobs:
         with:
           gradle-version: '8.13'
       - name: Compila APK senza pubblicare una release
-        run: gradle assembleRelease --no-daemon
+        run: gradle testDebugUnitTest assembleRelease --no-daemon

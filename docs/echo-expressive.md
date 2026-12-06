@@ -54,3 +54,9 @@ I due screenshot delle 14:56/14:57 confrontano il cerchio di feedback, non le di
 Nel video della Libreria, la barra resta fissa: il pulsante selezionato cambia forma, le righe rimosse/inserite sfumano e le righe comuni scorrono verso la nuova posizione. Nell’APK, `item_tab` usa `Widget.Material3Expressive.Button` in `item_tab_container` (`MaterialButtonGroup`), e `fragment_library` usa il `RecyclerView` con l’animatore predefinito (`120 ms` per aggiunte/rimozioni, `250 ms` per spostamenti). PEZ8 conserva il gruppo e aggiorna lo stato selezionato una sola volta per tocco; la lista canali usa notifiche per intervalli solo quando si cambia categoria, lasciando ferme la barra e la ricerca. La lista lunga di categorie rimane riciclata.
 
 L’`item_tab` di Echo eredita `m3_button_ripple_color_selector` da `Widget.Material3.Button`: il ripple è mascherato dalla sagoma Material, anche nel passaggio fra pillola e rettangolo arrotondato. In PEZ8 il tocco usa la stessa maschera nativa (anche nelle categorie riciclate), senza un livello grigio ad angoli fissi. Il focus del telecomando resta grigio e segue la sagoma selezionata o non selezionata.
+
+## Eventi per paese
+
+La scheda Eventi apre un selettore a pagina intera come Completa: un riquadro per riga, palette grigia delle Impostazioni e sfondo giallo della Home anche dietro la barra di sistema. Italia riusa la sezione condivisa e le categorie Serie A/B/C; Spagna usa la stessa galleria con LaLiga. Il tasto Indietro torna dalla galleria al selettore, poi alla Home.
+
+LaLiga legge [il calendario spagnolo di OpenFootball](https://github.com/openfootball/football.json) per la stagione corrente, conserva le partite in cache e non cambia la fonte delle serie italiane. Le partite con la sola data mostrano «Orario da definire» anziché un'ora fittizia o lo stato LIVE. Gli eventuali flussi dipendono dai canali già disponibili nell’app.

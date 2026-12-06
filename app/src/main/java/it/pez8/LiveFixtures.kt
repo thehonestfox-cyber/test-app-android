@@ -7,6 +7,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
+import java.time.LocalDate
 
 /**
  * Eventi live creati da soli, giornata per giornata. I siti non si leggono piu' nell'app: un job di GitHub Actions
@@ -44,7 +45,9 @@ object LiveFixtures {
 
     private var prefs: SharedPreferences? = null
     private val lastFetch = HashMap<String, Long>()
-    private val memory = HashMap<String, List<Fixture>>()
+    private val memory = java.util.concurrent.ConcurrentHashMap<String, List<Fixture>>()
+    private val laLigaLock = Any()
+    private var lastLaLigaFetch = 0L
     private var sky: List<SkyMatch>? = null
 
     /** Cosa e' successo all'ultimo aggiornamento di ogni campionato (si vede nell'Admin quando non ci sono eventi). */
@@ -55,13 +58,14 @@ object LiveFixtures {
         MandraCalendar.init(ctx)   // il calendario multisport arriva dallo stesso file (eventi.json, chiave "sport")
     }
 
-    /** "A", "B" o "C" se la categoria e' una di quelle automatiche, altrimenti null. */
+    /** ID del campionato se la categoria è automatica, altrimenti null. */
     fun leagueOf(categoryName: String): String? {
         val n = FixtureParsers.fold(categoryName)
         return when {
             Regex("""\bserie\s*a\b""").containsMatchIn(n) -> "A"
             Regex("""\bserie\s*b(kt)?\b""").containsMatchIn(n) -> "B"
             Regex("""\bserie\s*c\b""").containsMatchIn(n) -> "C"
+            n.trim() in setOf("laliga", "la liga") -> LaLigaCalendar.LEAGUE
             else -> null
         }
     }
@@ -142,7 +146,9 @@ object LiveFixtures {
 
     private fun toJson(l: List<Fixture>) = JSONArray().also { arr ->
         l.forEach {
-            arr.put(JSONObject().put("r", it.round).put("h", it.home).put("a", it.away).put("s", it.start))
+            arr.put(JSONObject().put("r", it.round).put("h", it.home).put("a", it.away).put("s", it.start).apply {
+                if (!it.kickoffKnown) put("kickoffKnown", false)
+            })
         }
     }
 
@@ -152,13 +158,13 @@ object LiveFixtures {
             val arr = JSONArray(prefs?.getString("fx_$league", null) ?: "[]")
             (0 until arr.length()).map {
                 val o = arr.getJSONObject(it)
-                Fixture(league, o.optInt("r", 0), o.getString("h"), o.getString("a"), o.getLong("s"))
+                Fixture(league, o.optInt("r", 0), o.getString("h"), o.getString("a"), o.getLong("s"),
+                    o.optBoolean("kickoffKnown", true))
             }
         } catch (_: Exception) {
             emptyList()
         }
-        memory[league] = l
-        return l
+        return memory.putIfAbsent(league, l) ?: l
     }
 
     private fun key(f: Fixture) = "${FixtureParsers.fold(f.home)}|${FixtureParsers.fold(f.away)}|${f.round}"
@@ -199,6 +205,25 @@ object LiveFixtures {
             }
         }
         return current()
+    }
+
+    /** LaLiga si aggiorna separatamente: un problema con il feed spagnolo non rallenta l’Italia. */
+    fun refreshLaLiga(): Unit = synchronized(laLigaLock) {
+        val now = System.currentTimeMillis()
+        if (now - lastLaLigaFetch < REFRESH_MS) return@synchronized
+        val league = LaLigaCalendar.LEAGUE
+        val parsed = runCatching {
+            val text = http(LaLigaCalendar.url(LocalDate.now(LaLigaCalendar.zone)))
+            if (text == null) emptyList() else LaLigaCalendar.parse(JSONObject(text))
+        }.getOrDefault(emptyList())
+        if (parsed.isNotEmpty()) {
+            store(league, parsed)
+            lastLaLigaFetch = System.currentTimeMillis()
+            diag[league] = "OpenFootball: ${parsed.size} partite"
+        } else {
+            lastLaLigaFetch = System.currentTimeMillis() - REFRESH_MS + 30_000L
+            diag[league] = "Calendario LaLiga non disponibile"
+        }
     }
 
     /** Mette nel ricordo dell'app le partite, la guida Sky e il calendario multisport letti dal file. */
@@ -243,7 +268,7 @@ object LiveFixtures {
     /** Le partite della giornata in corso, da quanto e' gia' stato scaricato/ricordato (nessuna rete). */
     fun current(): Map<String, List<Fixture>> {
         val now = System.currentTimeMillis()
-        return listOf("A", "B", "C").associateWith { FixtureParsers.pickCurrent(stored(it), now) }
+        return listOf("A", "B", "C", LaLigaCalendar.LEAGUE).associateWith { FixtureParsers.pickCurrent(stored(it), now) }
     }
 
     // ---- guida Sky alla Serie C: su quale canale Sky si vede ogni partita ----
@@ -478,8 +503,9 @@ object LiveFixtures {
             val allUrls = candidates.flatMap { listOf(it.url) + it.fallbacks }.filter { it.isNotEmpty() }.distinct()
             val ch = candidates.firstOrNull()
             // nomi ESATTAMENTE come nel repo degli stemmi (pez8-images); se la squadra non c'e' resta il nome della fonte
-            val home = SportsDb.canonicalName(f.home, league) ?: f.home
-            val away = SportsDb.canonicalName(f.away, league) ?: f.away
+            val isSpain = league == LaLigaCalendar.LEAGUE
+            val home = if (isSpain) f.home else SportsDb.canonicalName(f.home, league) ?: f.home
+            val away = if (isSpain) f.away else SportsDb.canonicalName(f.away, league) ?: f.away
             val name = "$home - $away"
             val base = Channel(
                 name = name,
@@ -489,7 +515,8 @@ object LiveFixtures {
                 url = allUrls.firstOrNull() ?: "",
                 logos = ch?.logos ?: emptyList(),
                 start = f.start,
-                end = f.start + FixtureParsers.FINISH_MS,
+                end = f.endEstimate(),
+                kickoffKnown = f.kickoffKnown,
                 evKey = key(f),
                 fallbacks = allUrls.drop(1)
             )

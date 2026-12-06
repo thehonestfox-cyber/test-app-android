@@ -1,17 +1,25 @@
 package it.pez8
 
 import java.text.Normalizer
+import java.time.Instant
 import java.time.ZoneId
 
-/** Una partita presa dai siti ufficiali delle leghe. [start] = inizio in millisecondi; [round] = giornata (0 = non nota). */
-data class Fixture(val league: String, val round: Int, val home: String, val away: String, val start: Long)
+/** Una partita di campionato; senza orario [start] è l'inizio della data in calendario. */
+data class Fixture(
+    val league: String, val round: Int, val home: String, val away: String, val start: Long,
+    val kickoffKnown: Boolean = true
+) {
+    fun endEstimate(): Long = if (kickoffKnown) start + FixtureParsers.FINISH_MS
+        else Instant.ofEpochMilli(start).atZone(LaLigaCalendar.zone).toLocalDate()
+            .plusDays(1).atStartOfDay(LaLigaCalendar.zone).toInstant().toEpochMilli()
+}
 
 /** Una riga della guida Sky alla Serie C: "LIVORNO-GROSSETO" e i canali Sky dove si vede (es. "Sky Sport Arena", "Sky Sport 251"). */
 data class SkyMatch(val teams: String, val channels: List<String>)
 
 /**
- * Le partite non si leggono piu' dai siti nell'app: le legge scripts/aggiorna_eventi.py su GitHub Actions e
- * l'app scarica eventi.json (vedi [LiveFixtures]). Qui restano solo i nomi e la scelta della giornata in corso.
+ * Calendari italiani da eventi.json e LaLiga da OpenFootball (vedi [LiveFixtures]).
+ * Qui restano la normalizzazione dei nomi e la scelta della giornata in corso.
  */
 object FixtureParsers {
     val ROME: ZoneId = ZoneId.of("Europe/Rome")
@@ -45,12 +53,12 @@ object FixtureParsers {
         if (all.isEmpty()) return emptyList()
         val byRound = all.filter { it.round > 0 }.groupBy { it.round }
         if (byRound.isEmpty()) {
-            return all.filter { it.start + FINISH_MS > now - 12 * 3_600_000L && it.start < now + 7 * 86_400_000L }
+            return all.filter { it.endEstimate() > now - 12 * 3_600_000L && it.start < now + 7 * 86_400_000L }
                 .sortedBy { it.start }
         }
         val candidates = byRound.filter { it.value.size >= 2 }.ifEmpty { byRound }
         val main = candidates.entries
-            .filter { e -> e.value.any { it.start + FINISH_MS > now } }
+            .filter { e -> e.value.any { it.endEstimate() > now } }
             .minByOrNull { e -> e.value.minOf { it.start } }
         if (main == null) {
             val last = candidates.entries.maxByOrNull { e -> e.value.maxOf { it.start } } ?: return emptyList()

@@ -204,6 +204,14 @@ class MainActivity : AppCompatActivity() {
     private lateinit var homeContent: LinearLayout
     private lateinit var homeCards: LinearLayout
     private var lastSystemInsets: androidx.core.graphics.Insets = androidx.core.graphics.Insets.NONE
+    private val eventsSectionId = "mvv6mq10" // ID della sezione Eventi condivisa (Serie A/B/C)
+    private enum class EventCountry(val label: String, val subtitle: String) {
+        ITALY("Italia", "Serie A · Serie B · Serie C"),
+        SPAIN("Spagna", LaLigaCalendar.TITLE)
+    }
+    private lateinit var eventsHubView: View
+    private var eventCountry: EventCountry? = null
+
     private lateinit var completaHubView: View
     private lateinit var completaHubList: LinearLayout
     private lateinit var userView: LinearLayout
@@ -339,6 +347,7 @@ class MainActivity : AppCompatActivity() {
         setupPlayer()
         buildHome()
         buildCompletaHub()
+        buildEventsHub()
         buildUser()
         buildAdmin()
         // Se l'activity viene ricreata (es. cambio tema deciso dal sistema) torni dove eri:
@@ -351,11 +360,15 @@ class MainActivity : AppCompatActivity() {
                 showAdmin(resetEditing = false, dir = NavDir.NONE)
             }
             saved != null && saved.getBoolean("completaHub") -> showCompletaHub(dir = NavDir.NONE)
+            saved != null && saved.getBoolean("eventsHub") -> show(eventsHubView, NavDir.NONE)
             saved != null && saved.getBoolean("user") -> {
                 val sec = saved.getString("userSection")
                 val srcId = saved.getString("completaSourceId")
                 val src = if (sec == null && srcId != null) activeCompletaSources().firstOrNull { it.id == srcId } else null
-                showUser(sec, source = src, fromHub = saved.getBoolean("fromCompletaHub", false), dir = NavDir.NONE)
+                val country = EventCountry.entries.firstOrNull { it.name == saved.getString("eventCountry") }
+                    ?: EventCountry.ITALY.takeIf { sec == eventsSectionId }
+                showUser(sec, source = src, fromHub = saved.getBoolean("fromCompletaHub", false),
+                    dir = NavDir.NONE, country = country)
             }
             else -> show(homeView, NavDir.NONE)
         }
@@ -367,6 +380,8 @@ class MainActivity : AppCompatActivity() {
         outState.putInt("adminTab", adminTab)
         outState.putString("adminEditing", adminEditing)
         outState.putBoolean("completaHub", ::completaHubView.isInitialized && currentView === completaHubView)
+        outState.putBoolean("eventsHub", ::eventsHubView.isInitialized && currentView === eventsHubView)
+        outState.putString("eventCountry", eventCountry?.name)
         outState.putBoolean("user", ::userView.isInitialized && currentView === userView)
         outState.putString("userSection", userSection)
         outState.putString("completaSourceId", completaSource?.id)
@@ -400,6 +415,7 @@ class MainActivity : AppCompatActivity() {
         if (!::root.isInitialized) return
         val b = lastSystemInsets
         val onHome = !fullscreen && ::homeView.isInitialized && currentView === homeView
+        val onEventsHub = !fullscreen && ::eventsHubView.isInitialized && currentView === eventsHubView
         val onEventDetail = !fullscreen && eventDetailView != null && currentView === eventDetailView
         val onUser = !fullscreen && ::userView.isInitialized && currentView === userView
         when {
@@ -414,6 +430,10 @@ class MainActivity : AppCompatActivity() {
                 if (::homeContent.isInitialized) {
                     updateHomeContentPadding(homeContent)
                 }
+            }
+            onEventsHub -> {
+                root.setPadding(0, 0, 0, 0)
+                eventsHubView.setPadding(b.left, b.top, b.right, b.bottom)
             }
             onEventDetail -> {
                 root.setPadding(0, 0, 0, 0)
@@ -438,11 +458,12 @@ class MainActivity : AppCompatActivity() {
         val night = nightNow() == Configuration.UI_MODE_NIGHT_YES
         val bg = if (fullscreen) Color.BLACK else c(android.R.attr.colorBackground)
         val onHome = !fullscreen && ::homeView.isInitialized && currentView === homeView
+        val onEventsHub = !fullscreen && ::eventsHubView.isInitialized && currentView === eventsHubView
         val onEventDetail = !fullscreen && eventDetailView != null && currentView === eventDetailView
         val onUser = !fullscreen && ::userView.isInitialized && currentView === userView
         val statusBg = when {
             fullscreen -> Color.BLACK
-            onHome || onEventDetail || onUser -> Color.TRANSPARENT
+            onHome || onEventsHub || onEventDetail || onUser -> Color.TRANSPARENT
             ::adminView.isInitialized && currentView === adminView -> bg
             else -> c(MR.attr.colorSurfaceContainerLowest)
         }
@@ -456,7 +477,7 @@ class MainActivity : AppCompatActivity() {
             }
         }
         window.statusBarColor = statusBg
-        window.navigationBarColor = if (!fullscreen && (onHome || onEventDetail || onUser || fadedNavBarOn())) Color.TRANSPARENT else bg
+        window.navigationBarColor = if (!fullscreen && (onHome || onEventsHub || onEventDetail || onUser || fadedNavBarOn())) Color.TRANSPARENT else bg
         applyCurrentInsets()
         if (Build.VERSION.SDK_INT >= 29) {
             window.isStatusBarContrastEnforced = false
@@ -492,6 +513,8 @@ class MainActivity : AppCompatActivity() {
             adminView.saveHierarchyState(it)
         } else null
         val wasCompletaHub = currentView === completaHubView
+        val wasEventsHub = currentView === eventsHubView
+        val prevCountry = eventCountry
         val wasEventDetail = eventDetailView != null && currentView === eventDetailView
         val prevEventChannel = eventDetailChannel
         val wasUser = currentView === userView || wasEventDetail
@@ -503,6 +526,7 @@ class MainActivity : AppCompatActivity() {
         eventDetailView = null
         buildHome()
         buildCompletaHub()
+        buildEventsHub()
         buildUser()
         buildAdmin()
         lastLand = null
@@ -513,9 +537,10 @@ class MainActivity : AppCompatActivity() {
                 show(adminView, NavDir.NONE)
             }
             wasCompletaHub -> showCompletaHub(dir = NavDir.NONE)
+            wasEventsHub -> show(eventsHubView, NavDir.NONE)
             // sezione/lista che stavi guardando: stessa sezione, stesso canale in riproduzione (il player non si ferma)
             wasUser -> {
-                showUser(section, playing, curCompletaSource, curFromHub, dir = NavDir.NONE)
+                showUser(section, playing, curCompletaSource, curFromHub, dir = NavDir.NONE, country = prevCountry)
                 if (wasEventDetail && prevEventChannel != null) {
                     showEventDetail(prevEventChannel, dir = NavDir.NONE)
                 }
@@ -913,8 +938,13 @@ class MainActivity : AppCompatActivity() {
                 homeCard(
                     Sections.iconRes(sec.icon), sec.name,
                     sec.description
-                ) { showUser(sec.id) }
+                ) {
+                    if (sec.id == eventsSectionId) show(eventsHubView, NavDir.FORWARD) else showUser(sec.id)
+                }
             )
+        }
+        if (secs.none { it.id == eventsSectionId }) {
+            homeCards.addView(homeCard(R.drawable.ic_sec_library, "Eventi", "") { show(eventsHubView, NavDir.FORWARD) })
         }
         val completaSources = activeCompletaSources().filter { it !is CompletaSource.AllMerged }
         val completaSub = when (completaSources.size) {
@@ -1095,6 +1125,45 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun buildEventsHub() {
+        val bg = c(android.R.attr.colorBackground)
+        val on = c(MR.attr.colorOnSurface)
+        val sub = c(MR.attr.colorOnSurfaceVariant)
+        val bar = MaterialToolbar(this).apply {
+            title = "Eventi"
+            setBackgroundColor(Color.TRANSPARENT)
+            setNavigationIcon(R.drawable.echo_ic_back)
+            setNavigationIconTint(on)
+            setTitleTextColor(on)
+            setNavigationOnClickListener { goHome() }
+            useEchoBackFeedback()
+        }
+        val rows = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(8), dp(16), dp(24))
+            EventCountry.entries.forEachIndexed { index, country ->
+                val tile = ExploreBannerTile(
+                    this@MainActivity, R.drawable.ic_sec_globe, country.label, country.subtitle,
+                    getColor(R.color.echo_settings_row), getColor(R.color.echo_settings_surface), on, sub, on, sub
+                ) { showUser(eventsSectionId, country = country) }
+                addView(tile, LinearLayout.LayoutParams(MATCH, WRAP).apply {
+                    if (index > 0) topMargin = dp(12)
+                })
+            }
+        }
+        val scroll = ScrollView(this).apply {
+            scrollbar()
+            isFillViewport = true
+            addView(rows)
+        }
+        eventsHubView = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = EchoHomeGradient.create(this@MainActivity, bg, getColor(R.color.pez_home_glow))
+            addView(bar, LinearLayout.LayoutParams(MATCH, WRAP))
+            addView(scroll, lp(0, 1f))
+        }
+    }
+
     // ---------- Menu (pulsante in alto a destra della home) ----------
 
     // Menu PEZ8 con misure da dialog_settings.xml ed EchoBottomSheetStyle dell’APK Echo Expressive:
@@ -1257,7 +1326,11 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun leaveUser() {
-        if (userSection == null && fromCompletaHub && activeCompletaSources().size >= 2) {
+        if (eventCountry != null) {
+            stopUserSession()
+            eventCountry = null
+            show(eventsHubView, NavDir.BACK)
+        } else if (userSection == null && fromCompletaHub && activeCompletaSources().size >= 2) {
             stopUserSession()
             completaSource = null
             fromCompletaHub = false
@@ -1269,6 +1342,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun goHome(dir: NavDir = NavDir.BACK) {
         stopUserSession()
+        eventCountry = null
         completaSource = null
         fromCompletaHub = false
         refreshHome()
@@ -3257,7 +3331,9 @@ class MainActivity : AppCompatActivity() {
 
     // Primo tocco: seleziona e riproduce. Per gli eventi terminati apre la copertina con il titolo.
     private fun onChannelTap(ch: Channel) {
-        if (userLive && isEventFinished(ch)) {
+        val spainDetails = eventCountry == EventCountry.SPAIN &&
+            (!ch.kickoffKnown || ch.url.isEmpty() || ch.start > System.currentTimeMillis())
+        if (userLive && (spainDetails || isEventFinished(ch))) {
             showEventDetail(ch, NavDir.FORWARD)
             return
         }
@@ -3289,12 +3365,15 @@ class MainActivity : AppCompatActivity() {
         keepPlaying: Channel? = null,
         source: CompletaSource? = null,
         fromHub: Boolean = false,
-        dir: NavDir = NavDir.FORWARD
+        dir: NavDir = NavDir.FORWARD,
+        country: EventCountry? = null
     ) {
         userSection = section
+        eventCountry = country
         completaSource = if (section == null) source else null
         fromCompletaHub = if (section == null) fromHub else false
-        val live = section?.let { id -> Sections.load(prefs).firstOrNull { it.id == id } }?.isLive == true
+        val sectionInfo = section?.let { id -> Sections.load(prefs).firstOrNull { it.id == id } }
+        val live = country != null || sectionInfo?.isLive == true
         userLive = live
         loadGen++
         currentChannel = keepPlaying
@@ -3309,7 +3388,7 @@ class MainActivity : AppCompatActivity() {
         userView.background = if (live) liveBackdrop else channelBackdrop
         setLiveStatus(null)
         liveScroll.scrollTo(0, 0)
-        liveBar.title = section?.let { id -> Sections.load(prefs).firstOrNull { it.id == id }?.name } ?: ""
+        liveBar.title = country?.label ?: sectionInfo?.name.orEmpty()
         userTopBar.title = source?.name ?: "Completa"
         liveBuildGen++   // ferma le card ancora in costruzione della sezione precedente
         liveBox.removeAllViews()
@@ -3325,6 +3404,21 @@ class MainActivity : AppCompatActivity() {
         applyUserLayout()
         if (keepPlaying != null) showNowPlaying(keepPlaying)
         when {
+            country != null -> {
+                autoEvents = emptyMap()
+                val cats = when (country) {
+                    EventCountry.ITALY -> {
+                        val existing = Featured.load(prefs, eventsSectionId)
+                        listOf("A", "B", "C").map { letter ->
+                            existing.firstOrNull { LiveFixtures.leagueOf(it.name) == letter }
+                                ?: FeaturedCategory("Serie $letter", emptyList())
+                        }
+                    }
+                    EventCountry.SPAIN -> listOf(FeaturedCategory(LaLigaCalendar.TITLE, emptyList()))
+                }
+                val cacheKey = if (country == EventCountry.ITALY) eventsSectionId else "events_es"
+                loadLiveAuto(cacheKey, country.label, cats)
+            }
             section != null -> loadFeatured(section)
             source != null -> loadCompletaSource(source)
             else -> loadAllChannels()
@@ -3358,8 +3452,8 @@ class MainActivity : AppCompatActivity() {
     private var autoEvents: Map<String, List<Channel>> = emptyMap()
 
     // Le categorie della sezione live com'è adesso: quelle automatiche hanno gli eventi delle partite, le altre quelli dell'admin
-    private fun liveCats(section: String): List<FeaturedCategory> =
-        Featured.load(prefs, section).map { c ->
+    private fun liveCats(cats: List<FeaturedCategory>): List<FeaturedCategory> =
+        cats.map { c ->
             if (LiveFixtures.isAuto(c.name)) c.copy(channels = autoEvents[c.name] ?: emptyList()) else c
         }
 
@@ -3380,32 +3474,36 @@ class MainActivity : AppCompatActivity() {
     }
 
     // Sezione live con categorie automatiche: mostra subito gli eventi dell'admin, poi crea quelli delle partite
-    private fun loadLiveAuto(section: String, name: String, cats: List<FeaturedCategory>) {
+    private fun loadLiveAuto(cacheKey: String, name: String, cats: List<FeaturedCategory>) {
         val gen = loadGen
+        val spainOnly = cats.size == 1 && LiveFixtures.leagueOf(cats[0].name) == LaLigaCalendar.LEAGUE
         // eventi gia' pronti (preparati all'avvio): si vedono subito e poi si aggiornano in silenzio
-        val warm = warmEvents[section]
+        val warm = warmEvents[cacheKey]
         if (warm != null) autoEvents = warm
-        showLiveCats(liveCats(section), name, loading = warm == null)
+        showLiveCats(liveCats(cats), name, loading = warm == null)
         var built = warm != null
         var finalShown = false
         loadPlaylistChannels { playlist, _, final ->
             if (gen != loadGen) return@loadPlaylistChannels
             // subito: playlist e partite gia' salvate (nessuna rete); poi la versione aggiornata
             bg {
-                val fx = fixturesNow(final)
+                if (final && cats.any { LiveFixtures.leagueOf(it.name) == LaLigaCalendar.LEAGUE }) {
+                    LiveFixtures.refreshLaLiga()
+                }
+                val fx = fixturesNow(final && !spainOnly)
                 val ev = cats.filter { LiveFixtures.isAuto(it.name) }.associate { c ->
                     c.name to LiveFixtures.autoEvents(c.name, fx, playlist)
                 }
-                if (ev.values.any { it.isNotEmpty() }) warmEvents[section] = ev
+                if (ev.values.any { it.isNotEmpty() }) warmEvents[cacheKey] = ev
                 runOnUiThread {
-                    if (gen != loadGen || userSection != section) return@runOnUiThread
+                    if (gen != loadGen || isFinishing || isDestroyed) return@runOnUiThread
                     if (!final && (finalShown || ev.values.all { it.isEmpty() })) return@runOnUiThread
                     if (final) finalShown = true
                     // niente di nuovo: non ricostruisco le card (nessun scatto)
                     if (built && ev == autoEvents) return@runOnUiThread
                     built = true
                     autoEvents = ev
-                    showLiveCats(liveCats(section), name)
+                    showLiveCats(liveCats(cats), name)
                     SportsDb.prefetch(ev.values.flatten())
                 }
             }
@@ -3439,9 +3537,9 @@ class MainActivity : AppCompatActivity() {
         val end = eventEndMs(ch)
         val now = System.currentTimeMillis()
         val zone = ZoneId.systemDefault()
-        val live = start <= 0L || (now >= start && now < end)
+        val live = ch.kickoffKnown && (start <= 0L || (now >= start && now < end))
         val finished = start > 0L && now >= end
-        val time = timeLabel(start, zone)
+        val time = if (ch.kickoffKnown) timeLabel(start, zone) else "${laLigaDayLabel(start)} · Orario da definire"
         t.text = when {
             live -> "LIVE · $time"
             finished -> "Terminato · $time"
@@ -3450,7 +3548,7 @@ class MainActivity : AppCompatActivity() {
         // ruoli del tema: in corso = error, deve ancora iniziare = tertiary container, finito = surface variant
         val (bg, on) = when {
             live -> androidx.appcompat.R.attr.colorError to MR.attr.colorOnError
-            now < start -> MR.attr.colorTertiaryContainer to MR.attr.colorOnTertiaryContainer
+            !finished -> MR.attr.colorTertiaryContainer to MR.attr.colorOnTertiaryContainer
             else -> MR.attr.colorSurfaceVariant to MR.attr.colorOnSurfaceVariant
         }
         (t.background as? GradientDrawable)?.setColor(c(bg))
@@ -3592,16 +3690,21 @@ class MainActivity : AppCompatActivity() {
         show(detail, dir)
     }
 
+    private fun laLigaDayLabel(start: Long): String = Instant.ofEpochMilli(start).atZone(LaLigaCalendar.zone)
+        .format(DateTimeFormatter.ofPattern("d MMM", Locale.ITALIAN))
+
     private fun shareEventInfo(ch: Channel) {
         val zone = ZoneId.systemDefault()
-        val whenTxt = if (ch.start > 0L) {
-            Instant.ofEpochMilli(ch.start).atZone(zone)
+        val whenTxt = when {
+            ch.start <= 0L -> null
+            !ch.kickoffKnown -> "${laLigaDayLabel(ch.start)} · Orario da definire"
+            else -> "Calcio d'inizio: " + Instant.ofEpochMilli(ch.start).atZone(zone)
                 .format(DateTimeFormatter.ofPattern("d MMM yyyy HH:mm", Locale.ITALIAN))
-        } else ""
+        }
         val lines = listOfNotNull(
             ch.name,
             ch.category.takeIf { it.isNotBlank() },
-            whenTxt.takeIf { it.isNotBlank() }?.let { "Calcio d'inizio: $it" },
+            whenTxt,
             ch.tv.takeIf { it.isNotBlank() }?.let { "TV: $it" }
         ).joinToString("\n")
         val send = Intent(Intent.ACTION_SEND).apply {
@@ -5784,6 +5887,9 @@ class MainActivity : AppCompatActivity() {
         loadPlaylistChannels { playlist, _, final ->
             // subito: playlist e partite gia' salvate (nessuna rete); poi la versione aggiornata
             bg {
+                if (final && autos.any { LiveFixtures.leagueOf(it.name) == LaLigaCalendar.LEAGUE }) {
+                    LiveFixtures.refreshLaLiga()
+                }
                 val fx = if (final) LiveFixtures.refresh() else LiveFixtures.current()
                 val ev = autos.associate { c -> c.name to LiveFixtures.autoEvents(c.name, fx, playlist) }
                 runOnUiThread {

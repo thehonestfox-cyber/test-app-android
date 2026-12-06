@@ -17,7 +17,8 @@ data class Channel(
     val evKey: String = "",  // chiave stabile della partita (eventi automatici): serve a ricordare modifiche e rimozioni dell'admin
     val tv: String = "",     // canali della guida che trasmettono l'evento (calendario MandraKodi); "" = non noti
     val fallbacks: List<String> = emptyList(), // URL alternativi da provare se il flusso principale non parte
-    val sourceRank: Int = 1  // priorità della fonte (0 = DTT ufficiale, 1 = playlist utente, 2 = Mandra auto, 3 = playlist default)
+    val sourceRank: Int = 1, // priorità della fonte (0 = DTT ufficiale, 1 = playlist utente, 2 = Mandra auto, 3 = playlist default)
+    val kickoffKnown: Boolean = true // false = è pubblicata la data dell’evento, non l’orario
 )
 
 /**
