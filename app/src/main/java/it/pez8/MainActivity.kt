@@ -3331,9 +3331,7 @@ class MainActivity : AppCompatActivity() {
 
     // Primo tocco: seleziona e riproduce. Per gli eventi terminati apre la copertina con il titolo.
     private fun onChannelTap(ch: Channel) {
-        val spainDetails = eventCountry == EventCountry.SPAIN &&
-            (ch.url.isEmpty() || ch.start > System.currentTimeMillis())
-        if (userLive && (spainDetails || isEventFinished(ch))) {
+        if (userLive && EventPlayback.opensDetails(ch, eventCountry == EventCountry.SPAIN)) {
             showEventDetail(ch, NavDir.FORWARD)
             return
         }
@@ -3576,17 +3574,10 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    // Durata stimata di un evento sportivo per distinguere "LIVE" da "Terminato"
-    private fun eventEndMs(ch: Channel): Long =
-        if (ch.end > ch.start) ch.end else ch.start + 3 * 3_600_000L
-
-    private fun isEventFinished(ch: Channel, now: Long = System.currentTimeMillis()): Boolean =
-        ch.start > 0L && now >= eventEndMs(ch)
-
     // Tag in alto a sinistra: l’orario resta visibile anche quando l’evento è in corso.
     private fun paintTag(t: TextView, ch: Channel) {
         val start = ch.start
-        val end = eventEndMs(ch)
+        val end = EventPlayback.endMs(ch)
         val now = System.currentTimeMillis()
         val zone = ZoneId.systemDefault()
         val live = start <= 0L || (now >= start && now < end)
