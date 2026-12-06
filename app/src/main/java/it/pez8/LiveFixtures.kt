@@ -475,17 +475,26 @@ object LiveFixtures {
     fun events(league: String, fixtures: Map<String, List<Fixture>>, playlist: List<Channel>, category: String): List<Channel> {
         val removed = memo("del_$league")
         val edits = memo("ovr_$league")
+        val matches = fixtures[league].orEmpty()
+        if (matches.isEmpty()) return emptyList()
         val skyIdx = if (league == "C") skyIndex(playlist) else emptyMap()
-        return (fixtures[league] ?: emptyList()).filter { !removed.has(key(it)) }.map { f ->
+        val spainIndex = if (league == LALIGA) LaLigaChannels.Index(playlist) else null
+        val byPriority = compareBy<Channel>({ it.sourceRank }, { qualityRank(it.quality) })
+        return matches.filter { !removed.has(key(it)) }.map { f ->
             val candidates = ArrayList<Channel>()
             if (league == "C") candidates.addAll(skyChannels(f, skyIdx))
-            candidates.addAll(findChannels(f.home, playlist, partial = league != "C"))
+            if (spainIndex != null) {
+                val (event, team) = spainIndex.candidates(f.home, f.away)
+                candidates.addAll(event.sortedWith(byPriority))
+                candidates.addAll(team.sortedWith(byPriority))
+            } else {
+                candidates.addAll(findChannels(f.home, playlist, partial = league != "C"))
+            }
             val allUrls = candidates.flatMap { listOf(it.url) + it.fallbacks }.filter { it.isNotEmpty() }.distinct()
             val ch = candidates.firstOrNull()
             // nomi ESATTAMENTE come nel repo degli stemmi (pez8-images); se la squadra non c'e' resta il nome della fonte
-            val isSpain = league == LALIGA
-            val home = if (isSpain) f.home else SportsDb.canonicalName(f.home, league) ?: f.home
-            val away = if (isSpain) f.away else SportsDb.canonicalName(f.away, league) ?: f.away
+            val home = if (spainIndex != null) LaLigaChannels.displayName(f.home) else SportsDb.canonicalName(f.home, league) ?: f.home
+            val away = if (spainIndex != null) LaLigaChannels.displayName(f.away) else SportsDb.canonicalName(f.away, league) ?: f.away
             val name = "$home - $away"
             val base = Channel(
                 name = name,

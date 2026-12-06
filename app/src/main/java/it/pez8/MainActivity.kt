@@ -3521,7 +3521,7 @@ class MainActivity : AppCompatActivity() {
                 render()
             }
         }
-        loadPlaylistChannels { channels, _, _ ->
+        loadPlaylistChannels(includeForeign = true) { channels, _, _ ->
             if (gen == loadGen) {
                 playlist = channels
                 render()
@@ -3986,7 +3986,9 @@ class MainActivity : AppCompatActivity() {
         return r
     }
 
-    private fun loadPlaylistChannels(cb: (List<Channel>, Int, Boolean) -> Unit) {
+    private fun loadPlaylistChannels(includeForeign: Boolean = false, cb: (List<Channel>, Int, Boolean) -> Unit) {
+        // Non fondere omonimi di paesi diversi durante la ricerca delle partite.
+        fun combine(lists: List<List<Channel>>) = if (includeForeign) lists.flatten() else sortedAll(lists)
         val urls = loadPlaylists()
         val autoOn = mandraAutoOn()
         val vegetaOn = vegetaAutoOn()
@@ -3997,7 +3999,7 @@ class MainActivity : AppCompatActivity() {
         bg {
             val vegetaCached = if (vegetaOn) VegetaPlaylists.cached(cacheDir) else null
             val mandraCached = if (autoOn) MandraStreams.cached(cacheDir) else null
-            val cached = urls.map { cachedPlaylist(it) }
+            val cached = urls.map { cachedPlaylist(it, includeForeign) }
             val now = System.currentTimeMillis()
             // se scaricata/salvata su disco da meno di 30 minuti non serve riscaricare liste enormi a ogni apertura
             val fresh = urls.mapIndexed { i, u -> cached[i] != null && (fetchedAt[u] ?: 0L) + 30 * 60_000L > now }
@@ -4010,7 +4012,7 @@ class MainActivity : AppCompatActivity() {
                 cached.filterNotNullTo(fastLists)
                 if (!vegetaCached.isNullOrEmpty()) fastLists.add(vegetaCached)
                 if (!mandraCached.isNullOrEmpty()) fastLists.add(mandraCached)
-                val ready = sortedAll(fastLists)
+                val ready = combine(fastLists)
                 uiSafe { cb(ready, 0, true) }
                 return@bg
             }
@@ -4019,7 +4021,7 @@ class MainActivity : AppCompatActivity() {
                 cached.filterNotNullTo(firstLists)
                 if (!vegetaCached.isNullOrEmpty()) firstLists.add(vegetaCached)
                 if (!mandraCached.isNullOrEmpty()) firstLists.add(mandraCached)
-                val first = sortedAll(firstLists)
+                val first = combine(firstLists)
                 uiSafe { cb(first, 0, false) }
             }
             val tasks = (if (!mandraFresh) 1 else 0) + (if (!vegetaFresh) 1 else 0) + fresh.count { !it }
@@ -4031,7 +4033,7 @@ class MainActivity : AppCompatActivity() {
                 pool.submit(Callable<List<Channel>?> { MandraStreams.refresh(cacheDir) })
             } else null
             val futures = urls.mapIndexed { i, u ->
-                pool.submit(Callable<List<Channel>?> { if (fresh[i]) cached[i] else (downloadPlaylist(u) ?: cached[i]) })
+                pool.submit(Callable<List<Channel>?> { if (fresh[i]) cached[i] else (downloadPlaylist(u, includeForeign) ?: cached[i]) })
             }
             val vegetaList = if (vegetaFresh) vegetaCached else try { vegetaFuture?.get() } catch (_: Exception) { vegetaCached }
             val mandraList = if (mandraFresh) mandraCached else try { mandraFuture?.get() } catch (_: Exception) { mandraCached }
@@ -4046,7 +4048,7 @@ class MainActivity : AppCompatActivity() {
             lists.filterNotNullTo(finalLists)
             if (!vegetaList.isNullOrEmpty()) finalLists.add(vegetaList)
             if (!mandraList.isNullOrEmpty()) finalLists.add(mandraList)
-            val all = sortedAll(finalLists)
+            val all = combine(finalLists)
             uiSafe { cb(all, errors, true) }
         }
     }
@@ -5746,6 +5748,7 @@ class MainActivity : AppCompatActivity() {
                             val removed = x.removeAt(i)
                             cache.remove(removed.url)
                             fetchedAt.remove(removed.url)
+                            internationalCache.remove(removed.url)
                             userPlaylistConnInfo.remove(removed.url)
                         }
                         savePlaylistEntries(x)
@@ -5904,6 +5907,7 @@ class MainActivity : AppCompatActivity() {
                 if (l[index].url != u) {
                     cache.remove(l[index].url)
                     fetchedAt.remove(l[index].url)
+                    internationalCache.remove(l[index].url)
                 }
                 l[index] = PlaylistEntry(name, u)
                 savePlaylistEntries(l)
@@ -6653,17 +6657,22 @@ class MainActivity : AppCompatActivity() {
 
     private fun playlistRank(url: String) = 1
 
-    // Dalla memoria o dal disco (nessuna rete). Da chiamare fuori dal thread UI.
-    private fun cachedPlaylist(url: String): List<Channel>? {
-        cache[url]?.let { return it }
+    private data class InternationalPlaylist(val stamp: Long, val channels: List<Channel>)
+    private val internationalCache = ConcurrentHashMap<String, InternationalPlaylist>()
+
+    // Stesso file M3U originale, due viste in memoria: Completa non eredita i canali esteri.
+    private fun cachedPlaylist(url: String, includeForeign: Boolean = false): List<Channel>? {
+        if (!includeForeign) cache[url]?.let { return it }
         return try {
             val f = cacheFile(url)
-            if (f.exists()) f.bufferedReader().use { M3U.parse(it, playlistRank(url)) }.also {
-                cache[url] = it
-                val lm = f.lastModified()
-                if (lm > 0L && !fetchedAt.containsKey(url)) fetchedAt[url] = lm
-            } else null
-        } catch (e: Exception) {
+            val lm = f.lastModified()
+            if (lm <= 0L) return null
+            if (includeForeign) internationalCache[url]?.takeIf { it.stamp == lm }?.let { return it.channels }
+            f.bufferedReader().use { M3U.parse(it, playlistRank(url), includeForeign) }.also {
+                if (includeForeign) internationalCache[url] = InternationalPlaylist(lm, it) else cache[url] = it
+                fetchedAt.putIfAbsent(url, lm)
+            }
+        } catch (_: Exception) {
             null
         }
     }
@@ -6673,8 +6682,11 @@ class MainActivity : AppCompatActivity() {
     @Volatile private var lastPlaylistError = ""
 
     // Scarica un indirizzo direttamente su file temporaneo e fa il parsing riga per riga (basso uso RAM su liste enormi)
-    private fun fetchPlaylistOnce(url: String, ua: String, rank: Int, dest: java.io.File): List<Channel>? {
-        val tmp = java.io.File(dest.parentFile, dest.name + ".tmp")
+    private fun fetchPlaylistOnce(url: String, ua: String, rank: Int, dest: java.io.File, includeForeign: Boolean): List<Channel>? {
+        val tmp = try { java.io.File.createTempFile(dest.name, ".tmp", dest.parentFile) } catch (_: java.io.IOException) {
+            lastPlaylistError = "cache della playlist non scrivibile"
+            return null
+        }
         var conn: HttpURLConnection? = null
         return try {
             conn = (URL(url).openConnection() as HttpURLConnection).apply {
@@ -6699,7 +6711,7 @@ class MainActivity : AppCompatActivity() {
                         inp.copyTo(out, 16 * 1024)
                     }
                 }
-                val list = tmp.bufferedReader().use { M3U.parse(it, rank) }
+                val list = tmp.bufferedReader().use { M3U.parse(it, rank, includeForeign) }
                 if (list.isEmpty()) {
                     tmp.delete()
                     lastPlaylistError = "il server ha risposto ma senza canali (credenziali errate, scadute o linea già in uso)"
@@ -6726,6 +6738,7 @@ class MainActivity : AppCompatActivity() {
             null
         } finally {
             conn?.disconnect()
+            tmp.delete()
         }
     }
 
@@ -6743,18 +6756,24 @@ class MainActivity : AppCompatActivity() {
         return out.toList()
     }
 
-    private fun downloadPlaylist(url: String): List<Channel>? {
+    private fun downloadPlaylist(url: String, includeForeign: Boolean = false): List<Channel>? {
         val rank = playlistRank(url)
         val dest = cacheFile(url)
         val uas = listOf("VLC/3.0.20 LibVLC/3.0.20", "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36")
         var denied = false
         for ((i, cand) in playlistCandidates(url).withIndex()) {
             // se il primo tentativo è "accesso negato" riprova con l'altro User-Agent, altrimenti uno solo per variante
-            val list = fetchPlaylistOnce(cand, uas[0], rank, dest)
-                ?: if (i == 0 && lastPlaylistError.contains("negato")) fetchPlaylistOnce(cand, uas[1], rank, dest) else null
+            val list = fetchPlaylistOnce(cand, uas[0], rank, dest, includeForeign)
+                ?: if (i == 0 && lastPlaylistError.contains("negato")) fetchPlaylistOnce(cand, uas[1], rank, dest, includeForeign) else null
             if (list != null) {
                 lastPlaylistError = ""
-                cache[url] = list
+                if (includeForeign) {
+                    internationalCache[url] = InternationalPlaylist(dest.lastModified(), list)
+                    cache.remove(url)
+                } else {
+                    cache[url] = list
+                    internationalCache.remove(url)
+                }
                 fetchedAt[url] = System.currentTimeMillis()
                 return list
             }

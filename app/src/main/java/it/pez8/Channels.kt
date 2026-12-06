@@ -65,14 +65,14 @@ object M3U {
     private val vodPathRe = Regex("""/(movie|series)/""", RegexOption.IGNORE_CASE)
     private val vodExtRe = Regex("""\.(mp4|mkv|avi|mov|wmv|flv|webm|m4v)$""", RegexOption.IGNORE_CASE)
 
-    fun parse(text: String, sourceRank: Int = 1): List<Channel> =
-        parse(java.io.BufferedReader(java.io.StringReader(text)), sourceRank)
+    fun parse(text: String, sourceRank: Int = 1, includeForeign: Boolean = false): List<Channel> =
+        parse(java.io.BufferedReader(java.io.StringReader(text)), sourceRank, includeForeign)
 
     /**
-     * Parsing riga per riga: scarta film/serie VOD, canali per adulti, separatori e canali esteri,
-     * tenendo solo i canali live italiani (o l'intera lista se è una playlist già interamente italiana).
+     * Scarta sempre VOD, canali per adulti e separatori. Per impostazione predefinita
+     * mantiene il filtro italiano; la ricerca degli eventi può includere tutte le regioni.
      */
-    fun parse(reader: java.io.BufferedReader, sourceRank: Int = 1): List<Channel> {
+    fun parse(reader: java.io.BufferedReader, sourceRank: Int = 1, includeForeign: Boolean = false): List<Channel> {
         val explicitItOut = ArrayList<Channel>()
         val genericOut = ArrayList<Channel>()
         var sawForeign = false
@@ -124,14 +124,14 @@ object M3U {
 
                 if (curName.isNotEmpty()) {
                     if (VegetaPlaylists.isAdultOrSeparator(curName, curGroup)) continue
-                    val grpIt = VegetaPlaylists.isItalianGroup(curGroup)
-                    val grpFor = !grpIt && VegetaPlaylists.isForeignText(curGroup)
+                    val grpIt = !includeForeign && VegetaPlaylists.isItalianGroup(curGroup)
+                    val grpFor = !includeForeign && !grpIt && VegetaPlaylists.isForeignText(curGroup)
                     if (grpFor) {
                         sawForeign = true
                         continue
                     }
-                    val nameIt = grpIt || VegetaPlaylists.isItalianChannel(curName)
-                    val nameFor = !nameIt && VegetaPlaylists.isForeignText(curName)
+                    val nameIt = !includeForeign && (grpIt || VegetaPlaylists.isItalianChannel(curName))
+                    val nameFor = !includeForeign && !nameIt && VegetaPlaylists.isForeignText(curName)
                     if (nameFor) {
                         sawForeign = true
                         continue
