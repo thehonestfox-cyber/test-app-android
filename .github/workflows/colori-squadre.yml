@@ -15,7 +15,19 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Leggi i colori di TheSportsDB
-        run: python3 scripts/aggiorna_colori_squadre.py
+        run: |
+          set -o pipefail
+          if ! python3 scripts/aggiorna_colori_squadre.py | tee "$RUNNER_TEMP/colori.log"; then
+            error=$(grep -E 'Errori di rete|scheda non trovata' "$RUNNER_TEMP/colori.log" | head -n 5 || true)
+            echo "::error title=Importazione colori::${error//$'\n'/%0A}"
+            exit 1
+          fi
+          tail -n 1 "$RUNNER_TEMP/colori.log" | sed 's/^/::notice title=Copertura TheSportsDB::/'
+      - name: Rendi leggibile la tabella anche senza scaricare l’artefatto
+        if: github.event_name == 'pull_request'
+        run: |
+          base64 -w 0 app/src/main/java/it/pez8/SportsDbTeamColors.kt | fold -w 2400 | \
+            awk '{ print "::notice title=Palette " NR "::" $0 }'
       - uses: actions/upload-artifact@v4
         with:
           name: colori-squadre-thesportsdb

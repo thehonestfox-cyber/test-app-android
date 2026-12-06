@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Genera una tabella offline dai colori delle squadre in pez8-images/index.json."""
 import argparse
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, as_completed
 import json
 from pathlib import Path
 import re
@@ -116,11 +116,19 @@ def main():
     results = {}
     print(f'Leggo i record TheSportsDB di {len(ids)} squadre…', flush=True)
     # Le partenze sono spaziate anche con più richieste in volo, così una risposta lenta non blocca le altre.
+    failures = []
     with ThreadPoolExecutor(max_workers=6) as pool:
-        for number, (team_id, team) in enumerate(zip(ids, pool.map(lookup, ids)), 1):
-            results[team_id] = team
+        pending = {pool.submit(lookup, team_id): team_id for team_id in ids}
+        for number, future in enumerate(as_completed(pending), 1):
+            team_id = pending[future]
+            try:
+                results[team_id] = future.result()
+            except (OSError, ValueError) as error:
+                failures.append(f'{team_id}: {error}')
             if number % 20 == 0:
                 print(f'{number}/{len(ids)} risposte elaborate.', flush=True)
+    if failures:
+        print(f'Errori di rete: {len(failures)}. Primi casi: {"; ".join(failures[:4])}', flush=True)
     generate(index, results.get, args.output)
 
 
