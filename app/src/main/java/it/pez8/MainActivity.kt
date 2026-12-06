@@ -1141,15 +1141,20 @@ class MainActivity : AppCompatActivity() {
         val rows = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(16), dp(8), dp(16), dp(24))
-            EventCountry.entries.forEachIndexed { index, country ->
-                val tile = ExploreBannerTile(
-                    this@MainActivity, R.drawable.ic_sec_globe, country.label, country.subtitle,
-                    getColor(R.color.echo_settings_row), getColor(R.color.echo_settings_surface), on, sub, on, sub
-                ) { showUser(eventsSectionId, country = country) }
-                addView(tile, LinearLayout.LayoutParams(MATCH, WRAP).apply {
-                    if (index > 0) topMargin = dp(12)
-                })
+            val group = settingsGroupCard().apply {
+                setPadding(dp(8), 0, dp(8), dp(8))
+                addView(expressiveSectionHeader("Paesi"), LinearLayout.LayoutParams(MATCH, WRAP))
+                EventCountry.entries.forEachIndexed { index, country ->
+                    val tile = ExploreBannerTile(
+                        this@MainActivity, R.drawable.ic_sec_globe, country.label, country.subtitle,
+                        getColor(R.color.echo_settings_row), getColor(R.color.echo_settings_surface), on, sub, on, sub
+                    ) { showUser(eventsSectionId, country = country) }
+                    addView(tile, LinearLayout.LayoutParams(MATCH, WRAP).apply {
+                        if (index > 0) topMargin = dp(8)
+                    })
+                }
             }
+            addView(group, LinearLayout.LayoutParams(MATCH, WRAP))
         }
         val scroll = ScrollView(this).apply {
             scrollbar()
@@ -3203,7 +3208,7 @@ class MainActivity : AppCompatActivity() {
             setPadding(dp(16), 0, dp(16), dp(16))
         }
 
-        // Sezioni Eventi: un pannello con caroselli a filo del bordo, come in Echo Expressive.
+        // Elenchi live: un carosello per categoria, dentro una superficie dedicata in Eventi.
         liveBox = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(0, 0, 0, dp(24))
@@ -3216,11 +3221,6 @@ class MainActivity : AppCompatActivity() {
         liveScroll = ScrollView(this).apply {
             scrollbar()
             isFillViewport = true
-            background = GradientDrawable().apply {
-                cornerRadius = dp(16).toFloat()
-                setColor(getColor(R.color.echo_events_panel))
-            }
-            clipToOutline = true
             visibility = View.GONE
             addView(LinearLayout(context).apply {
                 orientation = LinearLayout.VERTICAL
@@ -3380,6 +3380,12 @@ class MainActivity : AppCompatActivity() {
         searchField.visibility = if (live) View.GONE else View.VISIBLE
         channelList.visibility = if (live) View.GONE else View.VISIBLE
         liveScroll.visibility = if (live) View.VISIBLE else View.GONE
+        liveScroll.background = if (live && country == null) GradientDrawable().apply {
+            cornerRadius = dp(16).toFloat()
+            setColor(getColor(R.color.echo_events_panel))
+        } else null
+        liveScroll.clipToOutline = live && country == null
+        liveStatus.setBackgroundResource(if (country != null) R.drawable.bg_settings_group else 0)
         liveBar.visibility = if (live) View.VISIBLE else View.GONE
         liveOutline.visibility = liveBar.visibility
         listStatus.visibility = if (live) View.GONE else View.VISIBLE
@@ -3894,14 +3900,24 @@ class MainActivity : AppCompatActivity() {
         liveCards.clear()
         val cardInset = dp(4)
         val contentGutter = dp(24)
+        val grouped = eventCountry != null
         cats.filter { it.channels.isNotEmpty() }.forEachIndexed { index, cat ->
-            val heading = tv(cat.name, 20f, getColor(R.color.echo_events_text)).apply {
+            val heading = if (grouped) expressiveSectionHeader(cat.name)
+            else tv(cat.name, 20f, getColor(R.color.echo_events_text)).apply {
                 setPadding(contentGutter, 0, contentGutter, 0)
                 ViewCompat.setAccessibilityHeading(this, true)
             }
-            liveBox.addView(heading, LinearLayout.LayoutParams(MATCH, WRAP).apply {
-                topMargin = dp(if (index == 0) 24 else 32)
-                bottomMargin = dp(16)
+            val group = if (grouped) settingsGroupCard().apply {
+                setPadding(0, 0, 0, dp(16))
+                liveBox.addView(this, LinearLayout.LayoutParams(MATCH, WRAP).apply {
+                    if (index > 0) topMargin = dp(12)
+                })
+            } else liveBox
+            group.addView(heading, LinearLayout.LayoutParams(MATCH, WRAP).apply {
+                if (!grouped) {
+                    topMargin = dp(if (index == 0) 24 else 32)
+                    bottomMargin = dp(16)
+                }
             })
             val items = cat.channels
             val row = LinearLayout(this).apply {
@@ -3913,7 +3929,7 @@ class MainActivity : AppCompatActivity() {
                 isHorizontalScrollBarEnabled = false
                 addView(row)
             }
-            liveBox.addView(carousel, LinearLayout.LayoutParams(MATCH, WRAP))
+            group.addView(carousel, LinearLayout.LayoutParams(MATCH, WRAP))
             fun addCard(position: Int) {
                 val card = liveCard(items[position], cardInset)
                 val firstCard = position == 0
@@ -4824,10 +4840,6 @@ class MainActivity : AppCompatActivity() {
         adminHeroIcon = page.findViewById(R.id.settingsHeroIcon)
         adminScroll = page.findViewById(R.id.settingsScroll)
         adminList = page.findViewById(R.id.settingsList)
-        adminScroll.background = GradientDrawable().apply {
-            cornerRadius = dp(16).toFloat()
-            setColor(getColor(R.color.pez_settings_card))
-        }
         page.findViewById<MaterialToolbar>(R.id.settingsToolbar).apply {
             setNavigationOnClickListener { adminBack() }
             useEchoBackFeedback()
@@ -5239,6 +5251,11 @@ class MainActivity : AppCompatActivity() {
     private fun preferenceGroup(build: LinearLayout.() -> Unit) = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
         build()
+    }
+
+    private fun settingsGroupCard() = preferenceGroup {
+        setBackgroundResource(R.drawable.bg_settings_group)
+        clipToOutline = true
     }
 
     private fun expressiveSectionHeader(title: String): TextView {
