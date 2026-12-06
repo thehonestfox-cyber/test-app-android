@@ -19,7 +19,6 @@ import android.graphics.Typeface
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
-import android.graphics.drawable.InsetDrawable
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -94,7 +93,6 @@ import com.google.android.material.appbar.CollapsingToolbarLayout
 import com.google.android.material.appbar.MaterialToolbar
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.card.MaterialCardView
-import com.google.android.material.chip.Chip
 import com.google.android.material.color.MaterialColors
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.floatingactionbutton.ExtendedFloatingActionButton
@@ -455,7 +453,7 @@ class MainActivity : AppCompatActivity() {
         if (::root.isInitialized) root.setBackgroundColor(bg)
         if (::userView.isInitialized) {
             userView.background = if (!fullscreen && bgGradientOn()) {
-                EchoHomeGradient.create(this@MainActivity, bg, focusColor(this@MainActivity))
+                EchoHomeGradient.create(this@MainActivity, bg, getColor(R.color.pez_home_glow))
             } else {
                 ColorDrawable(bg)
             }
@@ -594,36 +592,26 @@ class MainActivity : AppCompatActivity() {
         if (Build.VERSION.SDK_INT >= 28) Typeface.create(base, 500, false)
         else Typeface.create(base, Typeface.BOLD)
 
-    private fun selectable(): Drawable? {
-        val tv = TypedValue()
-        theme.resolveAttribute(android.R.attr.selectableItemBackgroundBorderless, tv, true)
-        return ContextCompat.getDrawable(this, tv.resourceId)
-    }
-
-    // Ripple che resta dentro i bordi della vista (quello "borderless" si allarga a tutto lo schermo)
-    private fun selectableBounded(): Drawable? {
-        val tv = TypedValue()
-        theme.resolveAttribute(android.R.attr.selectableItemBackground, tv, true)
-        return ContextCompat.getDrawable(this, tv.resourceId)
-    }
-
     private fun iconBtn(res: Int, tint: Int, pad: Int, bg: Int?, onClick: () -> Unit) =
         ImageButton(this).apply {
             setImageResource(res)
             imageTintList = ColorStateList.valueOf(tint)
             scaleType = ImageView.ScaleType.FIT_CENTER
             setPadding(pad, pad, pad, pad)
-            background = if (bg != null) GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                setColor(bg)
-            } else selectable()
-            // anello visibile quando il focus arriva dal telecomando
-            foreground = focusRingDrawable(
-                focusColor(context), dp(3), true, fill = true
-            )
+            background = bg?.let { fill ->
+                GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    setColor(fill)
+                }
+            }
+            grayFocus(0, oval = true)
             isFocusable = true
             setOnClickListener { onClick() }
         }
+
+    private fun MaterialToolbar.grayNavigationFocus() {
+        for (i in 0 until childCount) (getChildAt(i) as? ImageButton)?.grayFocus(0, oval = true)
+    }
 
     private fun hideVideoSurfaces() {
         if (::playerView.isInitialized) playerView.visibility = View.INVISIBLE
@@ -717,7 +705,7 @@ class MainActivity : AppCompatActivity() {
             if (onClick != null) {
                 isClickable = true
                 isFocusable = true
-                enableFocusRing()
+                useGrayCardFocus()
                 setOnClickListener { onClick() }
             }
             addView(row)
@@ -750,12 +738,7 @@ class MainActivity : AppCompatActivity() {
         val headerGap = resources.getDimensionPixelSize(R.dimen.echo_home_header_gap)
         val header = layoutInflater.inflate(R.layout.item_main_header, null)
         header.findViewById<MaterialCardView>(R.id.homeSettingsCard).apply {
-            val normalStroke = c(MR.attr.colorOutline)
-            val focusStroke = focusColor(context)
-            onFocusChangeListener = View.OnFocusChangeListener { _, hasFocus ->
-                strokeColor = if (hasFocus) focusStroke else normalStroke
-                strokeWidth = if (hasFocus) dp(3) else dp(1)
-            }
+            useGrayCardFocus()
             setOnClickListener { showMenu() }
         }
 
@@ -803,7 +786,7 @@ class MainActivity : AppCompatActivity() {
 
         homeView = FrameLayout(this).apply {
             background = if (bgGradientOn()) {
-                EchoHomeGradient.create(this@MainActivity, bgColor, focusColor(this@MainActivity))
+                EchoHomeGradient.create(this@MainActivity, bgColor, getColor(R.color.pez_home_glow))
             } else {
                 ColorDrawable(bgColor)
             }
@@ -1002,6 +985,7 @@ class MainActivity : AppCompatActivity() {
             setNavigationIconTint(c(MR.attr.colorOnSurface))
             setTitleTextColor(c(MR.attr.colorOnSurface))
             setNavigationOnClickListener { goHome() }
+            grayNavigationFocus()
         }
 
         val list = LinearLayout(this).apply {
@@ -1131,7 +1115,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         view.findViewById<View>(R.id.menuCloseButton).apply {
-            ring(24)
+            grayFocus(24)
             setOnClickListener { dialog.dismiss() }
         }
 
@@ -1145,13 +1129,13 @@ class MainActivity : AppCompatActivity() {
         }
 
         // Gruppo 1: Impostazioni
-        view.findViewById<View>(R.id.menuPlayer).setOnClickListener { openCategory(0) }
-        view.findViewById<View>(R.id.menuLookAndFeel).setOnClickListener { openCategory(1) }
-        view.findViewById<View>(R.id.menuOther).setOnClickListener { openCategory(2) }
+        view.findViewById<View>(R.id.menuPlayer).grayFocus(24).setOnClickListener { openCategory(0) }
+        view.findViewById<View>(R.id.menuLookAndFeel).grayFocus(24).setOnClickListener { openCategory(1) }
+        view.findViewById<View>(R.id.menuOther).grayFocus(24).setOnClickListener { openCategory(2) }
 
         // Riga divisa 1: Sezioni + ingranaggio
-        view.findViewById<View>(R.id.menuSections).setOnClickListener { openCategory(2) }
-        view.findViewById<View>(R.id.menuAddSection).setOnClickListener {
+        view.findViewById<View>(R.id.menuSections).grayFocus(24).setOnClickListener { openCategory(2) }
+        view.findViewById<View>(R.id.menuAddSection).grayFocus(24).setOnClickListener {
             dialog.dismiss()
             adminTab = 2
             showAdmin()
@@ -1159,8 +1143,8 @@ class MainActivity : AppCompatActivity() {
         }
 
         // Riga divisa 2: Playlist + pulsante "+"
-        view.findViewById<View>(R.id.menuPlaylists).setOnClickListener { openCategory(3) }
-        view.findViewById<View>(R.id.menuAddPlaylist).setOnClickListener {
+        view.findViewById<View>(R.id.menuPlaylists).grayFocus(24).setOnClickListener { openCategory(3) }
+        view.findViewById<View>(R.id.menuAddPlaylist).grayFocus(24).setOnClickListener {
             dialog.dismiss()
             adminTab = 3
             showAdmin()
@@ -1168,11 +1152,11 @@ class MainActivity : AppCompatActivity() {
         }
 
         // Gruppo 2: Informazioni
-        view.findViewById<View>(R.id.menuLanguage).setOnClickListener {
+        view.findViewById<View>(R.id.menuLanguage).grayFocus(24).setOnClickListener {
             dialog.dismiss()
             toast("Lingua attiva: Italiano")
         }
-        view.findViewById<View>(R.id.menuGuide).setOnClickListener {
+        view.findViewById<View>(R.id.menuGuide).grayFocus(24).setOnClickListener {
             dialog.dismiss()
             showGuideDialog()
         }
@@ -1181,7 +1165,8 @@ class MainActivity : AppCompatActivity() {
         val verName = pkg?.versionName ?: "1.0"
         val buildNum = pkg?.longVersionCode ?: 0L
 
-        view.findViewById<com.google.android.material.button.MaterialButton>(R.id.menuUpdates).apply {
+        view.findViewById<MaterialButton>(R.id.menuUpdates).apply {
+            grayFocus(24)
             text = if (buildNum > 0L) "Aggiornamenti · build $buildNum" else "Aggiornamenti"
             setOnClickListener {
                 dialog.dismiss()
@@ -1189,11 +1174,12 @@ class MainActivity : AppCompatActivity() {
                 Updater.check(this@MainActivity, manual = true)
             }
         }
-        view.findViewById<View>(R.id.menuAbout).setOnClickListener {
+        view.findViewById<View>(R.id.menuAbout).grayFocus(24).setOnClickListener {
             openCategory(4)
         }
 
         view.findViewById<TextView>(R.id.menuVersion).apply {
+            grayFocus(12)
             text = if (buildNum > 0L) "v$verName ($buildNum)" else "v$verName"
             setOnClickListener {
                 toast("PEZ8 v$verName · build $buildNum")
@@ -2273,7 +2259,7 @@ class MainActivity : AppCompatActivity() {
             }
             isClickable = true
             isFocusable = true
-            ring(16)
+            grayFocus(16)
             visibility = View.GONE
             setOnClickListener {
                 onClick()
@@ -2353,6 +2339,7 @@ class MainActivity : AppCompatActivity() {
 
         // Telecomando: con il focus sul player, OK = play/pausa
         playerBox.isFocusable = true
+        playerBox.defaultFocusHighlightEnabled = false
         playerBox.setOnKeyListener { _, code, ev ->
             if (ev.action != KeyEvent.ACTION_DOWN) return@setOnKeyListener false
             when (code) {
@@ -3177,6 +3164,7 @@ class MainActivity : AppCompatActivity() {
             setNavigationIconTint(getColor(R.color.echo_events_text))
             navigationContentDescription = "Indietro"
             setNavigationOnClickListener { goHome() }
+            grayNavigationFocus()
             setTitleTextColor(c(MR.attr.colorOnSurface))
             visibility = View.GONE
         }
@@ -3221,6 +3209,7 @@ class MainActivity : AppCompatActivity() {
             setNavigationIconTint(c(MR.attr.colorOnSurface))
             setTitleTextColor(c(MR.attr.colorOnSurface))
             setNavigationOnClickListener { leaveUser() }
+            grayNavigationFocus()
             visibility = View.GONE
         }
         // listPanel viene aggiunto da applyUserLayout() nel posto giusto
@@ -3231,7 +3220,7 @@ class MainActivity : AppCompatActivity() {
         } else {
             ColorDrawable(bgColor)
         }
-        channelBackdrop = userBackdrop(focusColor(this))
+        channelBackdrop = userBackdrop(getColor(R.color.pez_home_glow))
         liveBackdrop = userBackdrop(getColor(R.color.echo_events_glow))
         userView = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -3547,11 +3536,8 @@ class MainActivity : AppCompatActivity() {
                 showEventMoreDialog(ch)
                 true
             }
-            for (i in 0 until childCount) {
-                val child = getChildAt(i)
-                if (child is ImageButton) child.ring(24)
-            }
-            post { findViewById<View>(R.id.menu_more)?.ring(24) }
+            grayNavigationFocus()
+            post { findViewById<View>(R.id.menu_more)?.grayFocus(0, oval = true) }
         }
 
         val fallbackLogo = ImageView(this).apply {
@@ -4111,7 +4097,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     // order = ordine delle categorie deciso dall'admin (se null: ordine automatico)
-    // Filtri a pulsanti Expressive: pillola tonale; quello scelto diventa giallo (evidenziatore), cambia forma e rimbalza
+    // Filtri a pulsanti Expressive: pillola tonale; quello scelto cambia forma e rimbalza
     private fun filterButton(group: ViewGroup, label: String, checked: Boolean): MaterialButton {
         val b = layoutInflater.inflate(R.layout.item_filter_button, group, false) as MaterialButton
         val st = arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf())
@@ -4122,7 +4108,7 @@ class MainActivity : AppCompatActivity() {
             ColorStateList(st, intArrayOf(c(MR.attr.colorOnSecondaryContainer), c(MR.attr.colorOnSurface)))
         )
         b.text = label
-        b.ring(20)
+        b.grayFocus(20)
         b.isChecked = checked
         return b
     }
@@ -4649,21 +4635,11 @@ class MainActivity : AppCompatActivity() {
         return this
     }
 
-    // Evidenziazione ben visibile (anello + sfondo colorato) per pulsanti, chip e righe quando hanno il focus
-    private fun <T : View> T.ring(radiusDp: Int, color: Int = focusColor(context)): T {
-        val d = focusRingDrawable(color, dp(3), false, dp(radiusDp).toFloat(), fill = true)
-        // i pulsanti Material hanno margini interni (inset) sopra/sotto: l'anello li segue, così combacia col pulsante
-        foreground = if (this is MaterialButton) InsetDrawable(d, 0, insetTop, 0, insetBottom) else d
-        // i chip hanno un'area di tocco più grande del chip: la tolgo, così l'anello è grande quanto il chip
-        if (this is Chip) setEnsureMinTouchTargetSize(false)
-        return this
-    }
-
     private fun outlinedBtn(label: String, onClick: () -> Unit) =
         MaterialButton(this, null, MR.attr.materialButtonOutlinedStyle).apply {
             text = label
             setOnClickListener { onClick() }
-            ring(24)
+            grayFocus(24)
         }
 
     // Categorie Impostazioni stile Echo Expressive:
@@ -4762,6 +4738,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         fab = ExtendedFloatingActionButton(this).apply {
+            grayFocus(24)
             text = "Nuova categoria"
             setIconResource(R.drawable.ic_add)
             setOnClickListener {
@@ -5065,9 +5042,11 @@ class MainActivity : AppCompatActivity() {
         // Il tipo si può cambiare anche dopo: categorie e canali restano gli stessi, cambia solo come si vedono
         val typeLabel = tv("Tipo di sezione", 13f, c(MR.attr.colorOnSurfaceVariant)).apply { setPadding(0, dp(16), 0, dp(4)) }
         val radioChannels = MaterialRadioButton(this).apply {
+            grayFocus(16)
             id = View.generateViewId(); text = "Lista di canali"; isChecked = cur?.isLive != true
         }
         val radioLive = MaterialRadioButton(this).apply {
+            grayFocus(16)
             id = View.generateViewId(); text = "Eventi live"; isChecked = cur?.isLive == true
         }
         val typeGroup = android.widget.RadioGroup(this).apply {
@@ -5122,13 +5101,14 @@ class MainActivity : AppCompatActivity() {
                 v.background = if (on) GradientDrawable().apply {
                     shape = GradientDrawable.OVAL
                     setColor(c(R.attr.pezSelection))
-                } else selectable()
+                } else null
             }
         }
         Sections.ICONS.forEach { (key, res) ->
             val v = ImageView(this).apply {
                 setImageResource(res)
                 setPadding(dp(12), dp(12), dp(12), dp(12))
+                grayFocus(0, oval = true)
                 setOnClickListener {
                     onPick(key)
                     paint(key)
@@ -5205,8 +5185,7 @@ class MainActivity : AppCompatActivity() {
         val box = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(24), dp(14), dp(24), dp(14))
-            background = selectableBounded()
-            ring(16)
+            grayFocus(16)
             isClickable = true
             isFocusable = true
             setOnClickListener { onClick() }
@@ -5246,8 +5225,7 @@ class MainActivity : AppCompatActivity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(24), dp(16), dp(24), dp(16))
-            background = selectableBounded()
-            ring(16)
+            grayFocus(16)
             isClickable = true
             isFocusable = true
             setOnClickListener {
@@ -5279,10 +5257,9 @@ class MainActivity : AppCompatActivity() {
                 setColor(c(MR.attr.colorSurfaceContainerHigh))
                 setStroke(dp(1), c(MR.attr.colorOutlineVariant))
             }
-            foreground = selectable()
             isClickable = true
             isFocusable = true
-            ring(26)
+            grayFocus(26)
             contentDescription = "Scegli colore tema"
             setOnClickListener { accentPickerDialog() }
             addView(ImageView(context).apply {
@@ -5299,10 +5276,9 @@ class MainActivity : AppCompatActivity() {
                 setColor(Color.TRANSPARENT)
                 setStroke(dp(if (!isCustom) 2 else 1), if (!isCustom) onC else outlineC)
             }
-            foreground = selectable()
             isClickable = true
             isFocusable = true
-            ring(26)
+            grayFocus(26)
             contentDescription = "Tema predefinito"
             setOnClickListener {
                 if (customAccentOn()) {
@@ -5328,10 +5304,9 @@ class MainActivity : AppCompatActivity() {
                     setColor(swatchColor)
                     if (selected) setStroke(dp(3), onC)
                 }
-                foreground = selectable()
                 isClickable = true
                 isFocusable = true
-                ring(26)
+                grayFocus(26)
                 contentDescription = label
                 setOnClickListener {
                     prefs.edit()
@@ -6247,6 +6222,7 @@ class MainActivity : AppCompatActivity() {
         val group = android.widget.RadioGroup(this).apply { orientation = LinearLayout.VERTICAL }
         cats.forEachIndexed { k, cat ->
             group.addView(MaterialRadioButton(this).apply {
+                grayFocus(16)
                 id = View.generateViewId()
                 text = cat.name
                 isChecked = k == ci

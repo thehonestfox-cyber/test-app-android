@@ -207,15 +207,13 @@ class ChannelAdapter(
             cardElevation = 0f
             isClickable = true
             isFocusable = true
-            enableFocusRing()
+            useGrayCardFocus()
             addView(row)
             layoutParams = RecyclerView.LayoutParams(MATCH, WRAP).apply { topMargin = dp(6) }
         }
         // Le intestazioni di categoria non prendono il focus: salendo col telecomando la lista non le
         // scopriva più e la prima categoria restava nascosta sopra. Qui la si riporta in vista.
-        val ring = card.onFocusChangeListener
         card.onFocusChangeListener = View.OnFocusChangeListener { v, has ->
-            ring?.onFocusChange(v, has)
             if (has) revealHeaderAbove(v)
         }
         return ItemHolder(card, logo, name, sub)
@@ -302,7 +300,7 @@ class CategoryChipAdapter(
             strokeWidth = 0
             isClickable = true
             isFocusable = true
-            enableFocusRing()
+            useGrayCardFocus()
             addView(tv, ViewGroup.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
             layoutParams = RecyclerView.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT,

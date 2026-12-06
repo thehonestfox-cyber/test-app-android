@@ -43,10 +43,11 @@ private fun mediumFont(): Typeface =
  */
 open class PressTile(
     context: Context,
-    tileColor: Int,
+    private val tileColor: Int,
     radii: FloatArray,
     veilColor: Int = Color.WHITE,
     private val veilStrength: Float = 0.5f,
+    private val focusedTileColor: Int = context.getColor(R.color.echo_events_highlight),
     private val onTap: () -> Unit
 ) : FrameLayout(context) {
 
@@ -57,11 +58,6 @@ open class PressTile(
     )
     private val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = tileColor }
     private val veilPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = veilColor }
-    private val focusPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.STROKE
-        strokeWidth = 8 * d          // metà finisce fuori dal clip: 4dp visibili
-        color = focusColor(context)
-    }
     private val rect = RectF()
     private val shape = Path()
 
@@ -99,6 +95,7 @@ open class PressTile(
     }
 
     override fun onDraw(canvas: Canvas) {
+        bgPaint.color = if (isFocused) focusedTileColor else tileColor
         canvas.drawPath(shape, bgPaint)
     }
 
@@ -116,13 +113,6 @@ open class PressTile(
             )
             veilPaint.alpha = (255 * veilStrength * veilAlpha).toInt()
             canvas.drawCircle(touchX, touchY, far * veilProgress, veilPaint)
-            canvas.restoreToCount(save)
-        }
-        // bordo giallo del focus (telecomando / tastiera)
-        if (isFocused) {
-            val save = canvas.save()
-            canvas.clipPath(shape)
-            canvas.drawPath(shape, focusPaint)
             canvas.restoreToCount(save)
         }
     }
@@ -269,7 +259,11 @@ class HomeTile(
     sub: String,
     tileColor: Int,
     onTap: () -> Unit
-) : PressTile(context, tileColor, uniform(context, 28), onTap = onTap) {
+) : PressTile(
+    context, tileColor, uniform(context, 28),
+    focusedTileColor = Color.rgb(77, 78, 83), // Titolo bianco anche in tema chiaro.
+    onTap = onTap
+) {
 
     init {
         contentDescription = title

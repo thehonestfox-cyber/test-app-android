@@ -25,3 +25,7 @@ Nelle schermate di confronto, il centro di «Indietro» coincide (x≈109 px), m
 La schermata riprende il riferimento Echo Expressive: barra con Indietro e titolo, sfumatura grigio-blu e pannello arrotondato a 16dp dai lati. Le categorie hanno titoli da 20sp e caroselli con copertine orizzontali da 220 × 124dp separate da 8dp. Il bordo di ogni card include 4dp di spazio interno attorno alla copertina e ai testi, che non vengono ritagliati dagli angoli. Il titolo e il nome completo del canale restano sotto la copertina; l’orario e lo stato dell’evento sono in alto a sinistra sull’immagine. Non vengono inseriti controlli Cerca o Filtra. La schermata di dettaglio, la Home e il player restano separati.
 
 Con il telecomando, le schede Eventi conservano il focus per la navigazione e usano solo il fondo grigio arrotondato di Echo, senza contorni. Tornando alla prima scheda di una riga si ripristina il margine iniziale; spostandosi verso l’alto il titolo della categoria viene riportato in vista insieme alla scheda.
+
+## Evidenza del telecomando
+
+Home, Completa, canali, Impostazioni e controlli condividono un riempimento grigio per il focus, senza anello giallo. Le schede Eventi conservano il loro fondo grigio Echo. I colori delle selezioni persistenti (ad esempio il filtro attivo) restano distinti dal focus; il giallo della sfumatura Home non cambia.

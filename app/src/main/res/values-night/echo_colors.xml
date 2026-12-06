@@ -13,4 +13,5 @@
     <color name="echo_events_secondary">#9696A1</color>
     <color name="echo_events_glow">#7885AA</color>
     <color name="echo_events_highlight">#27282D</color>
+    <color name="echo_focus_overlay">#38A5A5A5</color>
 </resources>

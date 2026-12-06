@@ -23,6 +23,9 @@
     </style>
 
     <style name="Theme.IPTV" parent="Theme.Material3Expressive.DayNight.NoActionBar">
+        <item name="android:colorFocusedHighlight">@color/echo_focus_overlay</item>
+        <item name="android:colorControlHighlight">@color/echo_focus_overlay</item>
+        <item name="colorControlHighlight">@color/echo_focus_overlay</item>
         <item name="tabStyle">@style/Widget.IPTV.TabLayout</item>
         <item name="snackbarStyle">@style/Widget.IPTV.Snackbar</item>
         <item name="circularProgressIndicatorStyle">@style/Widget.IPTV.CircularProgress</item>

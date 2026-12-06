@@ -1,8 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Palette DAZN - tema chiaro: sfondo bianco, selezione grigio scuro.
-         Il giallo #F6FF00 è usato SOLO per il bordo del focus (telecomando), identico nei due temi. -->
-    <color name="pez_focus">#F6FF00</color>
+    <!-- Il giallo è riservato alla sfumatura della Home. -->
+    <color name="pez_home_glow">#F6FF00</color>
     <color name="pez_background">#FFFFFF</color>
     <color name="pez_surface">#FFFFFF</color>
     <color name="pez_toolbar">#F2F4F5</color>            <!-- barra del titolo -->

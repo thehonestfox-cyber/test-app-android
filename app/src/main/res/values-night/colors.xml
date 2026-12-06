@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Palette DAZN - tema scuro: sfondo nero, selezione grigio chiaro (il giallo è solo il bordo del focus) -->
+    <!-- Palette DAZN - tema scuro: sfondo nero, selezione grigio chiaro -->
     <color name="pez_background">#000000</color>
     <color name="pez_surface">#000000</color>
     <color name="pez_toolbar">#0C161C</color>            <!-- barra del titolo (grigio scuro DAZN) -->
