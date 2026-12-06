@@ -26,7 +26,7 @@ private fun focusOverlay(context: Context) = ContextCompat.getColor(context, R.c
 fun MaterialCardView.useGrayCardFocus() {
     defaultFocusHighlightEnabled = false
     val gray = focusOverlay(context)
-    cardForegroundColor = ColorStateList(focusAndPressStates, intArrayOf(gray, gray, Color.TRANSPARENT))
+    setCardForegroundColor(ColorStateList(focusAndPressStates, intArrayOf(gray, gray, Color.TRANSPARENT)))
     rippleColor = ColorStateList.valueOf(Color.TRANSPARENT)
 }
 
