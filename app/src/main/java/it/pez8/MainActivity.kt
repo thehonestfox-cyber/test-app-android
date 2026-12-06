@@ -4662,6 +4662,9 @@ class MainActivity : AppCompatActivity() {
     private fun buildAdmin() {
         val page = layoutInflater.inflate(R.layout.view_settings_page, null, false)
         adminAppBar = page.findViewById(R.id.settingsAppBar)
+        // Un ColorDrawable trasparente viene convertito in una forma ricolorabile da Material.
+        // Senza drawable, il collasso non può applicare il colore dello stato lifted.
+        adminAppBar.background = null
         adminCollapsing = page.findViewById(R.id.settingsCollapsingToolbar)
         adminHeroIcon = page.findViewById(R.id.settingsHeroIcon)
         adminScroll = page.findViewById(R.id.settingsScroll)

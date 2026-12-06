@@ -10,10 +10,11 @@
         android:id="@+id/settingsAppBar"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:background="@android:color/transparent"
+        android:background="@null"
         android:outlineProvider="none"
         app:elevation="0dp"
         app:liftOnScroll="false"
+        app:liftOnScrollColor="@android:color/transparent"
         app:statusBarForeground="@null">
 
         <com.google.android.material.appbar.CollapsingToolbarLayout
