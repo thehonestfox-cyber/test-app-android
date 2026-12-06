@@ -25,25 +25,10 @@ import java.util.concurrent.Future
 import java.util.concurrent.TimeUnit
 import java.util.zip.GZIPInputStream
 
-/**
- * Integrazione delle playlist M3U / Xtream italiane provenienti da Vegeta TV (v11.7).
- *
- * Funzionamento:
- *  1. Scarica dinamicamente l'elenco aggiornato dei server dal bootstrap di Vegeta TV
- *     (`http://vegetatvoficial.duckdns.org/bootstrap.php`) con le stesse intestazioni dell'APK.
- *  2. Filtra le playlist italiane (bandiera 🇮🇹 o parole chiave Italia/Italy/IT nei flag del server).
- *  3. Per ogni server italiano:
- *     - se è un URL Xtream (`get.php` / `player_api.php`), interroga solo le categorie live italiane
- *       (prima via cache proxy `xtream_cache.php`, poi direttamente su `player_api.php`) e costruisce
- *       i flussi live `.m3u8` con fallback automatico `.ts` (evitando VOD/serie e download da decine di MB);
- *     - se l'API Xtream non risponde o il server è una playlist M3U diretta, legge lo stream M3U
- *       riga per riga tenendo solo i canali live italiani.
- *  4. Unisce i canali duplicati (mantenendo tutti i server funzionanti nei `fallbacks`) e salva
- *     il risultato su disco (`vegeta_it_v1.json`) per un avvio istantaneo.
- */
+/** Catalogo live M3U/Xtream di Vegeta TV, senza filtri per paese. */
 object VegetaPlaylists {
     private const val TAG = "VegetaPlaylists"
-    private const val CACHE_FILE = "vegeta_it_v2.json"
+    private const val CACHE_FILE = "vegeta_live_v3.json"
     private const val REFRESH_MS = 15 * 60_000L
     private const val SOURCE_RANK = 2
 
@@ -67,13 +52,13 @@ object VegetaPlaylists {
 
     private const val MAX_WORKING_SERVERS = 64
     private const val MIN_FAST_SERVERS = 64
-    private const val MAX_CONCURRENT_SERVERS = 12
-    private const val MAX_PARALLEL_CAT_FALLBACK = 20
-    private const val MAX_CHANNELS_PER_SERVER = 5000
-    private const val MAX_M3U_BYTES = 18L * 1024L * 1024L
-    private const val MAX_M3U_LINES = 250_000
+    private const val MAX_CONCURRENT_SERVERS = 4
+    private const val MAX_CHANNELS_PER_SERVER = 100_000
+    private const val MAX_CATALOG_CHANNELS = 160_000
+    private const val MAX_M3U_BYTES = 64L * 1024L * 1024L
+    private const val MAX_M3U_LINES = 500_000
 
-    // Budget per scansionare TUTTI i server di Vegeta TV in parallelo estraendo solo i canali italiani
+    // Budget della sincronizzazione automatica; i server restano apribili singolarmente.
     private const val REFRESH_BUDGET_MS = 26_000L
     private const val FAST_EXIT_MS = 26_000L
     private const val SINGLE_SERVER_EXIT_MS = 26_000L
@@ -95,8 +80,6 @@ object VegetaPlaylists {
         val name: String,
         val url: String,
         val flags: String,
-        val primaryItaly: Boolean,
-        val dedicatedItaly: Boolean,
         val working: Boolean = false,
         val channelCount: Int = 0,
         val activeCons: Int = -1,
@@ -144,14 +127,12 @@ object VegetaPlaylists {
     @Volatile private var memFetchedAt = 0L
 
     /** Stato sintetico mostrato in Impostazioni › Admin › Playlist. */
-    @Volatile var diag = "Playlist italiane Vegeta TV: in attesa di sincronizzazione"
+    @Volatile var diag = "Playlist Vegeta TV: in attesa di sincronizzazione"
         private set
 
     // --- Regex di classificazione lingua/categoria/pulizia nomi ---
 
     private val diacriticsRe = Regex("""\p{M}+""")
-    private val italyKeywordRe = Regex("""(?<![\p{L}\p{N}])(it|italy|italie|italia|italian|italiano)(?![\p{L}\p{N}])""")
-
     private val adultRe = Regex(
         """\b(xxx|adult|adults|adulti|porn|porno|18\+|for adults|erotic|erotico|hot club|sex|sexy|playboy|brazzers|redlight|penthouse|dorcel|private tv|vivid)\b""",
         RegexOption.IGNORE_CASE
@@ -221,14 +202,14 @@ object VegetaPlaylists {
     /** true se il catalogo Vegeta TV è già stato scaricato di recente in questa sessione. */
     fun isFresh(): Boolean = memCatalog != null && System.currentTimeMillis() - memFetchedAt < REFRESH_MS
 
-    /** Restituisce subito i canali italiani già salvati (memoria -> disco), senza rete. */
+    /** Restituisce subito i canali live già salvati (memoria -> disco), senza rete. */
     fun cached(cacheDir: File): List<Channel> {
         memCatalog?.let { return it }
         loadCache(cacheDir)
         return memCatalog ?: emptyList()
     }
 
-    /** Restituisce le playlist italiane rilevate (memoria -> disco), senza rete. */
+    /** Restituisce le playlist rilevate (memoria -> disco), senza rete. */
     fun cachedServers(cacheDir: File): List<ServerInfo> {
         memServers?.let { return it }
         loadCache(cacheDir)
@@ -264,8 +245,7 @@ object VegetaPlaylists {
     }
 
     /**
-     * Scarica l'elenco server dal bootstrap di Vegeta TV, seleziona le playlist italiane e carica
-     * i canali live italiani (con cache su disco). Da chiamare fuori dal thread UI.
+     * Scarica l'elenco server e il catalogo live senza restrizioni geografiche. Da chiamare in background.
      */
     fun refresh(cacheDir: File, force: Boolean = false): List<Channel> {
         val now = System.currentTimeMillis()
@@ -289,11 +269,10 @@ object VegetaPlaylists {
                 return prev
             }
 
-            val allServers = parseServersText(payload.serversText)
-            val italianServers = selectItalianServers(allServers)
-            if (italianServers.isEmpty()) {
+            val servers = parseServersText(payload.serversText)
+            if (servers.isEmpty()) {
                 val prev = cached(cacheDir)
-                diag = "Nessuna playlist italiana trovata su Vegeta TV (${allServers.size} server totali)"
+                diag = "Nessun server Vegeta TV trovato"
                 Log.d(TAG, diag)
                 return prev
             }
@@ -303,22 +282,23 @@ object VegetaPlaylists {
             val collected = ArrayList<Channel>()
             var workingCount = 0
 
-            // Lancia fino a MAX_CONCURRENT_SERVERS server italiani in parallelo e raccoglie subito i più veloci
+            // Lancia fino a MAX_CONCURRENT_SERVERS server in parallelo e raccoglie subito i più veloci
             var cursor = 0
-            while (cursor < italianServers.size && workingCount < MAX_WORKING_SERVERS) {
+            while (cursor < servers.size && workingCount < MAX_WORKING_SERVERS && collected.size < MAX_CATALOG_CHANNELS) {
                 val remGlobal = globalDeadline - SystemClock.elapsedRealtime()
                 if (remGlobal < 1_200L) break
-                val end = minOf(cursor + MAX_CONCURRENT_SERVERS, italianServers.size)
-                val wave = italianServers.subList(cursor, end)
+                val end = minOf(cursor + MAX_CONCURRENT_SERVERS, servers.size)
+                val wave = servers.subList(cursor, end)
                 cursor = end
 
                 val pool = Executors.newFixedThreadPool(wave.size)
                 val ecs = ExecutorCompletionService<ServerFetchResult>(pool)
                 val futures = ArrayList<Future<ServerFetchResult>>(wave.size)
                 val waveDeadline = minOf(globalDeadline, SystemClock.elapsedRealtime() + SERVER_DEADLINE_MS)
+                val remainingCapacity = ((MAX_CATALOG_CHANNELS - collected.size) / wave.size).coerceAtLeast(1)
                 for (srv in wave) {
                     futures.add(ecs.submit(Callable {
-                        fetchServerChannels(srv, waveDeadline)
+                        fetchServerChannels(srv, waveDeadline, limit = minOf(MAX_CHANNELS_PER_SERVER, remainingCapacity))
                     }))
                 }
 
@@ -369,10 +349,10 @@ object VegetaPlaylists {
                 if (workingCount >= 1 && elapsedAfterWave >= SINGLE_SERVER_EXIT_MS) break
             }
 
-            // Se ci sono server italiani che non hanno fatto in tempo a scaricare l'intero catalogo canali,
+            // Se ci sono server che non hanno fatto in tempo a scaricare l'intero catalogo canali,
             // interroga comunque in 2s `player_api.php` per leggere `active_cons / max_connections` così l'utente
             // vede il conteggio connessioni completo su TUTTE le playlist in Impostazioni › Playlist!
-            val unprobed = italianServers.filter { it.index !in resultsByIdx }
+            val unprobed = servers.filter { it.index !in resultsByIdx }
             val extraConnByIdx = HashMap<Int, Pair<Int, Int>>()
             if (unprobed.isNotEmpty()) {
                 val probePool = Executors.newFixedThreadPool(minOf(unprobed.size, 8))
@@ -399,7 +379,7 @@ object VegetaPlaylists {
 
             // Ordina i server mettendo SEMPRE IN CIMA quelli con più posti liberi reali (`freeSlots` es. ∞ / 250 / 100)
             // e in fondo quelli da max_connections=1 o già pieni (`activeCons >= maxCons`)!
-            val updatedServers = italianServers.map { srv ->
+            val updatedServers = servers.map { srv ->
                 val res = resultsByIdx[srv.index]
                 val extraConn = extraConnByIdx[srv.index]
                 when {
@@ -454,7 +434,7 @@ object VegetaPlaylists {
             val totalMs = SystemClock.elapsedRealtime() - startedMono
             Log.d(
                 TAG,
-                "Vegeta TV (${totalMs}ms): ${allServers.size} server totali, ${italianServers.size} italiani, " +
+                "Vegeta TV (${totalMs}ms): ${servers.size} server totali, " +
                     "$workingCount attivi, ${collected.size} canali grezzi"
             )
 
@@ -462,9 +442,9 @@ object VegetaPlaylists {
                 val prev = cached(cacheDir)
                 memServers = updatedServers
                 diag = if (prev.isNotEmpty()) {
-                    "${italianServers.size} playlist italiane rilevate · 0 attive ora (uso cache: ${prev.size} canali)"
+                    "${servers.size} playlist rilevate · 0 attive ora (uso cache: ${prev.size} canali)"
                 } else {
-                    "${italianServers.size} playlist italiane rilevate · nessun canale disponibile ora"
+                    "${servers.size} playlist rilevate · nessun canale disponibile ora"
                 }
                 saveCache(cacheDir, prev, updatedServers, payload.serversVersion)
                 return prev
@@ -474,7 +454,7 @@ object VegetaPlaylists {
             memCatalog = merged
             memServers = updatedServers
             memFetchedAt = System.currentTimeMillis()
-            diag = "$workingCount/${updatedServers.size} server Vegeta TV con canali italiani · ${merged.size} canali"
+            diag = "$workingCount/${updatedServers.size} server Vegeta TV con canali live · ${merged.size} canali"
             saveCache(cacheDir, merged, updatedServers, payload.serversVersion)
             return merged
         }
@@ -642,24 +622,19 @@ object VegetaPlaylists {
             }
             if (!seenUrls.add(url)) continue
             idx++
-            val primary = isPrimaryItalyFlags(flags)
-            val anyIt = hasItalyFlags(flags)
-            val dedicated = anyIt && !hasOtherRegionFlag(flags)
             out.add(
                 ServerInfo(
                     index = idx,
                     name = "Server $idx",
                     url = url,
-                    flags = flags,
-                    primaryItaly = primary,
-                    dedicatedItaly = dedicated
+                    flags = flags
                 )
             )
         }
         return out
     }
 
-    // ---------- 2) Selezione server italiani (replica di ServerRegion.ITALY + supporto multi-flag) ----------
+    // ---------- 2) Normalizzazione dei flag e dei nomi ----------
 
     private fun normalizeForMatch(s: String): String =
         diacriticsRe.replace(Normalizer.normalize(s, Normalizer.Form.NFD), "")
@@ -689,40 +664,11 @@ object VegetaPlaylists {
     private fun hasOtherRegionFlag(s: String): Boolean =
         extractFlagPairs(s).any { (a, b) -> a != RI_I || b != RI_T }
 
-    private fun hasItalyFlags(flags: String): Boolean {
-        if (flags.isBlank()) return false
-        if (FLAG_ITALY in flags) return true
-        return italyKeywordRe.containsMatchIn(normalizeForMatch(flags))
-    }
-
-    /** Esattamente la logica di `Lpw2.f` in Vegeta TV: prima bandiera emoji = 🇮🇹, oppure parola chiave Italia/IT. */
-    private fun isPrimaryItalyFlags(flags: String): Boolean {
-        if (flags.isBlank()) return false
-        val pairs = extractFlagPairs(flags)
-        if (pairs.isNotEmpty()) {
-            val first = pairs.first()
-            return first.first == RI_I && first.second == RI_T
-        }
-        return italyKeywordRe.containsMatchIn(normalizeForMatch(flags))
-    }
-
-    /**
-     * Scansiona TUTTI i server presenti nel bootstrap di Vegeta TV (ordinando prima quelli con bandiera 🇮🇹,
-     * poi i multi-nazione/globali): da ciascun server estrae ESCLUSIVAMENTE le categorie e i canali italiani!
-     */
-    private fun selectItalianServers(all: List<ServerInfo>): List<ServerInfo> {
-        val dedicated = all.filter { it.dedicatedItaly }
-        val primaryMulti = all.filter { it.primaryItaly && !it.dedicatedItaly }
-        val secondaryMulti = all.filter { hasItalyFlags(it.flags) && !it.primaryItaly && !it.dedicatedItaly }
-        val rest = all.filter { it !in dedicated && it !in primaryMulti && it !in secondaryMulti }
-        return dedicated + primaryMulti + secondaryMulti + rest
-    }
-
     // ---------- 3) Caricamento canali da un singolo server (Xtream Live API + fallback M3U streaming) ----------
 
     private fun remainingMs(deadlineMs: Long): Long = deadlineMs - SystemClock.elapsedRealtime()
 
-    private fun fetchServerChannels(server: ServerInfo, deadlineMs: Long): ServerFetchResult {
+    private fun fetchServerChannels(server: ServerInfo, deadlineMs: Long, limit: Int = MAX_CHANNELS_PER_SERVER): ServerFetchResult {
         if (Thread.currentThread().isInterrupted || remainingMs(deadlineMs) < 800L) {
             return ServerFetchResult(server.index, emptyList())
         }
@@ -734,7 +680,7 @@ object VegetaPlaylists {
                 ex.shutdown()
                 f
             }
-            var chs = fetchXtreamItalianLive(creds, server.dedicatedItaly, deadlineMs)
+            var chs = fetchXtreamLive(creds, deadlineMs, limit)
             // Fallback M3U (`get.php`) su QUALSIASI server quando l'API Xtream `player_api.php` non ha restituito canali
             // (alcuni pannelli come Server 1 hanno `player_api.php` disabilitato o dietro Cloudflare/UA check ma erogano regolarmente `get.php`!)
             if (chs.isEmpty() && !Thread.currentThread().isInterrupted && remainingMs(deadlineMs) >= 1_500L) {
@@ -744,9 +690,9 @@ object VegetaPlaylists {
                     "${creds.baseUrl}/get.php?username=${encodeQuery(creds.username)}" +
                         "&password=${encodeQuery(creds.password)}&type=m3u_plus&output=m3u8"
                 }
-                chs = fetchM3uItalianLive(m3uUrl, server.dedicatedItaly, deadlineMs)
+                chs = fetchM3uLive(m3uUrl, deadlineMs, limit)
                 if (chs.isEmpty() && server.url != m3uUrl && !Thread.currentThread().isInterrupted && remainingMs(deadlineMs) >= 1_500L) {
-                    chs = fetchM3uItalianLive(server.url, server.dedicatedItaly, deadlineMs)
+                    chs = fetchM3uLive(server.url, deadlineMs, limit)
                 }
             }
             val (activeC, maxC) = try {
@@ -757,16 +703,16 @@ object VegetaPlaylists {
             }
             return ServerFetchResult(server.index, chs, activeC, maxC)
         }
-        val chs = fetchM3uItalianLive(server.url, server.dedicatedItaly, deadlineMs)
+        val chs = fetchM3uLive(server.url, deadlineMs, limit)
         return ServerFetchResult(server.index, chs)
     }
 
     /**
-     * Carica (con cache in memoria) i soli canali italiani di un singolo server Vegeta TV.
+     * Carica (con cache in memoria) i canali live di un singolo server Vegeta TV.
      */
     private val singleServerCache = ConcurrentHashMap<String, List<Channel>>()
 
-    fun loadSingleServerItalian(cacheDir: File, server: ServerInfo, timeoutMs: Long = 22_000L): List<Channel> {
+    fun loadSingleServer(cacheDir: File, server: ServerInfo, timeoutMs: Long = 22_000L): List<Channel> {
         singleServerCache[server.url]?.takeIf { it.isNotEmpty() }?.let { return it }
         val res = fetchServerChannels(server, SystemClock.elapsedRealtime() + timeoutMs)
         if (res.channels.isNotEmpty()) {
@@ -787,7 +733,8 @@ object VegetaPlaylists {
                 memServers = updated
                 val cat = memCatalog
                 if (cat != null) {
-                    val mergedAll = MandraStreams.mergeChannels(cat + res.channels)
+                    val remaining = (MAX_CATALOG_CHANNELS - cat.size).coerceAtLeast(0)
+                    val mergedAll = if (remaining == 0) cat else MandraStreams.mergeChannels(cat + res.channels.take(remaining))
                     memCatalog = mergedAll
                     saveCache(cacheDir, mergedAll, updated, "")
                 }
@@ -856,128 +803,13 @@ object VegetaPlaylists {
         }
     }
 
-    private fun categoryPriority(name: String): Int {
-        val n = normalizeForMatch(name)
-        return when {
-            "dazn" in n || "sport" in n || "calcio" in n || "serie a" in n || "champions" in n -> 0
-            "sky" in n || "prime" in n || "now" in n || "eurosport" in n -> 1
-            "general" in n || "nazional" in n || "rai" in n || "mediaset" in n || "digitale" in n || "dtt" in n -> 2
-            "cinema" in n || "intratten" in n || "doc" in n -> 3
-            else -> 4
-        }
-    }
-
-    private fun fetchXtreamItalianLive(creds: XtreamCreds, dedicatedItaly: Boolean, deadlineMs: Long): List<Channel> {
+    private fun fetchXtreamLive(creds: XtreamCreds, deadlineMs: Long, limit: Int): List<Channel> {
         if (Thread.currentThread().isInterrupted || remainingMs(deadlineMs) < 800L) return emptyList()
-        var useCacheProxy = true
-        val catsRes = fetchXtreamCategories(creds, tryProxy = true, deadlineMs = deadlineMs)
-        if (catsRes.second) useCacheProxy = false
-        val cats = catsRes.first
-        val selectedCats = selectItalianCategories(cats, dedicatedItaly)
-        val catNames = selectedCats.associate { it.id to it.name }
-        val allCatNames = cats.associate { it.id to it.name }
-
-        if (Thread.currentThread().isInterrupted || remainingMs(deadlineMs) < 800L) return emptyList()
-
-        // 1) Se conosciamo già le categorie italiane (sottoinsieme <= 24 di un pannello multi-nazione),
-        //    scarica SUBITO solo le categorie italiane in parallelo (come fa l'app ufficiale Vegeta TV!):
-        //    su pannelli globali da 30.000-80.000 canali (come Server 1) è 10x più veloce che scaricare
-        //    l'intero JSON globale `get_live_streams` da 25 MB che andrebbe in timeout!
-        if (selectedCats.isNotEmpty() && selectedCats.size <= 24 && cats.size > selectedCats.size) {
-            val topCats = selectedCats.sortedBy { categoryPriority(it.name) }.take(MAX_PARALLEL_CAT_FALLBACK)
-            val catPool = Executors.newFixedThreadPool(minOf(topCats.size, 6))
-            val byCatOut = ArrayList<Channel>()
-            try {
-                val futs = topCats.map { cat ->
-                    catPool.submit(Callable {
-                        fetchXtreamLiveStreams(
-                            creds = creds,
-                            categoryId = cat.id,
-                            allowedCatNames = catNames,
-                            allCatNames = allCatNames,
-                            dedicatedItaly = dedicatedItaly,
-                            tryProxy = useCacheProxy,
-                            onProxyFailed = { useCacheProxy = false },
-                            limit = (MAX_CHANNELS_PER_SERVER / topCats.size.coerceAtLeast(1)).coerceAtLeast(250),
-                            deadlineMs = deadlineMs
-                        )
-                    })
-                }
-                for (f in futs) {
-                    val rem = remainingMs(deadlineMs)
-                    if (rem <= 0L) {
-                        f.cancel(true)
-                        continue
-                    }
-                    val batch = try { f.get(rem, TimeUnit.MILLISECONDS) } catch (_: Exception) {
-                        f.cancel(true)
-                        emptyList()
-                    }
-                    byCatOut.addAll(batch)
-                    if (byCatOut.size >= MAX_CHANNELS_PER_SERVER) break
-                }
-            } finally {
-                catPool.shutdownNow()
-            }
-            if (byCatOut.isNotEmpty()) return byCatOut
-        }
-
-        // 2) Chiamata streaming gzip `get_live_streams` globale (O(1) RAM via JsonReader):
-        //    funziona anche quando le categorie sul pannello hanno nomi generici (es. "VIP SPORT", "DAZN", "SKY")
-        //    perché ispeziona i singoli canali italiani per nome (`IT: ...`, `🇮🇹`, `Sky Sport Uno`, `Rai 1`, ecc.)!
-        val allInOne = fetchXtreamLiveStreams(
-            creds = creds,
-            categoryId = null,
-            allowedCatNames = catNames,
-            allCatNames = allCatNames,
-            dedicatedItaly = dedicatedItaly,
-            tryProxy = useCacheProxy,
-            onProxyFailed = { useCacheProxy = false },
-            limit = MAX_CHANNELS_PER_SERVER,
-            deadlineMs = deadlineMs
-        )
-        if (allInOne.isNotEmpty()) return allInOne
-
-        // 3) Ultimo tentativo per-categoria se `selectedCats` > 24 o su server interamente dedicati 🇮🇹
-        if (selectedCats.isEmpty() || Thread.currentThread().isInterrupted || remainingMs(deadlineMs) < 1_500L) {
-            return emptyList()
-        }
-        val topCats = selectedCats.sortedBy { categoryPriority(it.name) }.take(MAX_PARALLEL_CAT_FALLBACK)
-        val catPool = Executors.newFixedThreadPool(minOf(topCats.size, 6))
-        val out = ArrayList<Channel>()
-        try {
-            val futs = topCats.map { cat ->
-                catPool.submit(Callable {
-                    fetchXtreamLiveStreams(
-                        creds = creds,
-                        categoryId = cat.id,
-                        allowedCatNames = catNames,
-                        allCatNames = allCatNames,
-                        dedicatedItaly = dedicatedItaly,
-                        tryProxy = useCacheProxy,
-                        onProxyFailed = { useCacheProxy = false },
-                        limit = (MAX_CHANNELS_PER_SERVER / topCats.size.coerceAtLeast(1)).coerceAtLeast(250),
-                        deadlineMs = deadlineMs
-                    )
-                })
-            }
-            for (f in futs) {
-                val rem = remainingMs(deadlineMs)
-                if (rem <= 0L) {
-                    f.cancel(true)
-                    continue
-                }
-                val batch = try { f.get(rem, TimeUnit.MILLISECONDS) } catch (_: Exception) {
-                    f.cancel(true)
-                    emptyList()
-                }
-                out.addAll(batch)
-                if (out.size >= MAX_CHANNELS_PER_SERVER) break
-            }
-        } finally {
-            catPool.shutdownNow()
-        }
-        return out
+        // Non consumare l'intero budget dei canali cercando i nomi delle categorie.
+        val categoryDeadline = minOf(deadlineMs, SystemClock.elapsedRealtime() + 3_000L)
+        val (categories, proxyFailed) = fetchXtreamCategories(creds, tryProxy = true, deadlineMs = categoryDeadline)
+        val categoriesById = categories.associate { it.id to it.name }
+        return fetchXtreamLiveStreams(creds, categoriesById, !proxyFailed, limit, deadlineMs)
     }
 
     /** Restituisce (categorie, proxyFailed). */
@@ -1044,23 +876,18 @@ object VegetaPlaylists {
 
     private fun fetchXtreamLiveStreams(
         creds: XtreamCreds,
-        categoryId: String?,
-        allowedCatNames: Map<String, String>,
-        allCatNames: Map<String, String>,
-        dedicatedItaly: Boolean,
+        categories: Map<String, String>,
         tryProxy: Boolean,
-        onProxyFailed: () -> Unit,
         limit: Int,
         deadlineMs: Long
     ): List<Channel> {
-        if (limit <= 0 || Thread.currentThread().isInterrupted || remainingMs(deadlineMs) < 800L) return emptyList()
-        val extra = if (!categoryId.isNullOrBlank()) mapOf("category_id" to categoryId) else emptyMap()
+        if (Thread.currentThread().isInterrupted || remainingMs(deadlineMs) < 800L) return emptyList()
+        val extra = emptyMap<String, String>() // get_live_streams globale: nessun category_id
         if (tryProxy) {
             val viaProxy = openXtreamCacheStream(creds, "get_live_streams", extra, API_CONNECT_MS, STREAMS_READ_MS, deadlineMs) { stream ->
-                parseXtreamLiveReader(stream, creds, categoryId, allowedCatNames, allCatNames, dedicatedItaly, limit, deadlineMs)
+                parseXtreamLiveReader(stream, creds, categories, limit, deadlineMs)
             }
-            if (viaProxy != null && viaProxy.isNotEmpty()) return viaProxy
-            if (viaProxy == null) onProxyFailed()
+            if (!viaProxy.isNullOrEmpty()) return viaProxy
         }
         if (Thread.currentThread().isInterrupted || remainingMs(deadlineMs) < 800L) return emptyList()
         val directUrl = buildPlayerApiUrl(creds, "get_live_streams", extra)
@@ -1071,17 +898,14 @@ object VegetaPlaylists {
             "Cache-Control" to "no-cache"
         )
         return openGetStream(directUrl, headers, API_CONNECT_MS, STREAMS_READ_MS, deadlineMs) { stream ->
-            parseXtreamLiveReader(stream, creds, categoryId, allowedCatNames, allCatNames, dedicatedItaly, limit, deadlineMs)
+            parseXtreamLiveReader(stream, creds, categories, limit, deadlineMs)
         } ?: emptyList()
     }
 
     private fun parseXtreamLiveReader(
         input: InputStream,
         creds: XtreamCreds,
-        forcedCategoryId: String?,
-        allowedCatNames: Map<String, String>,
-        allCatNames: Map<String, String>,
-        dedicatedItaly: Boolean,
+        categories: Map<String, String>,
         limit: Int,
         deadlineMs: Long
     ): List<Channel> {
@@ -1095,19 +919,14 @@ object VegetaPlaylists {
         val encPass = encodeSegment(creds.password)
         val livePrefix = "${creds.baseUrl}/live/$encUser/$encPass/"
 
-        val explicitMatches = ArrayList<Channel>()
-        val genericMatches = ArrayList<Channel>()
-        var sawForeign = false
+        val channels = ArrayList<Channel>()
 
         val reader = JsonReader(br)
         reader.isLenient = true
         try {
             when (reader.peek()) {
                 JsonToken.BEGIN_ARRAY -> {
-                    readLiveArray(
-                        reader, livePrefix, forcedCategoryId, allowedCatNames, allCatNames, dedicatedItaly,
-                        limit, deadlineMs, explicitMatches, genericMatches
-                    ) { sawForeign = true }
+                    readLiveArray(reader, livePrefix, categories, limit, deadlineMs, channels)
                 }
                 JsonToken.BEGIN_OBJECT -> {
                     reader.beginObject()
@@ -1119,10 +938,7 @@ object VegetaPlaylists {
                         }
                         val key = reader.nextName()
                         if (key in jsonArrayWrapperKeys && reader.peek() == JsonToken.BEGIN_ARRAY) {
-                            stoppedEarly = readLiveArray(
-                                reader, livePrefix, forcedCategoryId, allowedCatNames, allCatNames, dedicatedItaly,
-                                limit, deadlineMs, explicitMatches, genericMatches
-                            ) { sawForeign = true }
+                            stoppedEarly = readLiveArray(reader, livePrefix, categories, limit, deadlineMs, channels)
                             if (stoppedEarly) break
                         } else {
                             reader.skipValue()
@@ -1138,24 +954,16 @@ object VegetaPlaylists {
             try { reader.close() } catch (_: Exception) {}
         }
 
-        if (allowedCatNames.isNotEmpty() || forcedCategoryId != null) return explicitMatches
-        return if (sawForeign) explicitMatches
-        else if (dedicatedItaly) explicitMatches + genericMatches
-        else explicitMatches
+        return channels
     }
 
     private fun readLiveArray(
         reader: JsonReader,
         livePrefix: String,
-        forcedCategoryId: String?,
-        allowedCatNames: Map<String, String>,
-        allCatNames: Map<String, String>,
-        dedicatedItaly: Boolean,
+        categories: Map<String, String>,
         limit: Int,
         deadlineMs: Long,
-        explicitOut: MutableList<Channel>,
-        genericOut: MutableList<Channel>,
-        onForeign: () -> Unit
+        channels: MutableList<Channel>
     ): Boolean {
         reader.beginArray()
         var itemsSeen = 0
@@ -1170,13 +978,15 @@ object VegetaPlaylists {
             var streamId = ""
             var name = ""
             var icon = ""
-            var catId = forcedCategoryId ?: ""
+            var catId = ""
+            var streamType = ""
             var inlineCatName = ""
 
             reader.beginObject()
             while (reader.hasNext()) {
                 when (reader.nextName()) {
                     "stream_id" -> streamId = readScalarString(reader)
+                    "stream_type" -> streamType = readScalarString(reader)
                     "id" -> if (streamId.isEmpty()) streamId = readScalarString(reader) else reader.skipValue()
                     "name" -> name = readScalarString(reader)
                     "title", "stream_display_name" -> if (name.isEmpty()) name = readScalarString(reader) else reader.skipValue()
@@ -1195,37 +1005,10 @@ object VegetaPlaylists {
             }
             reader.endObject()
 
-            if (streamId.isEmpty() || name.isEmpty()) continue
-            if (isAdult(name) || isSeparatorChannel(name)) continue
-
-            val allowedCat = allowedCatNames[catId] ?: forcedCategoryId?.let { allowedCatNames[it] }
-            if (allowedCat != null) {
-                // Canale in una categoria italiana riconosciuta: scarta solo eventuali infiltrati esteri espliciti
-                if (!isExplicitItalianName(name) && isExplicitForeign(name)) continue
-                if (explicitOut.size >= limit) {
-                    if (forcedCategoryId != null) return true
-                    continue
-                }
-                buildXtreamChannel(name, allowedCat, icon, livePrefix, streamId)?.let { explicitOut.add(it) }
-            } else if (forcedCategoryId == null) {
-                // Anche se la categoria sul pannello non aveva "IT" nel titolo (es. "VIP SPORT", "DAZN", "LIVE"),
-                // controlla se il canale stesso è esplicitamente italiano e la sua categoria non è estera!
-                val rawCat = allCatNames[catId] ?: inlineCatName
-                if (rawCat.isNotEmpty() && (isAdult(rawCat) || (!isExplicitItalianCat(rawCat) && isExplicitForeign(rawCat)))) {
-                    onForeign()
-                    continue
-                }
-                val explicitIt = isExplicitItalianName(name) || (rawCat.isNotEmpty() && isExplicitItalianCat(rawCat) && !isExplicitForeign(name))
-                if (explicitIt) {
-                    if (explicitOut.size < limit) {
-                        buildXtreamChannel(name, rawCat, icon, livePrefix, streamId)?.let { explicitOut.add(it) }
-                    }
-                } else if (isExplicitForeign(name)) {
-                    onForeign()
-                } else if (dedicatedItaly && allowedCatNames.isEmpty() && genericOut.size < limit) {
-                    buildXtreamChannel(name, rawCat, icon, livePrefix, streamId)?.let { genericOut.add(it) }
-                }
-            }
+            val category = categories[catId] ?: inlineCatName
+            if (streamId.isEmpty() || !eligibleLiveEntry(name, category, streamType = streamType)) continue
+            buildXtreamChannel(name, category, icon, livePrefix, streamId)?.let { channels.add(it) }
+            if (channels.size >= limit) return true
         }
         reader.endArray()
         return false
@@ -1248,7 +1031,7 @@ object VegetaPlaylists {
 
     // ---------- 4) Parser streaming M3U (per playlist dirette o fallback get.php) ----------
 
-    private fun fetchM3uItalianLive(url: String, dedicatedItaly: Boolean, deadlineMs: Long): List<Channel> {
+    private fun fetchM3uLive(url: String, deadlineMs: Long, limit: Int): List<Channel> {
         if (Thread.currentThread().isInterrupted || remainingMs(deadlineMs) < 1_000L) return emptyList()
         for (ua in listOf(UA_PLAYER, "VLC/3.0.20 LibVLC/3.0.20")) {
             if (Thread.currentThread().isInterrupted || remainingMs(deadlineMs) < 1_000L) break
@@ -1259,17 +1042,17 @@ object VegetaPlaylists {
                 "Cache-Control" to "no-cache"
             )
             val res = openGetStream(url, headers, API_CONNECT_MS, STREAMS_READ_MS, deadlineMs) { rawStream ->
-                parseM3uStream(LimitedInputStream(rawStream, MAX_M3U_BYTES), dedicatedItaly, deadlineMs)
+                parseM3uStream(LimitedInputStream(rawStream, MAX_M3U_BYTES), limit) {
+                    Thread.currentThread().isInterrupted || remainingMs(deadlineMs) <= 0L
+                }
             }
             if (!res.isNullOrEmpty()) return res
         }
         return emptyList()
     }
 
-    private fun parseM3uStream(input: InputStream, dedicatedItaly: Boolean, deadlineMs: Long): List<Channel> {
-        val explicitOut = ArrayList<Channel>()
-        val genericOut = ArrayList<Channel>()
-        var sawForeign = false
+    internal fun parseM3uStream(input: InputStream, limit: Int, shouldStop: () -> Boolean): List<Channel> {
+        val channels = ArrayList<Channel>()
 
         var name = ""
         var group = ""
@@ -1281,7 +1064,7 @@ object VegetaPlaylists {
 
         BufferedReader(InputStreamReader(input, Charsets.UTF_8), 16 * 1024).use { br ->
             while (linesRead < MAX_M3U_LINES) {
-                if ((linesRead and 255) == 0 && (Thread.currentThread().isInterrupted || SystemClock.elapsedRealtime() > deadlineMs)) {
+                if ((linesRead and 255) == 0 && shouldStop()) {
                     break
                 }
                 val raw = br.readLine() ?: break
@@ -1321,26 +1104,7 @@ object VegetaPlaylists {
                     name = ""; group = ""; logo = ""; ua = ""; ref = ""; origin = ""
 
                     if (!rawUrl.startsWith("http://", true) && !rawUrl.startsWith("https://", true)) continue
-                    if (isVodUrl(rawUrl)) continue
-                    if (curName.isEmpty() || isAdult(curName) || isAdult(curGroup) || isSeparatorChannel(curName)) {
-                        continue
-                    }
-
-                    val groupIsIt = isExplicitItalianCat(curGroup)
-                    val groupIsFor = !groupIsIt && isExplicitForeign(curGroup)
-                    if (groupIsFor) {
-                        sawForeign = true
-                        continue
-                    }
-                    val isIt = groupIsIt || isExplicitItalianName(curName)
-                    val isFor = !isIt && isExplicitForeign(curName)
-                    if (isFor) {
-                        sawForeign = true
-                        continue
-                    }
-                    if (!isIt && !dedicatedItaly) continue
-                    if (isIt && explicitOut.size >= MAX_CHANNELS_PER_SERVER) continue
-                    if (!isIt && genericOut.size >= MAX_CHANNELS_PER_SERVER) continue
+                    if (!eligibleLiveEntry(curName, curGroup, rawUrl)) continue
 
                     var playUrl = XtreamHls.normalize(rawUrl)
                     if (XtreamHls.isExplicitTs(playUrl)) continue
@@ -1355,17 +1119,20 @@ object VegetaPlaylists {
                     val cleaned = cleanChannelName(curName)
                     if (cleaned.isEmpty()) continue
                     val ch = Categorizer.build(cleaned, cleanCategoryLabel(curGroup), curLogo, playUrl, sourceRank = SOURCE_RANK)
-                    if (isIt) explicitOut.add(ch) else genericOut.add(ch)
+                    channels.add(ch)
+                    if (channels.size >= limit) break
                 }
             }
         }
 
-        return if (sawForeign) explicitOut
-        else if (dedicatedItaly) explicitOut + genericOut
-        else explicitOut
+        return channels
     }
 
-    // ---------- 5) Filtri italiani e pulizia nomi ----------
+    // ---------- 5) Filtri live e pulizia nomi ----------
+
+    internal fun eligibleLiveEntry(name: String, group: String, url: String = "", streamType: String = ""): Boolean =
+        !isAdultOrSeparator(name, group) && !isVodUrl(url) &&
+            !streamType.equals("movie", true) && !streamType.equals("series", true) && !streamType.equals("vod", true)
 
     internal fun isAdultOrSeparator(name: String, group: String): Boolean =
         isAdult(name) || isAdult(group) || isSeparatorChannel(name)
@@ -1419,17 +1186,6 @@ object VegetaPlaylists {
         if (explicitItalyCatDelimRe.containsMatchIn(norm)) return true
         if (explicitItalyCatSuffixRe.containsMatchIn(norm)) return true
         return !isExplicitForeign(name) && italianChannelNameRe.containsMatchIn(norm)
-    }
-
-    private fun selectItalianCategories(cats: List<XtreamCat>, dedicatedItalyServer: Boolean): List<XtreamCat> {
-        val nonAdult = cats.filter { !isAdult(it.name) }
-        if (nonAdult.isEmpty()) return emptyList()
-        val explicitIt = nonAdult.filter { isExplicitItalianCat(it.name) }
-        if (explicitIt.isNotEmpty()) return explicitIt
-        if (!dedicatedItalyServer) return emptyList()
-        // Server dedicato 🇮🇹 senza prefissi paese (es. "Generali", "Sport", "Cinema"): tiene tutte le categorie non estere
-        val hasForeignCats = nonAdult.any { isExplicitForeign(it.name) }
-        return if (!hasForeignCats) nonAdult else emptyList()
     }
 
     internal fun cleanDisplayName(raw: String): String = cleanChannelName(raw)
@@ -1500,8 +1256,6 @@ object VegetaPlaylists {
                         name = o.optString("n", "Server ${i + 1}"),
                         url = u,
                         flags = o.optString("f", FLAG_ITALY),
-                        primaryItaly = o.optBoolean("p", true),
-                        dedicatedItaly = o.optBoolean("d", true),
                         working = o.optBoolean("ok", false),
                         channelCount = o.optInt("cnt", 0),
                         activeCons = o.optInt("ac", -1),
@@ -1536,7 +1290,7 @@ object VegetaPlaylists {
             memCatalog = channels
             val okCount = servers.count { it.working }
             if (servers.isNotEmpty() || channels.isNotEmpty()) {
-                diag = "$okCount/${servers.size} playlist italiane (cache) · ${channels.size} canali"
+                diag = "$okCount/${servers.size} playlist (cache) · ${channels.size} canali"
             }
         } catch (_: Exception) {
         }
@@ -1552,8 +1306,6 @@ object VegetaPlaylists {
                         .put("n", s.name)
                         .put("u", s.url)
                         .put("f", s.flags)
-                        .put("p", s.primaryItaly)
-                        .put("d", s.dedicatedItaly)
                         .put("ok", s.working)
                         .put("cnt", s.channelCount)
                         .put("ac", s.activeCons)
