@@ -125,7 +125,8 @@
                     android:id="@+id/menuOther"
                     style="@style/EchoMenuSideBarButton"
                     android:text="Altro"
-                    app:icon="@drawable/ic_more_horiz" />
+                    app:icon="@drawable/ic_more_horiz"
+                    app:iconSize="@dimen/echo_toolbar_icon_size" />
             </com.google.android.material.button.MaterialButtonGroup>
 
             <!-- Riga divisa 1: Sezioni + ingranaggio (come Scaricati + impostazioni in Echo Expressive) -->

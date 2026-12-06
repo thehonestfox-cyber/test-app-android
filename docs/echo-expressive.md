@@ -42,3 +42,7 @@ Riferimenti analizzati: filmato Drive `Screen_Recording_20261206_135010_Echo Exp
 - Il layout delle pagine riusa lo stesso pannello e le stesse righe in PEZ8. Le opzioni restano quelle supportate; i due interruttori della sezione Animazione agiscono su apertura e ritorno delle sole Impostazioni. Le opzioni specifiche del player musicale di Echo non sono replicate. Il menu inferiore non usa questo layout e mantiene il fix della #349.
 
 Controlli su dispositivo: aprire «Aspetto e stile», far scorrere fino alle ultime opzioni e tornare in cima; verificare tasto Indietro, titolo compatto e dissolvenza dell'icona. Tenere premuto «Tema» e trascinare via per vedere l'onda senza aprire il dialogo. Navigare con D-pad fino all'ultima riga e risalire; il grigio non deve uscire dal pannello. Cambiare tema/colore e verificare che la posizione non salti.
+
+### Dimensioni di Indietro e Altro
+
+Nell’APK di riferimento `ic_back` e `ic_more_horiz` hanno la stessa dimensione intrinseca, 24 × 24dp. `Toolbar` usa il pulsante di navigazione del tema Material/AppCompat, largo almeno 56dp e centrato; in altezza lo vincola come gli altri comandi della barra. `more_menu` usa un'azione AppCompat: `EchoActionButton` aggiunge 4dp di padding start/end al pulsante Material da almeno 48 × 48dp. PEZ8 rende esplicite le misure nei suoi stili, usa lo stesso vettore Indietro in ogni toolbar e applica 48 × 48dp anche al menu delle categorie. Nei pulsanti con etichetta si allinea l'icona senza stringere la riga o il testo.

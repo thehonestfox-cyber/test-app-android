@@ -66,6 +66,7 @@
             <!-- PEZ8 non dichiara supportsRtl: il paddingRight ereditato prevale su paddingEnd. -->
             <com.google.android.material.appbar.MaterialToolbar
                 android:id="@+id/eventToolBar"
+                android:theme="@style/ThemeOverlay.Pez.EchoActions"
                 android:layout_width="match_parent"
                 android:layout_height="?attr/actionBarSize"
                 android:background="@android:color/transparent"

@@ -26,6 +26,7 @@
         <item name="android:colorFocusedHighlight">@color/echo_focus_overlay</item>
         <item name="android:colorControlHighlight">@color/echo_focus_overlay</item>
         <item name="colorControlHighlight">@color/echo_focus_overlay</item>
+        <item name="toolbarNavigationButtonStyle">@style/Widget.Pez.EchoNavigationButton</item>
         <item name="tabStyle">@style/Widget.IPTV.TabLayout</item>
         <item name="snackbarStyle">@style/Widget.IPTV.Snackbar</item>
         <item name="circularProgressIndicatorStyle">@style/Widget.IPTV.CircularProgress</item>
@@ -70,6 +71,23 @@
         <item name="bottomSheetDialogTheme">@style/EchoBottomSheetDialog</item>
 
         <item name="pezSelection">?attr/colorSecondaryContainer</item>
+    </style>
+
+    <style name="Widget.Pez.EchoNavigationButton" parent="Widget.Material3.Toolbar.Button.Navigation">
+        <item name="android:minWidth">@dimen/echo_back_button_width</item>
+        <item name="android:scaleType">center</item>
+    </style>
+
+    <!-- Solo la toolbar di dettaglio ha un'azione Altro nel menu AppCompat. -->
+    <style name="ThemeOverlay.Pez.EchoActions" parent="">
+        <item name="actionButtonStyle">@style/Widget.Pez.EchoActionButton</item>
+    </style>
+
+    <style name="Widget.Pez.EchoActionButton" parent="Widget.AppCompat.ActionButton">
+        <item name="android:minWidth">@dimen/echo_more_button_size</item>
+        <item name="android:minHeight">@dimen/echo_more_button_size</item>
+        <item name="android:paddingStart">@dimen/echo_more_button_side_padding</item>
+        <item name="android:paddingEnd">@dimen/echo_more_button_side_padding</item>
     </style>
 
     <!-- Stili esatti del menu Impostazioni copiati da Echo Expressive 4.1.2 (styles.xml) -->

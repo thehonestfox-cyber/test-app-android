@@ -604,6 +604,7 @@ class MainActivity : AppCompatActivity() {
         }
 
     private fun MaterialToolbar.grayNavigationFocus() {
+        if (navigationContentDescription.isNullOrEmpty()) navigationContentDescription = "Indietro"
         for (i in 0 until childCount) (getChildAt(i) as? ImageButton)?.grayFocus(0, oval = true)
     }
 
@@ -975,7 +976,7 @@ class MainActivity : AppCompatActivity() {
         val bar = MaterialToolbar(this).apply {
             title = "Completa"
             setBackgroundColor(Color.TRANSPARENT)
-            setNavigationIcon(R.drawable.ic_back)
+            setNavigationIcon(R.drawable.echo_ic_back)
             setNavigationIconTint(c(MR.attr.colorOnSurface))
             setTitleTextColor(c(MR.attr.colorOnSurface))
             setNavigationOnClickListener { goHome() }
@@ -3155,7 +3156,6 @@ class MainActivity : AppCompatActivity() {
             background = liveBarBg
             setNavigationIcon(R.drawable.echo_ic_back)
             setNavigationIconTint(getColor(R.color.echo_events_text))
-            navigationContentDescription = "Indietro"
             setNavigationOnClickListener { goHome() }
             grayNavigationFocus()
             setTitleTextColor(c(MR.attr.colorOnSurface))
@@ -3198,7 +3198,7 @@ class MainActivity : AppCompatActivity() {
         val userTopBarBg = ColorDrawable(c(MR.attr.colorSurfaceContainer)).mutate().apply { alpha = 0 }
         userTopBar = MaterialToolbar(this).apply {
             background = userTopBarBg
-            setNavigationIcon(R.drawable.ic_back)
+            setNavigationIcon(R.drawable.echo_ic_back)
             setNavigationIconTint(c(MR.attr.colorOnSurface))
             setTitleTextColor(c(MR.attr.colorOnSurface))
             setNavigationOnClickListener { leaveUser() }
@@ -5796,8 +5796,9 @@ class MainActivity : AppCompatActivity() {
                 adminEditing = null
                 refreshAdmin(keepScroll = false)
             }.apply {
-                icon = ContextCompat.getDrawable(context, R.drawable.ic_chevron_left)
-                iconSize = dp(32)
+                setIconResource(R.drawable.echo_ic_back)
+                iconSize = resources.getDimensionPixelSize(R.dimen.echo_toolbar_icon_size)
+                minimumWidth = resources.getDimensionPixelSize(R.dimen.echo_back_button_width)
                 iconTint = ColorStateList.valueOf(c(androidx.appcompat.R.attr.colorPrimary))
                 iconGravity = MaterialButton.ICON_GRAVITY_TEXT_START
             },
@@ -5954,8 +5955,13 @@ class MainActivity : AppCompatActivity() {
 
     private fun categoryHeader(i: Int, cat: FeaturedCategory, total: Int): View {
         val tint = c(MR.attr.colorOnSurfaceVariant)
-        val more = iconBtn(R.drawable.ic_more, tint, dp(10), null) {}
-        more.setOnClickListener { showCategoryMenu(more, i, cat, total) }
+        val moreSize = resources.getDimensionPixelSize(R.dimen.echo_more_button_size)
+        val iconSize = resources.getDimensionPixelSize(R.dimen.echo_toolbar_icon_size)
+        val more = iconBtn(R.drawable.ic_more_horiz, tint, (moreSize - iconSize) / 2, null) {}.apply {
+            scaleType = ImageView.ScaleType.CENTER
+            contentDescription = "Altro"
+            setOnClickListener { showCategoryMenu(it, i, cat, total) }
+        }
         val collapse = iconBtn(
             if (isCollapsed(cat)) R.drawable.ic_expand_more else R.drawable.ic_expand_less,
             tint, dp(10), null
@@ -5975,7 +5981,7 @@ class MainActivity : AppCompatActivity() {
             )
             addView(collapse, LinearLayout.LayoutParams(dp(44), dp(44)))
             if (!auto) addView(add, LinearLayout.LayoutParams(dp(44), dp(44)))
-            addView(more, LinearLayout.LayoutParams(dp(44), dp(44)))
+            addView(more, LinearLayout.LayoutParams(moreSize, moreSize))
             tag = FocusRow(if (auto) listOf(collapse, more) else listOf(collapse, add, more))
         }
     }
