@@ -2979,7 +2979,6 @@ class MainActivity : AppCompatActivity() {
                 stopActivePlayer()
                 currentChannel = null
                 updateStreamControls()
-                liveSelect(null)
             }
             restoreFocus(last)
         }
@@ -3719,13 +3718,11 @@ class MainActivity : AppCompatActivity() {
             // Solo la copertina va ritagliata: il bordo della card non deve tagliare il testo.
             clipToOutline = false
             strokeWidth = 0
-            setCardBackgroundColor(Color.TRANSPARENT)
+            setCardBackgroundColor(getColorStateList(R.color.echo_event_card_background))
             isClickable = true
             isFocusable = true
             defaultFocusHighlightEnabled = false
-            val pressed = intArrayOf(android.R.attr.state_pressed)
-            val pressedColor = rippleColor?.getColorForState(pressed, Color.TRANSPARENT) ?: Color.TRANSPARENT
-            rippleColor = ColorStateList(arrayOf(pressed, intArrayOf()), intArrayOf(pressedColor, Color.TRANSPARENT))
+            rippleColor = ColorStateList.valueOf(Color.TRANSPARENT)
             setOnClickListener { onChannelTap(ch) }
             addView(col, FrameLayout.LayoutParams(MATCH, WRAP))
             layoutParams = LinearLayout.LayoutParams(coverWidth + 2 * inset, WRAP)
@@ -3830,22 +3827,11 @@ class MainActivity : AppCompatActivity() {
                         for (k in next until end) addCard(k)
                         next = end
                         fixRowEdges(row)
-                        liveSelect(currentChannel?.url)
                         if (next < items.size) ui.postDelayed(this, 16)
                     }
                 }
                 ui.postDelayed(step, 48)
             }
-        }
-        liveSelect(currentChannel?.url)
-    }
-
-    // Evidenzia la card dell'evento in riproduzione 
-    private fun liveSelect(url: String?) {
-        val selectedColor = c(androidx.appcompat.R.attr.colorPrimary)
-        liveCards.forEach { (card, key) ->
-            card.strokeColor = selectedColor
-            card.strokeWidth = if (url == key) dp(2) else 0
         }
     }
 
@@ -4353,7 +4339,6 @@ class MainActivity : AppCompatActivity() {
         nowLogo.visibility = View.VISIBLE
         loadChannelLogo(nowLogo, ch)
         channelAdapter.select(ch.url)
-        liveSelect(ch.url)
     }
 
     private val triedUrls = HashSet<String>()
