@@ -207,7 +207,7 @@ class MainActivity : AppCompatActivity() {
     private val eventsSectionId = "mvv6mq10" // ID della sezione Eventi condivisa (Serie A/B/C)
     private enum class EventCountry(val label: String, val subtitle: String) {
         ITALY("Italia", "Serie A · Serie B · Serie C"),
-        SPAIN("Spagna", LaLigaCalendar.TITLE)
+        SPAIN("Spagna", LiveFixtures.LALIGA_TITLE)
     }
     private lateinit var eventsHubView: View
     private var eventCountry: EventCountry? = null
@@ -3332,7 +3332,7 @@ class MainActivity : AppCompatActivity() {
     // Primo tocco: seleziona e riproduce. Per gli eventi terminati apre la copertina con il titolo.
     private fun onChannelTap(ch: Channel) {
         val spainDetails = eventCountry == EventCountry.SPAIN &&
-            (!ch.kickoffKnown || ch.url.isEmpty() || ch.start > System.currentTimeMillis())
+            (ch.url.isEmpty() || ch.start > System.currentTimeMillis())
         if (userLive && (spainDetails || isEventFinished(ch))) {
             showEventDetail(ch, NavDir.FORWARD)
             return
@@ -3471,8 +3471,8 @@ class MainActivity : AppCompatActivity() {
     /** Come per le serie italiane, mostra la giornata in corso, anche senza una playlist. */
     private fun loadLaLigaWeek() {
         val gen = loadGen
-        val league = LaLigaCalendar.LEAGUE
-        val title = LaLigaCalendar.TITLE
+        val league = LiveFixtures.LALIGA
+        val title = LiveFixtures.LALIGA_TITLE
         val country = EventCountry.SPAIN.label
         autoEvents = emptyMap()
         setLiveStatus("Caricamento eventi…")
@@ -3512,13 +3512,12 @@ class MainActivity : AppCompatActivity() {
                 fixtures = cached
                 render()
             }
-            val available = LiveFixtures.refreshLaLiga()
-            val latest = LiveFixtures.currentLaLigaWeek()
+            val latest = LiveFixtures.refresh()[league].orEmpty()
             uiSafe {
                 if (gen != loadGen) return@uiSafe
                 fixtures = latest
                 refreshing = false
-                unavailable = !available
+                unavailable = LiveFixtures.diag[league]?.let { "errore" in it || "non valido" in it || "non ancora pubblicata" in it } == true
                 render()
             }
         }
@@ -3533,7 +3532,6 @@ class MainActivity : AppCompatActivity() {
     // Sezione live con categorie automatiche: mostra subito gli eventi dell'admin, poi crea quelli delle partite
     private fun loadLiveAuto(cacheKey: String, name: String, cats: List<FeaturedCategory>) {
         val gen = loadGen
-        val spainOnly = cats.size == 1 && LiveFixtures.leagueOf(cats[0].name) == LaLigaCalendar.LEAGUE
         // eventi gia' pronti (preparati all'avvio): si vedono subito e poi si aggiornano in silenzio
         val warm = warmEvents[cacheKey]
         if (warm != null) autoEvents = warm
@@ -3544,10 +3542,7 @@ class MainActivity : AppCompatActivity() {
             if (gen != loadGen) return@loadPlaylistChannels
             // subito: playlist e partite gia' salvate (nessuna rete); poi la versione aggiornata
             bg {
-                if (final && cats.any { LiveFixtures.leagueOf(it.name) == LaLigaCalendar.LEAGUE }) {
-                    LiveFixtures.refreshLaLiga()
-                }
-                val fx = fixturesNow(final && !spainOnly)
+                val fx = fixturesNow(final)
                 val ev = cats.filter { LiveFixtures.isAuto(it.name) }.associate { c ->
                     c.name to LiveFixtures.autoEvents(c.name, fx, playlist)
                 }
@@ -3594,9 +3589,9 @@ class MainActivity : AppCompatActivity() {
         val end = eventEndMs(ch)
         val now = System.currentTimeMillis()
         val zone = ZoneId.systemDefault()
-        val live = ch.kickoffKnown && (start <= 0L || (now >= start && now < end))
+        val live = start <= 0L || (now >= start && now < end)
         val finished = start > 0L && now >= end
-        val time = if (ch.kickoffKnown) timeLabel(start, zone) else "${laLigaDayLabel(start)} · Orario da definire"
+        val time = timeLabel(start, zone)
         t.text = when {
             live -> "LIVE · $time"
             finished -> "Terminato · $time"
@@ -3747,14 +3742,10 @@ class MainActivity : AppCompatActivity() {
         show(detail, dir)
     }
 
-    private fun laLigaDayLabel(start: Long): String = Instant.ofEpochMilli(start).atZone(LaLigaCalendar.zone)
-        .format(DateTimeFormatter.ofPattern("d MMM", Locale.ITALIAN))
-
     private fun shareEventInfo(ch: Channel) {
         val zone = ZoneId.systemDefault()
         val whenTxt = when {
             ch.start <= 0L -> null
-            !ch.kickoffKnown -> "${laLigaDayLabel(ch.start)} · Orario da definire"
             else -> "Calcio d'inizio: " + Instant.ofEpochMilli(ch.start).atZone(zone)
                 .format(DateTimeFormatter.ofPattern("d MMM yyyy HH:mm", Locale.ITALIAN))
         }
@@ -5944,9 +5935,6 @@ class MainActivity : AppCompatActivity() {
         loadPlaylistChannels { playlist, _, final ->
             // subito: playlist e partite gia' salvate (nessuna rete); poi la versione aggiornata
             bg {
-                if (final && autos.any { LiveFixtures.leagueOf(it.name) == LaLigaCalendar.LEAGUE }) {
-                    LiveFixtures.refreshLaLiga()
-                }
                 val fx = if (final) LiveFixtures.refresh() else LiveFixtures.current()
                 val ev = autos.associate { c -> c.name to LiveFixtures.autoEvents(c.name, fx, playlist) }
                 runOnUiThread {
