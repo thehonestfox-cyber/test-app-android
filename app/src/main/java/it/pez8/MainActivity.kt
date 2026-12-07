@@ -5663,7 +5663,7 @@ class MainActivity : AppCompatActivity() {
         private val wheelPaint = Paint(Paint.ANTI_ALIAS_FLAG)
         private val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
-            strokeWidth = dp(2)
+            strokeWidth = dp(2).toFloat()
             color = c(MR.attr.colorOutline)
         }
         private val centerDotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -5672,7 +5672,7 @@ class MainActivity : AppCompatActivity() {
         }
         private val crossPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
-            strokeWidth = dp(3)
+            strokeWidth = dp(3).toFloat()
             strokeCap = Paint.Cap.ROUND
         }
         private var wheelBitmap: Bitmap? = null
@@ -5742,11 +5742,11 @@ class MainActivity : AppCompatActivity() {
             // Bordo esterno della ruota
             canvas.drawCircle(centerX, centerY, radius * 0.98f, borderPaint)
             // Punto centrale (bianco, saturazione zero)
-            canvas.drawCircle(centerX, centerY, dp(5), centerDotPaint)
+            canvas.drawCircle(centerX, centerY, dp(5).toFloat(), centerDotPaint)
             // Indicatore di selezione: anello bianco/nero intorno al punto scelto
             crossPaint.color = if (isBright(selectedColor)) Color.BLACK else Color.WHITE
-            canvas.drawCircle(selX, selY, dp(11), crossPaint)
-            canvas.drawCircle(selX, selY, dp(6), Paint().apply {
+            canvas.drawCircle(selX, selY, dp(11).toFloat(), crossPaint)
+            canvas.drawCircle(selX, selY, dp(6).toFloat(), Paint().apply {
                 color = selectedColor
                 style = Paint.Style.FILL
                 isAntiAlias = true
