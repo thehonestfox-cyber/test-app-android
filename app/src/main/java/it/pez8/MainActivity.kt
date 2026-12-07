@@ -626,8 +626,8 @@ class MainActivity : AppCompatActivity() {
         // Colore tema personalizzato: sovrascrive colorPrimary/colorOnPrimary con il colore scelto
         if (customAccentOn()) {
             return when (attr) {
-                MR.attr.colorPrimary -> prefs.getInt("custom_accent_color", Color.BLACK)
-                MR.attr.colorOnPrimary -> prefs.getInt("custom_accent_on_color", Color.WHITE)
+                androidx.appcompat.R.attr.colorPrimary -> prefs.getInt("custom_accent_color", Color.BLACK)
+                com.google.android.material.R.attr.colorOnPrimary -> prefs.getInt("custom_accent_on_color", Color.WHITE)
                 else -> MaterialColors.getColor(this, attr, Color.MAGENTA)
             }
         }
