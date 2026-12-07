@@ -5641,15 +5641,35 @@ class MainActivity : AppCompatActivity() {
     // Cerchio HSV completo con SweepGradient, indicatore che segue il tocco,
     // cerchio centrale solido del colore selezionato
     private inner class ColorWheelView(context: Context, initialColor: Int, private val onColorChange: (Int) -> Unit) : View(context) {
-        private val wheelPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+        // 3 archi concentrici identici a Echo Expressive 4.1.2 (Pikolo):
+        // 1) Hue esterno (360°, SweepGradient completo)
+        // 2) Saturazione medio (arco parziale)
+        // 3) Luminosità interno (arco parziale)
+        private val huePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeCap = Paint.Cap.ROUND
+        }
+        private val satPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeCap = Paint.Cap.ROUND
+        }
+        private val lumPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeCap = Paint.Cap.ROUND
+        }
         private val centerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.FILL
+        }
+        private val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.FILL
         }
         private var centerX = 0f
         private var centerY = 0f
         private var outerRadius = 0f
         private var selectedColor = initialColor
-        private var selectedAngle = 0f
+        private var hue = 0f
+        private var saturation = 1f
+        private var lightness = 0.5f
 
         init {
             isClickable = true
@@ -5661,7 +5681,9 @@ class MainActivity : AppCompatActivity() {
             selectedColor = color
             val hsl = FloatArray(3)
             androidx.core.graphics.ColorUtils.colorToHSL(color, hsl)
-            selectedAngle = hsl[0]
+            hue = hsl[0]
+            saturation = hsl[1]
+            lightness = hsl[2]
             invalidate()
         }
 
@@ -5669,43 +5691,78 @@ class MainActivity : AppCompatActivity() {
             super.onSizeChanged(w, h, oldw, oldh)
             centerX = w / 2f
             centerY = h / 2f
-            outerRadius = minOf(w, h) * 0.45f
+            outerRadius = minOf(w, h) * 0.42f
             invalidate()
         }
 
         override fun onDraw(canvas: Canvas) {
             super.onDraw(canvas)
 
-            // Cerchio HSV completo (SweepGradient come in Pikolo HueComponent)
-            val sweepColors = IntArray(360)
-            val positions = FloatArray(360)
+            val strokeWidth = dp(3).toFloat()
+            val dotSize = dp(8).toFloat()
+
+            // ---- Arco esterno: Hue completo (360°, SweepGradient) ----
+            val hueColors = IntArray(360)
+            val huePositions = FloatArray(360)
             val hsl = FloatArray(3)
             for (i in 0 until 360) {
                 hsl[0] = i.toFloat()
                 hsl[1] = 1f
                 hsl[2] = 0.5f
-                sweepColors[i] = androidx.core.graphics.ColorUtils.HSLToColor(hsl)
-                positions[i] = i.toFloat() / 359f
+                hueColors[i] = androidx.core.graphics.ColorUtils.HSLToColor(hsl)
+                huePositions[i] = i.toFloat() / 359f
             }
-            val sweepShader = SweepGradient(centerX, centerY, sweepColors, positions)
-            wheelPaint.shader = sweepShader
+            val hueShader = SweepGradient(centerX, centerY, hueColors, huePositions)
+            huePaint.shader = hueShader
+            huePaint.strokeWidth = strokeWidth
             val matrix = android.graphics.Matrix()
-            matrix.setRotate(-90f, centerX, centerY)
-            wheelPaint.shader?.setLocalMatrix(matrix)
-            canvas.drawCircle(centerX, centerY, outerRadius, wheelPaint)
+            matrix.setRotate(-90f, centerX, centerY) // parte dall'alto (12h)
+            huePaint.shader?.setLocalMatrix(matrix)
+            canvas.drawCircle(centerX, centerY, outerRadius, huePaint)
 
-            // Indicatore del colore selezionato sull'arco
-            val rad = Math.toRadians((selectedAngle - 90f).toDouble())
-            val indicatorX = centerX + Math.cos(rad).toFloat() * outerRadius
-            val indicatorY = centerY + Math.sin(rad).toFloat() * outerRadius
-            canvas.drawCircle(indicatorX, indicatorY, dp(8).toFloat(), centerPaint.apply {
-                color = selectedColor
-            })
+            // Indicatore Hue sull'arco esterno
+            val hueRad = Math.toRadians((hue - 90f).toDouble())
+            val hx = centerX + Math.cos(hueRad).toFloat() * outerRadius
+            val hy = centerY + Math.sin(hueRad).toFloat() * outerRadius
+            dotPaint.color = selectedColor
+            canvas.drawCircle(hx, hy, dotSize, dotPaint)
 
-            // Cerchio centrale: colore selezionato solido
-            canvas.drawCircle(centerX, centerY, outerRadius * 0.30f, centerPaint.apply {
-                color = selectedColor
-            })
+            // ---- Arco medio: Saturazione (parziale, stile Echo) ----
+            val satR = outerRadius - dp(14).toFloat()
+            satPaint.shader = null
+            satPaint.color = selectedColor
+            satPaint.strokeWidth = strokeWidth
+            canvas.drawArc(
+                centerX - satR, centerY - satR,
+                centerX + satR, centerY + satR,
+                135f, 90f, false, satPaint
+            )
+            // Pallina saturazione
+            val satRad = Math.toRadians(180.0)
+            val sx = centerX + Math.cos(satRad).toFloat() * satR
+            val sy = centerY + Math.sin(satRad).toFloat() * satR
+            dotPaint.color = selectedColor
+            canvas.drawCircle(sx, sy, dotSize, dotPaint)
+
+            // ---- Arco interno: Luminosità (parziale, stile Echo) ----
+            val lumR = outerRadius - dp(26).toFloat()
+            lumPaint.color = selectedColor
+            lumPaint.strokeWidth = strokeWidth
+            canvas.drawArc(
+                centerX - lumR, centerY - lumR,
+                centerX + lumR, centerY + lumR,
+                135f, 90f, false, lumPaint
+            )
+            // Pallina luminosità
+            val lumRad = Math.toRadians(225.0)
+            val lx = centerX + Math.cos(lumRad).toFloat() * lumR
+            val ly = centerY + Math.sin(lumRad).toFloat() * lumR
+            dotPaint.color = selectedColor
+            canvas.drawCircle(lx, ly, dotSize, dotPaint)
+
+            // ---- Cerchio centrale: colore selezionato solido ----
+            centerPaint.color = selectedColor
+            canvas.drawCircle(centerX, centerY, outerRadius * 0.30f, centerPaint)
         }
 
         override fun onTouchEvent(event: MotionEvent): Boolean {
