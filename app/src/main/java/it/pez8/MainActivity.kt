@@ -772,6 +772,7 @@ class MainActivity : AppCompatActivity() {
 
         val cards = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_VERTICAL
             setPadding(0, dp(4), 0, 0)
         }
         homeCards = cards
@@ -783,7 +784,7 @@ class MainActivity : AppCompatActivity() {
             addView(header, LinearLayout.LayoutParams(MATCH, WRAP).apply {
                 setMargins(-gutter, 0, -gutter, headerGap)
             })
-            addView(cards, LinearLayout.LayoutParams(MATCH, WRAP).apply {
+            addView(cards, LinearLayout.LayoutParams(MATCH, WRAP, 1f).apply {
                 val extraGutter = dp(24) - gutter
                 marginStart = extraGutter
                 marginEnd = extraGutter
