@@ -623,11 +623,20 @@ class MainActivity : AppCompatActivity() {
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
     private fun lp(h: Int, w: Float = 0f) = LinearLayout.LayoutParams(MATCH, h, w)
     private fun c(attr: Int): Int {
-        // Colore tema personalizzato: sovrascrive colorPrimary/colorOnPrimary con il colore scelto
+        // Colore tema personalizzato: sovrascrive tutti i colori Material3 principali con il colore scelto,
+        // così l'intera interfaccia prende il colore (come su Echo).
         if (customAccentOn()) {
+            val accent = prefs.getInt("custom_accent_color", Color.BLACK)
+            val ink = prefs.getInt("custom_accent_on_color", Color.WHITE)
             return when (attr) {
-                androidx.appcompat.R.attr.colorPrimary -> prefs.getInt("custom_accent_color", Color.BLACK)
-                com.google.android.material.R.attr.colorOnPrimary -> prefs.getInt("custom_accent_on_color", Color.WHITE)
+                androidx.appcompat.R.attr.colorPrimary -> accent
+                com.google.android.material.R.attr.colorOnPrimary -> ink
+                com.google.android.material.R.attr.colorSecondaryContainer -> accent
+                com.google.android.material.R.attr.colorOnSecondaryContainer -> ink
+                com.google.android.material.R.attr.colorSurfaceContainerHigh -> accent
+                com.google.android.material.R.attr.colorSurfaceContainer -> accent
+                com.google.android.material.R.attr.colorOutline -> accent
+                com.google.android.material.R.attr.colorOutlineVariant -> accent
                 else -> MaterialColors.getColor(this, attr, Color.MAGENTA)
             }
         }
