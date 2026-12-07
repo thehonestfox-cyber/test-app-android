@@ -5631,8 +5631,8 @@ class MainActivity : AppCompatActivity() {
             .show()
     }
 
-    // Ruota colore identica a Echo Expressive 4.1.2:
-    // bordo esterno HSV completo, arco interno parziale con gradiente bianco-trasparente,
+    // Ruota colore identica a Echo Expressive 4.1.2 (usando la libreria Pikolo HSLColorPicker):
+    // bordo esterno HSV completo (SweepGradient), arco interno parziale con gradiente bianco-trasparente,
     // cerchio centrale grande del colore selezionato, piccole palline colorate lungo l'arco
     private inner class ColorWheelView(context: Context, initialColor: Int, private val onColorChange: (Int) -> Unit) : View(context) {
         private val wheelPaint = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -5647,13 +5647,10 @@ class MainActivity : AppCompatActivity() {
         private val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.FILL
         }
-        private var wheelBitmap: Bitmap? = null
         private var centerX = 0f
         private var centerY = 0f
         private var outerRadius = 0f
         private var innerRadius = 0f
-        private var selX = 0f
-        private var selY = 0f
         private var selectedColor = initialColor
 
         init {
@@ -5667,59 +5664,28 @@ class MainActivity : AppCompatActivity() {
             centerY = h / 2f
             outerRadius = minOf(w, h) * 0.45f
             innerRadius = outerRadius * 0.62f
-            wheelBitmap = generateWheel((outerRadius * 2).toInt())
-            updatePosition()
             invalidate()
-        }
-
-        private fun generateWheel(size: Int): Bitmap {
-            return Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888).also { bmp ->
-                val pixels = IntArray(size * size)
-                val cx = size / 2f
-                val cy = size / 2f
-                val r = size / 2f
-                var idx = 0
-                for (y in 0 until size) {
-                    for (x in 0 until size) {
-                        val dx = x - cx
-                        val dy = y - cy
-                        val dist = Math.hypot(dx.toDouble(), dy.toDouble()).toFloat()
-                        if (dist <= r * 0.98f && dist > r * 0.82f) {
-                            val hue = ((Math.atan2(-dy.toDouble(), dx.toDouble()) * 180 / Math.PI) + 360).toFloat() % 360f
-                            pixels[idx] = Color.HSVToColor(floatArrayOf(hue, 1f, 1f))
-                        } else {
-                            pixels[idx] = Color.TRANSPARENT
-                        }
-                        idx++
-                    }
-                }
-                bmp.setPixels(pixels, 0, size, 0, 0, size, size)
-            }
-        }
-
-        private fun updatePosition() {
-            val hsv = FloatArray(3)
-            Color.colorToHSV(selectedColor, hsv)
-            val angle = hsv[0] * Math.PI.toFloat() / 180f
-            val r = outerRadius * hsv[1] * 0.85f
-            selX = centerX + Math.cos(angle.toDouble()).toFloat() * r
-            selY = centerY - Math.sin(angle.toDouble()).toFloat() * r
         }
 
         override fun onDraw(canvas: Canvas) {
             super.onDraw(canvas)
 
-            // Cerchio HSV completo (bordo esterno)
-            val bmp = wheelBitmap
-            if (bmp != null) {
-                canvas.drawBitmap(bmp, centerX - outerRadius, centerY - outerRadius, wheelPaint)
-            }
+            // Cerchio HSV completo (bordo esterno) - SweepGradient come in Pikolo HueComponent
+            val sweepWheel = SweepGradient(centerX, centerY,
+                buildColors(360),
+                buildPositions(360))
+            wheelPaint.shader = sweepWheel
+            // Rotazione per allineare l'inizio dell'arcLength come in Pikolo
+            val matrix = android.graphics.Matrix()
+            matrix.setRotate(0f, centerX, centerY)
+            wheelPaint.shader?.setLocalMatrix(matrix)
+            canvas.drawCircle(centerX, centerY, outerRadius, wheelPaint)
 
-            // Arco interno parziale con gradiente bianco-trasparente (stile Echo: 135° start, 180° sweep)
-            val sweep = SweepGradient(centerX, centerY,
+            // Arco interno parziale con gradiente bianco-trasparente (stile Echo)
+            val sweepArc = SweepGradient(centerX, centerY,
                 intArrayOf(Color.TRANSPARENT, Color.WHITE, Color.TRANSPARENT),
                 floatArrayOf(0f, 0.5f, 1f))
-            arcPaint.shader = sweep
+            arcPaint.shader = sweepArc
             canvas.drawArc(centerX - innerRadius, centerY - innerRadius,
                 centerX + innerRadius, centerY + innerRadius, 135f, 180f, false, arcPaint)
 
@@ -5745,6 +5711,26 @@ class MainActivity : AppCompatActivity() {
             canvas.drawCircle(centerX, centerY, dp(3).toFloat(), centerDotPaint)
         }
 
+        private fun buildColors(n: Int): IntArray {
+            val colors = IntArray(n)
+            val hsv = FloatArray(3)
+            for (i in 0 until n) {
+                hsv[0] = i.toFloat() * 360f / (n - 1)
+                hsv[1] = 1f
+                hsv[2] = 1f
+                colors[i] = Color.HSVToColor(hsv)
+            }
+            return colors
+        }
+
+        private fun buildPositions(n: Int): FloatArray {
+            val positions = FloatArray(n)
+            for (i in 0 until n) {
+                positions[i] = i.toFloat() / (n - 1)
+            }
+            return positions
+        }
+
         override fun onTouchEvent(event: MotionEvent): Boolean {
             when (event.action and MotionEvent.ACTION_MASK) {
                 MotionEvent.ACTION_DOWN, MotionEvent.ACTION_MOVE -> {
@@ -5752,9 +5738,7 @@ class MainActivity : AppCompatActivity() {
                     val dy = event.y - centerY
                     val dist = Math.hypot(dx.toDouble(), dy.toDouble()).toFloat()
                     if (dist <= outerRadius * 0.98f) {
-                        selX = event.x
-                        selY = event.y
-                        updateSelectedColor()
+                        updateSelectedColor(dx, dy, dist)
                         invalidate()
                         return true
                     }
@@ -5763,10 +5747,7 @@ class MainActivity : AppCompatActivity() {
             return super.onTouchEvent(event)
         }
 
-        private fun updateSelectedColor() {
-            val dx = selX - centerX
-            val dy = selY - centerY
-            val dist = Math.hypot(dx.toDouble(), dy.toDouble()).toFloat()
+        private fun updateSelectedColor(dx: Float, dy: Float, dist: Float) {
             val hue = ((Math.atan2(-dy.toDouble(), dx.toDouble()) * 180 / Math.PI) + 360).toFloat() % 360f
             val sat = (dist / outerRadius).coerceIn(0f, 1f)
             selectedColor = Color.HSVToColor(floatArrayOf(hue, sat, 1f))
@@ -5776,14 +5757,8 @@ class MainActivity : AppCompatActivity() {
         fun setRandomColor() {
             val random = java.util.Random()
             selectedColor = Color.HSVToColor(floatArrayOf(random.nextFloat() * 360f, 0.85f, 1f))
-            updatePosition()
             invalidate()
             onColorChange(selectedColor)
-        }
-
-        private fun isBright(color: Int): Boolean {
-            val y = (0.299 * Color.red(color) + 0.587 * Color.green(color) + 0.114 * Color.blue(color)) / 255
-            return y > 0.5
         }
     }
 
