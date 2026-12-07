@@ -364,6 +364,7 @@ class MainActivity : AppCompatActivity() {
         SportsDb.init(applicationContext)
         LiveFixtures.init(applicationContext)
         setupPlayer()
+        if (pipSupported()) runCatching { setPictureInPictureParams(pipParams()) }
         buildHome()
         buildCompletaHub()
         buildEventsHub()
@@ -663,7 +664,6 @@ class MainActivity : AppCompatActivity() {
     private fun show(v: View, dir: NavDir = NavDir.NONE) {
         val outgoing = currentView
         currentView = v
-        updatePip()
         syncSystemBarsChrome()
         val animateUserSurface = dir != NavDir.NONE && (outgoing === userView || (v === userView && currentChannel == null))
         screenTransition.transition(
@@ -2083,7 +2083,6 @@ class MainActivity : AppCompatActivity() {
         // mostra Pausa solo se l'utente ha davvero messo in pausa o lo stream è fermo!
         val showAsPlaying = isPlaying || (currentUrl.isNotEmpty() && isActivePlayWanted() && isActiveBuffering())
         setPlayIcon(showAsPlaying)
-        updatePip()
         if (isPlaying) {
             ui.removeCallbacks(bufferingWatchdog)
             ui.removeCallbacks(stutterMarkRun)
@@ -2282,7 +2281,9 @@ class MainActivity : AppCompatActivity() {
         playBtn = iconBtn(R.drawable.ic_play, white, dp(14), 0x80000000.toInt()) { togglePlay() }
         playShown = null
         fsBtn = iconBtn(R.drawable.ic_fullscreen, white, dp(8), null) { setFullscreen(!fullscreen) }
-        pipBtn = iconBtn(R.drawable.ic_pip, white, dp(8), null) { enterPip() }
+        pipBtn = iconBtn(R.drawable.ic_pip, white, dp(8), null) { enterPip(fromButton = true) }.apply {
+            contentDescription = "Picture in picture"
+        }
         if (!pipSupported()) pipBtn.visibility = View.GONE
         fun pillBtn(label: String, onClick: () -> Unit): TextView = tv(label, 11f, white, true).apply {
             includeFontPadding = false
@@ -3025,42 +3026,34 @@ class MainActivity : AppCompatActivity() {
 
     private fun pipSupported() = packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)
 
-    private fun pipParams(): PictureInPictureParams {
-        val b = PictureInPictureParams.Builder().setAspectRatio(Rational(16, 9))
-        // Android 12+: usa playWhenReady (non isPlaying!) così un micro-buffering non aggiorna
-        // continuamente setPictureInPictureParams in loop facendo lampeggiare il tasto Play/Pause in PiP!
-        if (Build.VERSION.SDK_INT >= 31) {
-            b.setAutoEnterEnabled(pipSupported() && ::userView.isInitialized && currentView === userView && currentUrl.isNotEmpty() && isActivePlayWanted())
-        }
-        return b.build()
+    private fun pipParams(): PictureInPictureParams = PictureInPictureParams.Builder().apply {
+        setAspectRatio(Rational(16, 9))
+        // Non lasciare la Activity armata per una transizione di sistema da una pagina di navigazione.
+        if (Build.VERSION.SDK_INT >= 31) setAutoEnterEnabled(false)
+    }.build()
+
+    private fun enterPip(fromButton: Boolean) {
+        if (!pipSupported() || inPip || isInPictureInPictureMode || isFinishing || isDestroyed) return
+        val playerVisible = ::userView.isInitialized && currentView === userView &&
+            ::playerView.isInitialized && playerView.isAttachedToWindow && playerView.isShown &&
+            playerView.width > 0 && playerView.height > 0
+        if (!PipEntryPolicy.allowsEntry(
+                fromButton = fromButton,
+                playerVisible = playerVisible,
+                hasStream = currentChannel != null && currentUrl.isNotBlank(),
+                playbackState = player.playbackState,
+                isPlaying = isActivePlaying(),
+                playWhenReady = isActivePlayWanted(),
+                hasPlayedCurrentStream = wasPlayingCurrentUrl
+            )) return
+        val entered = runCatching { enterPictureInPictureMode(pipParams()) }.getOrDefault(false)
+        if (fromButton && !entered) toast("Picture in picture non disponibile")
     }
 
-    private var lastPipAutoEnter: Boolean? = null
-
-    private fun updatePip() {
-        if (!pipSupported()) return
-        val wantAuto = ::userView.isInitialized && currentView === userView && currentUrl.isNotEmpty() && isActivePlayWanted()
-        if (inPip || lastPipAutoEnter == wantAuto) return
-        lastPipAutoEnter = wantAuto
-        try {
-            setPictureInPictureParams(pipParams())
-        } catch (_: Exception) {
-        }
-    }
-
-    private fun enterPip() {
-        if (!pipSupported() || currentView !== userView) return
-        try {
-            enterPictureInPictureMode(pipParams())
-        } catch (_: Exception) {
-            toast("Picture in picture non disponibile")
-        }
-    }
-
-    // Android 8-11: si entra in PiP quando l'utente esce dall'app (tasto home)
+    // Android lo invoca quando l'utente lascia l'Activity, non durante le navigazioni interne a PEZ8.
     override fun onUserLeaveHint() {
         super.onUserLeaveHint()
-        if (Build.VERSION.SDK_INT < 31 && currentView === userView && isActivePlaying()) enterPip()
+        enterPip(fromButton = false)
     }
 
     override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: Configuration) {
