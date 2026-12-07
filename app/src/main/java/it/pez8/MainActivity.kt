@@ -5715,14 +5715,6 @@ class MainActivity : AppCompatActivity() {
                 canvas.drawBitmap(bmp, centerX - outerRadius, centerY - outerRadius, wheelPaint)
             }
 
-            // Arco interno parziale con gradiente bianco-trasparente (stile Echo)
-            val sweep = SweepGradient(centerX, centerY,
-                intArrayOf(Color.TRANSPARENT, Color.WHITE, Color.TRANSPARENT),
-                floatArrayOf(0f, 0.5f, 1f))
-            arcPaint.shader = sweep
-            canvas.drawArc(centerX - innerRadius, centerY - innerRadius,
-                centerX + innerRadius, centerY + innerRadius, 135f, 270f, false, arcPaint)
-
             // Arco interno parziale con gradiente bianco-trasparente (stile Echo: 135° start, 180° sweep)
             val sweep = SweepGradient(centerX, centerY,
                 intArrayOf(Color.TRANSPARENT, Color.WHITE, Color.TRANSPARENT),
