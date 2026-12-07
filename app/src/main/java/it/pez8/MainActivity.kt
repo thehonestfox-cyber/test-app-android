@@ -5475,7 +5475,6 @@ class MainActivity : AppCompatActivity() {
         val onC = c(MR.attr.colorOnSurface)
         val outlineC = c(MR.attr.colorOutline)
         val isCustom = customAccentOn()
-        val current = customAccent()
 
         val row = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -5516,7 +5515,7 @@ class MainActivity : AppCompatActivity() {
             setOnClickListener {
                 if (customAccentOn()) {
                     prefs.edit().putBoolean("custom_accent", false).apply()
-                    ui.post { applyThemeInPlace() }
+                    recreate()
                 }
             }
             if (!isCustom) {
@@ -5528,31 +5527,43 @@ class MainActivity : AppCompatActivity() {
         }
         row.addView(defaultCircle, LinearLayout.LayoutParams(dp(48), dp(48)).apply { marginEnd = dp(16) })
 
-        // Swatch dei colori personalizzati (Bianco perla, Nero, Personalizzato)
-        CustomAccent.values().toList().forEachIndexed { idx, accent ->
-            val selected = isCustom && current == accent
+        // Colori salvati dall'utente (come Echo ColorListPreference - click per selezionare, click lungo per rimuovere)
+        val savedColors = getSavedAccentColors()
+        savedColors.forEach { savedColor ->
+            val isSelected = isCustom && prefs.getInt("custom_accent_color", Color.BLACK) == savedColor
             val swatch = FrameLayout(ctx).apply {
                 background = GradientDrawable().apply {
                     shape = GradientDrawable.OVAL
-                    setColor(getColor(accent.color))
-                    setStroke(dp(if (selected) 3 else 1), if (selected) onC else outlineC)
+                    setColor(savedColor)
+                    setStroke(dp(if (isSelected) 3 else 1), if (isSelected) onC else outlineC)
                 }
                 isClickable = true
                 isFocusable = true
                 grayFocus(0, oval = true)
-                contentDescription = accent.label
-                isSelected = selected
-                setOnClickListener { setCustomAccent(accent) }
-                if (selected) {
+                contentDescription = "Colore salvato"
+                setOnClickListener {
+                    val ink = contrastColor(savedColor)
+                    prefs.edit()
+                        .putBoolean("custom_accent", true)
+                        .putString("accent_key", "custom")
+                        .putInt("custom_accent_color", savedColor)
+                        .putInt("custom_accent_on_color", ink)
+                        .apply()
+                    recreate()
+                }
+                setOnLongClickListener {
+                    removeAccentColor(savedColor)
+                    recreate()
+                    true
+                }
+                if (isSelected) {
                     addView(ImageView(ctx).apply {
                         setImageResource(R.drawable.ic_check)
-                        imageTintList = ColorStateList.valueOf(getColor(accent.ink))
-                    }, FrameLayout.LayoutParams(dp(24), dp(24), Gravity.CENTER))
+                        imageTintList = ColorStateList.valueOf(contrastColor(savedColor))
+                    }, FrameLayout.LayoutParams(dp(20), dp(20), Gravity.CENTER))
                 }
             }
-            row.addView(swatch, LinearLayout.LayoutParams(dp(48), dp(48)).apply {
-                if (idx < CustomAccent.entries.lastIndex) marginEnd = dp(16)
-            })
+            row.addView(swatch, LinearLayout.LayoutParams(dp(48), dp(48)).apply { marginEnd = dp(16) })
         }
 
         return HorizontalScrollView(ctx).apply {
@@ -5570,6 +5581,31 @@ class MainActivity : AppCompatActivity() {
     private fun contrastColor(color: Int): Int {
         val y = (0.299 * Color.red(color) + 0.587 * Color.green(color) + 0.114 * Color.blue(color)) / 255
         return if (y > 0.5) Color.BLACK else Color.WHITE
+    }
+
+    // --- Colori personalizzati salvati (lista recente, come Echo ColorListPreference) ---
+
+    private val ACCENT_COLORS_KEY = "custom_accent_colors"
+
+    private fun getSavedAccentColors(): List<Int> {
+        val csv = prefs.getString(ACCENT_COLORS_KEY, "") ?: ""
+        return csv.split(",")
+            .filter { it.isNotEmpty() }
+            .mapNotNull { it.toIntOrNull() }
+    }
+
+    private fun saveAccentColor(color: Int) {
+        val list = getSavedAccentColors().toMutableList()
+        if (color !in list) {
+            list.add(color)
+            prefs.edit().putString(ACCENT_COLORS_KEY, list.joinToString(",")).apply()
+        }
+    }
+
+    private fun removeAccentColor(color: Int) {
+        val list = getSavedAccentColors().toMutableList()
+        list.removeAll { it == color }
+        prefs.edit().putString(ACCENT_COLORS_KEY, list.joinToString(",")).apply()
     }
 
     // Selettore colore a ruota identico a Echo Expressive 4.1.2
@@ -5619,6 +5655,7 @@ class MainActivity : AppCompatActivity() {
                 .putInt("custom_accent_color", holder[0])
                 .putInt("custom_accent_on_color", ink)
                 .apply()
+            saveAccentColor(holder[0])
             recreate()
         }
 
