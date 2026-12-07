@@ -2,10 +2,6 @@ package it.pez8
 
 import android.app.Activity
 import android.app.Application
-import android.content.Context
-import android.content.SharedPreferences
-import android.content.res.Resources
-import android.graphics.Color
 import android.os.Bundle
 import coil.ImageLoader
 import coil.ImageLoaderFactory
@@ -33,19 +29,6 @@ class App : Application(), ImageLoaderFactory {
 
     private var checked = false
 
-    // Quando il tema personalizzato è attivo, sovrascrive pez_accent / pez_on_accent
-    // con il colore scelto dalla ruota. Così TUTTI i componenti Material3 (toggle,
-    // pulsanti, card, barra di navigazione) leggono il colore personalizzato dall'Application
-    // context, esattamente come su Echo.
-    override fun getResources(): Resources {
-        val res = super.getResources()
-        val prefs = getSharedPreferences("iptv", Context.MODE_PRIVATE)
-        if (prefs.getBoolean("custom_theme", false)) {
-            return AccentResources(res, prefs)
-        }
-        return res
-    }
-
     override fun onCreate() {
         super.onCreate()
         // Rimuove eventuali vecchi APK rimasti in cache da aggiornamenti precedenti
@@ -72,35 +55,5 @@ class App : Application(), ImageLoaderFactory {
             override fun onActivitySaveInstanceState(a: Activity, s: Bundle) {}
             override fun onActivityDestroyed(a: Activity) {}
         })
-    }
-}
-
-// Wrapper risorse: sovrascrive pez_accent / pez_on_accent con il colore scelto.
-// Letto dinamicamente dalle preferenze così il cambio colore si applica immediatamente.
-class AccentResources(
-    res: Resources,
-    private val prefs: SharedPreferences
-) : Resources(res.assets, res.displayMetrics, res.configuration) {
-
-    private val accentColor by lazy {
-        prefs.getInt("color", 0x1D4ED8) // pez_accent default: Material 3 blue (#1D4ED8)
-    }
-
-    override fun getColor(id: Int): Int {
-        return if (id == R.color.pez_accent) accentColor
-        else if (id == R.color.pez_on_accent) getAccentInkColor()
-        else super.getColor(id)
-    }
-
-    override fun getColor(id: Int, theme: Resources.Theme?): Int {
-        return if (id == R.color.pez_accent) accentColor
-        else if (id == R.color.pez_on_accent) getAccentInkColor()
-        else super.getColor(id, theme)
-    }
-
-    private fun getAccentInkColor(): Int {
-        val accent = accentColor
-        val y = (0.299 * Color.red(accent) + 0.587 * Color.green(accent) + 0.114 * Color.blue(accent)) / 255
-        return if (y > 0.5) Color.BLACK else Color.WHITE
     }
 }
