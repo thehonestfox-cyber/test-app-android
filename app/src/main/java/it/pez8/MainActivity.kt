@@ -5687,8 +5687,8 @@ class MainActivity : AppCompatActivity() {
             Color.colorToHSV(selectedColor, hsv)
             val angle = hsv[0] * Math.PI.toFloat() / 180f
             val r = radius * hsv[1] * 0.9f
-            selX = centerX + Math.cos(angle).toFloat() * r
-            selY = centerY - Math.sin(angle).toFloat() * r
+            selX = centerX + Math.cos(angle.toDouble()).toFloat() * r
+            selY = centerY - Math.sin(angle.toDouble()).toFloat() * r
         }
 
         override fun onDraw(canvas: Canvas) {
