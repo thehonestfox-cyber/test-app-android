@@ -3189,7 +3189,7 @@ class MainActivity : AppCompatActivity() {
         listStatus.textSize = if (server) 14f else 13f
         listStatus.setPadding(dp(if (server) 24 else 16), dp(if (server) 16 else 8), dp(if (server) 24 else 16), dp(4))
         searchField.setPadding(dp(if (server) 24 else 16), dp(4), dp(if (server) 24 else 16), 0)
-        channelList.setPadding(dp(if (server) 24 else 16), 0, dp(if (server) 24 else 16), dp(16))
+        channelList.setPaddingRelative(dp(if (server) 24 else 16), 0, dp(if (server) 12 else 16), dp(16))
         channelAdapter.setServerRows(if (server) ::showServerChannelActions else null)
     }
 
@@ -4327,7 +4327,9 @@ class MainActivity : AppCompatActivity() {
     private var setChannelsGen = 0
 
     // Costruisce righe + indice URL -> posizione in una sola passata (O(1) su select/positionOf)
-    private fun rowsAndIndex(list: List<Channel>, order: List<String>): Pair<List<ChannelAdapter.Row>, Map<String, Int>> {
+    private fun rowsAndIndex(
+        list: List<Channel>, order: List<String>, numberChannels: Boolean = false
+    ): Pair<List<ChannelAdapter.Row>, Map<String, Int>> {
         val grouped = LinkedHashMap<String, ArrayList<Channel>>()
         for (ch in list) {
             var bucket = grouped[ch.category]
@@ -4337,25 +4339,27 @@ class MainActivity : AppCompatActivity() {
             }
             bucket.add(ch)
         }
-        return rowsAndIndexFromBuckets(grouped, order, list.size)
+        return rowsAndIndexFromBuckets(grouped, order, list.size, numberChannels)
     }
 
     private fun rowsAndIndexFromBuckets(
         buckets: Map<String, List<Channel>>,
         order: List<String>,
-        approxSize: Int
+        approxSize: Int,
+        numberChannels: Boolean
     ): Pair<List<ChannelAdapter.Row>, Map<String, Int>> {
         val rows = ArrayList<ChannelAdapter.Row>(approxSize + buckets.size)
         val idx = HashMap<String, Int>(approxSize.coerceAtLeast(16))
         val pos = HashMap<String, Int>(order.size * 2)
         order.forEachIndexed { i, n -> pos[n] = i }
         val entries = buckets.entries.sortedBy { pos[it.key] ?: Int.MAX_VALUE }
+        var channelNumber = 0
         for ((cat, l) in entries) {
             if (l.isEmpty()) continue
             rows.add(ChannelAdapter.Row.Header(cat, l.size))
             for (ch in l) {
                 val p = rows.size
-                rows.add(ChannelAdapter.Row.Item(ch))
+                rows.add(ChannelAdapter.Row.Item(ch, if (numberChannels) ++channelNumber else 0))
                 if (!idx.containsKey(ch.url)) idx[ch.url] = p
             }
         }
@@ -4464,6 +4468,7 @@ class MainActivity : AppCompatActivity() {
             channelAdapter.submit(emptyList(), emptyMap())
             return
         }
+        val numberChannels = isServerScreen()
         fun buildIndex(): Triple<List<String>, Map<String, List<Channel>>, Pair<List<ChannelAdapter.Row>, Map<String, Int>>> {
             val buckets = LinkedHashMap<String, ArrayList<Channel>>()
             for (ch in list) {
@@ -4475,7 +4480,7 @@ class MainActivity : AppCompatActivity() {
                 b.add(ch)
             }
             val cats = order ?: if (keepGroupOrder) buckets.keys.toList() else Categorizer.sortCategories(buckets.keys)
-            val rowsPair = rowsAndIndexFromBuckets(buckets, cats, list.size)
+            val rowsPair = rowsAndIndexFromBuckets(buckets, cats, list.size, numberChannels)
             return Triple(cats, buckets, rowsPair)
         }
         fun applyBuilt(built: Triple<List<String>, Map<String, List<Channel>>, Pair<List<ChannelAdapter.Row>, Map<String, Int>>>) {
@@ -4555,6 +4560,7 @@ class MainActivity : AppCompatActivity() {
         }
         val source = if (cat != null) (channelsByCat[cat] ?: emptyList()) else allChannels
         val order = categories
+        val numberChannels = isServerScreen()
         fun work(): Pair<List<ChannelAdapter.Row>, Map<String, Int>>? {
             if (q.isEmpty()) {
                 return if (cat != null) {
@@ -4562,14 +4568,14 @@ class MainActivity : AppCompatActivity() {
                     val idx = HashMap<String, Int>(source.size.coerceAtLeast(16))
                     if (source.isNotEmpty()) {
                         rows.add(ChannelAdapter.Row.Header(cat, source.size))
-                        for (ch in source) {
+                        for ((i, ch) in source.withIndex()) {
                             val p = rows.size
-                            rows.add(ChannelAdapter.Row.Item(ch))
+                            rows.add(ChannelAdapter.Row.Item(ch, if (numberChannels) i + 1 else 0))
                             if (!idx.containsKey(ch.url)) idx[ch.url] = p
                         }
                     }
                     rows to idx
-                } else rowsAndIndex(source, order)
+                } else rowsAndIndex(source, order, numberChannels)
             }
             val filtered = ArrayList<Channel>()
             for (i in source.indices) {
@@ -4578,7 +4584,7 @@ class MainActivity : AppCompatActivity() {
                 if (ch.name.contains(q, ignoreCase = true)) filtered.add(ch)
             }
             if (gen != filterGen) return null
-            return rowsAndIndex(filtered, order)
+            return rowsAndIndex(filtered, order, numberChannels)
         }
         if (source.size <= 300) {
             val res = work() ?: return

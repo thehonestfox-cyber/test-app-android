@@ -16,6 +16,7 @@ import android.view.animation.PathInterpolator
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.core.graphics.ColorUtils
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import coil.dispose
@@ -96,7 +97,7 @@ class ChannelAdapter(
 
     sealed class Row {
         data class Header(val title: String, val count: Int) : Row()
-        data class Item(val ch: Channel) : Row()
+        data class Item(val ch: Channel, val ordinal: Int = 0) : Row()
     }
 
     private class HeaderHolder(val tv: TextView) : RecyclerView.ViewHolder(tv)
@@ -129,6 +130,8 @@ class ChannelAdapter(
     private val cSurfVar by lazy { col(MR.attr.colorSurfaceVariant) }
     private val cOnSurf by lazy { col(MR.attr.colorOnSurface) }
     private val cOnSurfVar by lazy { col(MR.attr.colorOnSurfaceVariant) }
+    private val cServerLogo by lazy { ColorUtils.blendARGB(col(MR.attr.colorSurfaceContainerHighest), Color.WHITE, 0.66f) }
+    private val cServerSub by lazy { ColorUtils.setAlphaComponent(cOnSurf, 168) }
     private val cOnSec by lazy { col(MR.attr.colorOnSecondaryContainer) }
 
     fun submit(r: List<Row>, prebuiltIndex: Map<String, Int>? = null, animateCategoryChange: Boolean = false) {
@@ -137,7 +140,8 @@ class ChannelAdapter(
         rows = r
         urlIndex = prebuiltIndex
         selectedPos = selectedUrl?.let { findPos(it) } ?: -1
-        if (!animateCategoryChange) {
+        // Le righe numerate vanno ribindate quando il filtro cambia la loro posizione visibile.
+        if (!animateCategoryChange || serverActions != null) {
             notifyDataSetChanged()
             return
         }
@@ -220,8 +224,12 @@ class ChannelAdapter(
         }
         val logo = ImageView(ctx).apply {
             scaleType = ImageView.ScaleType.FIT_CENTER
-            setPadding(dp(6), dp(4), dp(6), dp(4))
-            background = logoBackground(ctx, if (server) 16 else 8)
+            setPadding(dp(if (server) 4 else 6), dp(4), dp(if (server) 4 else 6), dp(4))
+            background = if (server) GradientDrawable().apply {
+                cornerRadius = dp(16).toFloat()
+                setColor(cServerLogo)
+            } else logoBackground(ctx, 8)
+            if (server) clipToOutline = true
         }
         val name = TextView(ctx).apply {
             textSize = 16f
@@ -231,7 +239,7 @@ class ChannelAdapter(
             ellipsize = TextUtils.TruncateAt.END
         }
         val sub = TextView(ctx).apply {
-            textSize = 13f
+            textSize = if (server) 14f else 13f
             setTextColor(col(MR.attr.colorOnSurfaceVariant))
             maxLines = 1
             ellipsize = TextUtils.TruncateAt.END
@@ -249,7 +257,8 @@ class ChannelAdapter(
         } else null
         val row = LinearLayout(ctx).apply {
             gravity = Gravity.CENTER_VERTICAL
-            if (!server) setPadding(dp(12), dp(10), dp(12), dp(10))
+            if (server) setPadding(0, dp(4), 0, dp(4))
+            else setPadding(dp(12), dp(10), dp(12), dp(10))
             addView(logo, LinearLayout.LayoutParams(dp(64), dp(if (server) 64 else 44)).apply {
                 marginEnd = dp(if (server) 8 else 14)
             })
@@ -261,9 +270,13 @@ class ChannelAdapter(
             cardElevation = 0f
             isClickable = true
             isFocusable = true
-            useGrayCardFocus()
+            if (server) {
+                // Il tema Material3 assegna comunque un bordo alla card con sfondo trasparente.
+                strokeWidth = 0
+                useCategoryFeedback()
+            } else useGrayCardFocus()
             addView(row)
-            layoutParams = RecyclerView.LayoutParams(MATCH, WRAP).apply { topMargin = dp(if (server) 8 else 6) }
+            layoutParams = RecyclerView.LayoutParams(MATCH, WRAP).apply { topMargin = if (server) 0 else dp(6) }
         }
         // Le intestazioni di categoria non prendono il focus: salendo col telecomando la lista non le
         // scopriva più e la prima categoria restava nascosta sopra. Qui la si riporta in vista.
@@ -279,19 +292,23 @@ class ChannelAdapter(
             is Row.Item -> {
                 val h = holder as ItemHolder
                 val ch = r.ch
-                h.name.text = ch.name
-                h.sub.text = ch.quality.ifEmpty { "Diretta" }
                 val sel = ch.url == selectedUrl
                 val server = h.more != null
+                // Alcuni nomi dal provider conservano il separatore dopo la rimozione di «FHD».
+                val name = if (server) ch.name.trimEnd { it.isWhitespace() || it == '•' || it == '·' }.ifBlank { ch.name }
+                else ch.name
+                h.name.text = if (server && r.ordinal > 0) "${r.ordinal}. $name" else name
+                h.sub.text = ch.quality.ifEmpty { "Diretta" }
                 h.card.setCardBackgroundColor(
                     if (sel) cSel else if (server) Color.TRANSPARENT else cSurfVar
                 )
                 // sfondo selezionato = secondary container: testo "on secondary container"
                 h.name.setTextColor(if (sel) cOnSec else cOnSurf)
-                h.sub.setTextColor(if (sel) cOnSec else cOnSurfVar)
+                h.sub.setTextColor(if (sel) cOnSec else if (server) cServerSub else cOnSurfVar)
                 h.card.setOnClickListener { onClick(ch) }
                 h.more?.apply {
-                    contentDescription = "Altro: ${ch.name}"
+                    imageTintList = ColorStateList.valueOf(if (sel) cOnSec else cOnSurf)
+                    contentDescription = "Altro: $name"
                     setOnClickListener { serverActions?.invoke(ch) }
                 }
                 loadChannelLogo(h.logo, ch, usePlaylistLogo = server)
