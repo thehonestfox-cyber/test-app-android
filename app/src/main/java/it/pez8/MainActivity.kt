@@ -3110,7 +3110,7 @@ class MainActivity : AppCompatActivity() {
             iconPadding = dp(8)
             iconGravity = MaterialButton.ICON_GRAVITY_TEXT_START
             cornerRadius = dp(24)
-            backgroundTintList = ColorStateList.valueOf(c(MR.attr.colorPrimary))
+            backgroundTintList = ColorStateList.valueOf(c(androidx.appcompat.R.attr.colorPrimary))
             setInsetTop(0)
             setInsetBottom(0)
             useMenuFocus()
