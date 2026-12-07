@@ -320,7 +320,7 @@ class HomeTile(
 /**
  * Pulsante grande a tutta larghezza (1 per riga) per le sezioni/playlist di "Completa",
  * modellato su "Explore all categories" (pillola morbida pastello/tonale, cerchio icona a sinistra,
- * titolo + sottotitolo al centro, freccia a destra). Eventi usa la variante a riga singola di Echo.
+ * titolo e freccia a destra). Eventi e Completa condividono le proporzioni compatte di Echo.
  */
 class ExploreBannerTile(
     context: Context,
@@ -333,26 +333,26 @@ class ExploreBannerTile(
     subColor: Int,
     iconColor: Int?,
     chevronColor: Int,
-    echoSingleLine: Boolean = false,
+    showSubtitle: Boolean = true,
     onTap: () -> Unit
 ) : PressTile(
     context,
     fillColor,
-    uniform(context, if (echoSingleLine) 20 else 28),
+    uniform(context, 20),
     veilColor = if (isNight(context)) Color.WHITE else Color.BLACK,
     veilStrength = if (isNight(context)) 0.14f else 0.08f,
     onTap = onTap
 ) {
     init {
-        contentDescription = if (echoSingleLine && sub.isNotBlank()) "$title, $sub" else title
-        minimumHeight = ((if (echoSingleLine) 72 else 78) * d).toInt()
-        val badgeSize = ((if (echoSingleLine) 44 else 48) * d).toInt()
-        val iconSize = ((if (iconColor == null) 32 else if (echoSingleLine) 24 else 22) * d).toInt()
-        val chevronSize = ((if (echoSingleLine) 24 else 22) * d).toInt()
+        contentDescription = if (!showSubtitle && sub.isNotBlank()) "$title, $sub" else title
+        minimumHeight = (72 * d).toInt()
+        val badgeSize = (44 * d).toInt()
+        val iconSize = ((if (iconColor == null) 32 else 24) * d).toInt()
+        val chevronSize = (24 * d).toInt()
 
         val badge = FrameLayout(context).apply {
             background = GradientDrawable().apply {
-                if (echoSingleLine) cornerRadius = 16 * d else shape = GradientDrawable.OVAL
+                cornerRadius = 16 * d
                 setColor(badgeColor)
             }
             addView(ImageView(context).apply {
@@ -365,13 +365,13 @@ class ExploreBannerTile(
             orientation = LinearLayout.VERTICAL
             addView(TextView(context).apply {
                 text = title
-                textSize = if (echoSingleLine) 14f else 16.5f
+                textSize = 14f
                 setTextColor(textColor)
                 typeface = mediumFont()
                 maxLines = 1
                 ellipsize = TextUtils.TruncateAt.END
             })
-            if (!echoSingleLine && sub.isNotBlank()) addView(TextView(context).apply {
+            if (showSubtitle && sub.isNotBlank()) addView(TextView(context).apply {
                 text = sub
                 textSize = 12.5f
                 setTextColor(subColor)
@@ -392,13 +392,10 @@ class ExploreBannerTile(
 
         val row = LinearLayout(context).apply {
             gravity = Gravity.CENTER_VERTICAL
-            val verticalPadding = ((if (echoSingleLine) 10 else 14) * d).toInt()
-            setPaddingRelative(
-                ((if (echoSingleLine) 10 else 16) * d).toInt(), verticalPadding,
-                ((if (echoSingleLine) 7 else 16) * d).toInt(), verticalPadding
-            )
+            val inset = (10 * d).toInt()
+            setPaddingRelative(inset, inset, (7 * d).toInt(), inset)
             addView(badge, LinearLayout.LayoutParams(badgeSize, badgeSize).apply {
-                marginEnd = ((if (echoSingleLine) 10 else 16) * d).toInt()
+                marginEnd = inset
             })
             addView(texts, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
                 marginEnd = (12 * d).toInt()

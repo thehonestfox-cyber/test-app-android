@@ -420,13 +420,18 @@ class MainActivity : AppCompatActivity() {
     private fun customAccentOn() = prefs.getBoolean("custom_accent", false)
     private fun customAccentKey(): String = prefs.getString("accent_key", "blue") ?: "blue"
 
+    private fun isCurrentHub(): Boolean = !fullscreen && (
+        (::eventsHubView.isInitialized && currentView === eventsHubView) ||
+            (::completaHubView.isInitialized && currentView === completaHubView)
+    )
+
     // Allinea gli inset di sistema: nella Home lo sfondo con sfumatura arriva fino in cima dietro l'orologio/status bar
     // (esattamente come in Echo Expressive), mentre il contenuto interno rispetta status bar e navigation bar.
     private fun applyCurrentInsets() {
         if (!::root.isInitialized) return
         val b = lastSystemInsets
         val onHome = !fullscreen && ::homeView.isInitialized && currentView === homeView
-        val onEventsHub = !fullscreen && ::eventsHubView.isInitialized && currentView === eventsHubView
+        val onHub = isCurrentHub()
         val onEventDetail = !fullscreen && eventDetailView != null && currentView === eventDetailView
         val onUser = !fullscreen && ::userView.isInitialized && currentView === userView
         when {
@@ -442,9 +447,9 @@ class MainActivity : AppCompatActivity() {
                     updateHomeContentPadding(homeContent)
                 }
             }
-            onEventsHub -> {
+            onHub -> {
                 root.setPadding(0, 0, 0, 0)
-                eventsHubView.setPadding(b.left, b.top, b.right, b.bottom)
+                currentView?.setPadding(b.left, b.top, b.right, b.bottom)
             }
             onEventDetail -> {
                 root.setPadding(0, 0, 0, 0)
@@ -469,12 +474,12 @@ class MainActivity : AppCompatActivity() {
         val night = nightNow() == Configuration.UI_MODE_NIGHT_YES
         val bg = if (fullscreen) Color.BLACK else c(android.R.attr.colorBackground)
         val onHome = !fullscreen && ::homeView.isInitialized && currentView === homeView
-        val onEventsHub = !fullscreen && ::eventsHubView.isInitialized && currentView === eventsHubView
+        val onHub = isCurrentHub()
         val onEventDetail = !fullscreen && eventDetailView != null && currentView === eventDetailView
         val onUser = !fullscreen && ::userView.isInitialized && currentView === userView
         val statusBg = when {
             fullscreen -> Color.BLACK
-            onHome || onEventsHub || onEventDetail || onUser -> Color.TRANSPARENT
+            onHome || onHub || onEventDetail || onUser -> Color.TRANSPARENT
             ::adminView.isInitialized && currentView === adminView -> bg
             else -> c(MR.attr.colorSurfaceContainerLowest)
         }
@@ -482,7 +487,7 @@ class MainActivity : AppCompatActivity() {
         if (::root.isInitialized) root.setBackgroundColor(bg)
         if (onUser || (fullscreen && ::userView.isInitialized)) updateUserBackdrop()
         window.statusBarColor = statusBg
-        window.navigationBarColor = if (!fullscreen && (onHome || onEventsHub || onEventDetail || onUser || fadedNavBarOn())) Color.TRANSPARENT else bg
+        window.navigationBarColor = if (!fullscreen && (onHome || onHub || onEventDetail || onUser || fadedNavBarOn())) Color.TRANSPARENT else bg
         applyCurrentInsets()
         if (Build.VERSION.SDK_INT >= 29) {
             window.isStatusBarContrastEnforced = false
@@ -1002,57 +1007,21 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun buildHubPage(title: String, iconRes: Int): View {
+        val page = layoutInflater.inflate(R.layout.view_settings_page, null, false)
+        val hero = page.findViewById<ImageView>(R.id.settingsHeroIcon).apply {
+            setImageResource(iconRes)
+        }
+        page.findViewById<CollapsingToolbarLayout>(R.id.settingsCollapsingToolbar).title = title
+        bindCollapsingHeader(page, hero) { goHome() }
+        page.background = EchoHomeGradient.create(this, c(android.R.attr.colorBackground), getColor(R.color.pez_home_glow))
+        page.findViewById<LinearLayout>(R.id.settingsList).setPadding(dp(24), dp(24), dp(24), dp(24))
+        return page
+    }
+
     private fun buildCompletaHub() {
-        val bar = MaterialToolbar(this).apply {
-            title = "Completa"
-            setBackgroundColor(Color.TRANSPARENT)
-            setNavigationIcon(R.drawable.echo_ic_back)
-            setNavigationIconTint(c(MR.attr.colorOnSurface))
-            setTitleTextColor(c(MR.attr.colorOnSurface))
-            setNavigationOnClickListener { goHome() }
-            useEchoBackFeedback()
-        }
-
-        val list = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-        }
-        completaHubList = list
-
-        val heading = tv("Le tue playlist", 20f, c(MR.attr.colorOnSurface), true).apply {
-            setPadding(dp(4), 0, dp(4), dp(14))
-        }
-
-        // Riquadro arrotondato che racchiude l'intestazione e i pulsanti grandi (1 per riga)
-        val containerCard = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            background = GradientDrawable().apply {
-                cornerRadius = dp(28).toFloat()
-                setColor(c(MR.attr.colorSurfaceContainer))
-            }
-            clipToOutline = true
-            setPadding(dp(16), dp(20), dp(16), dp(20))
-            addView(heading, LinearLayout.LayoutParams(MATCH, WRAP))
-            addView(list, LinearLayout.LayoutParams(MATCH, WRAP))
-        }
-
-        val pageContent = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(16), dp(8), dp(16), dp(24))
-            addView(containerCard, LinearLayout.LayoutParams(MATCH, WRAP))
-        }
-
-        val scroll = ScrollView(this).apply {
-            scrollbar()
-            isFillViewport = true
-            addView(pageContent)
-        }
-
-        completaHubView = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setBackgroundColor(c(android.R.attr.colorBackground))
-            addView(bar, LinearLayout.LayoutParams(MATCH, WRAP))
-            addView(scroll, lp(0, 1f))
-        }
+        completaHubView = buildHubPage("Completa", R.drawable.ic_tv)
+        completaHubList = completaHubView.findViewById(R.id.settingsList)
     }
 
     private fun populateCompletaHub(sources: List<CompletaSource>, loadingServers: Boolean = false) {
@@ -1097,7 +1066,7 @@ class MainActivity : AppCompatActivity() {
             completaHubList.addView(
                 btn,
                 LinearLayout.LayoutParams(MATCH, WRAP).apply {
-                    if (idx > 0) topMargin = dp(12)
+                    if (idx > 0) topMargin = dp(8)
                 }
             )
         }
@@ -1132,25 +1101,17 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun buildEventsHub() {
-        val bg = c(android.R.attr.colorBackground)
         val on = c(MR.attr.colorOnSurface)
         val sub = c(MR.attr.colorOnSurfaceVariant)
-        val page = layoutInflater.inflate(R.layout.view_settings_page, null, false)
-        val hero = page.findViewById<ImageView>(R.id.settingsHeroIcon).apply {
-            setImageResource(R.drawable.ic_sec_library)
-        }
-        page.findViewById<CollapsingToolbarLayout>(R.id.settingsCollapsingToolbar).title = "Eventi"
-        bindEventHeader(page, hero) { goHome() }
-        page.background = EchoHomeGradient.create(this, bg, getColor(R.color.pez_home_glow))
+        val page = buildHubPage("Eventi", R.drawable.ic_sec_library)
         page.findViewById<LinearLayout>(R.id.settingsList).apply {
-            setPadding(dp(24), dp(24), dp(24), dp(24))
             EventCountry.entries.forEachIndexed { index, country ->
                 val tile = ExploreBannerTile(
                     this@MainActivity, country.flagRes, country.label, country.subtitle,
                     fillColor = getColor(R.color.echo_settings_row),
                     badgeColor = getColor(R.color.echo_settings_surface),
                     textColor = on, subColor = sub, iconColor = null, chevronColor = sub,
-                    echoSingleLine = true
+                    showSubtitle = false
                 ) { showUser(eventsSectionId, country = country) }
                 addView(tile, LinearLayout.LayoutParams(MATCH, WRAP).apply {
                     if (index > 0) topMargin = dp(8)
@@ -3322,10 +3283,10 @@ class MainActivity : AppCompatActivity() {
             background = livePanelBackground()
         }
         countryLiveList = page.findViewById<LinearLayout>(R.id.settingsList).apply { setPadding(0, 0, 0, 0) }
-        bindEventHeader(page, countryLiveFlag) { leaveUser() }
+        bindCollapsingHeader(page, countryLiveFlag) { leaveUser() }
     }
 
-    private fun bindEventHeader(page: View, hero: ImageView, onBack: () -> Unit) {
+    private fun bindCollapsingHeader(page: View, hero: ImageView, onBack: () -> Unit) {
         page.findViewById<MaterialToolbar>(R.id.settingsToolbar).apply {
             setNavigationOnClickListener { onBack() }
             useEchoBackFeedback()
