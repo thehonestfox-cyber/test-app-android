@@ -82,27 +82,24 @@ class AccentResources(
     private val prefs: SharedPreferences
 ) : Resources(res.assets, res.displayMetrics, res.configuration) {
 
+    private val accentColor by lazy {
+        prefs.getInt("color", 0xFF1D4ED8)
+    }
+
     override fun getColor(id: Int): Int {
-        return when (id) {
-            R.color.pez_accent -> getAccentColor()
-            R.color.pez_on_accent -> getAccentInkColor()
-            else -> super.getColor(id)
-        }
+        return if (id == R.color.pez_accent) accentColor
+        else if (id == R.color.pez_on_accent) getAccentInkColor()
+        else super.getColor(id)
     }
 
-    override fun getColor(id: Int, theme: Resources.Theme?): Int {
-        return when (id) {
-            R.color.pez_accent -> getAccentColor()
-            R.color.pez_on_accent -> getAccentInkColor()
-            else -> super.getColor(id, theme)
-        }
+    override fun getColor(id: Int, theme: Resources.Theme): Int {
+        return if (id == R.color.pez_accent) accentColor
+        else if (id == R.color.pez_on_accent) getAccentInkColor()
+        else super.getColor(id, theme)
     }
-
-    private fun getAccentColor(): Int =
-        prefs.getInt("color", 0xFF1D4ED8) // pez_accent default: Material 3 blue
 
     private fun getAccentInkColor(): Int {
-        val accent = getAccentColor()
+        val accent = accentColor
         val y = (0.299 * Color.red(accent) + 0.587 * Color.green(accent) + 0.114 * Color.blue(accent)) / 255
         return if (y > 0.5) Color.BLACK else Color.WHITE
     }
