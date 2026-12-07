@@ -777,7 +777,8 @@ class MainActivity : AppCompatActivity() {
         val headerGap = resources.getDimensionPixelSize(R.dimen.echo_home_header_gap)
         val header = layoutInflater.inflate(R.layout.item_main_header, null)
         header.findViewById<MaterialCardView>(R.id.homeSettingsCard).apply {
-            useGrayCardFocus()
+            // Echo usa il ripple nativo della card; l’ingranaggio è un vettore statico.
+            useGrayCardFocus(keepNativeRipple = true)
             setOnClickListener { showMenu() }
         }
 
