@@ -6983,8 +6983,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     // Listener preferenze: riapplica i colori dinamici quando cambia il tema
-    private val preferenceListener = object : SharedPreferences.OnSharedPreferenceChangeListener {
-        override fun onSharedPreferenceChanged(pref: SharedPreferences, key: String) {
+    private val preferenceListener = object : android.content.SharedPreferences.OnSharedPreferenceChangeListener {
+        override fun onSharedPreferenceChanged(pref: android.content.SharedPreferences, key: String) {
             if (key == THEME_KEY || key == CUSTOM_THEME_KEY || key == COLOR_KEY) {
                 applyUiChanges(this@MainActivity)
                 this@MainActivity.recreate()
