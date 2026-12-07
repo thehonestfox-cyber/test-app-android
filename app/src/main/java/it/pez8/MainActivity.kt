@@ -1,6 +1,7 @@
 package it.pez8
 
 import android.app.PictureInPictureParams
+import android.app.Dialog
 import android.content.ClipData
 import androidx.appcompat.app.AlertDialog
 import android.content.ClipboardManager
@@ -151,8 +152,6 @@ import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 import java.util.Locale
 import com.google.android.material.R as MR
-import com.madrapps.pikolo.HSLColorPicker
-import com.madrapps.pikolo.listeners.OnColorSelectionListener
 
 /** Punti di focus di una riga dell'admin, da sinistra a destra (serve per navigare bene col telecomando). */
 private class FocusRow(val items: List<View>)
@@ -6963,12 +6962,19 @@ class MainActivity : AppCompatActivity() {
             override fun onCreateDialog(savedInstanceState: Bundle?): Dialog {
                 val picker = HSLColorPicker(this@MainActivity)
                 picker.setColor(initialColor)
+                val holder = intArrayOf(initialColor)
+                picker.setColorSelectionListener(object : OnColorSelectionListener {
+                    override fun onColorSelected(color: Int) {
+                        holder[0] = color
+                    }
+                    override fun onColorSelectionEnd(color: Int) {}
+                    override fun onColorSelectionStart(color: Int) {}
+                })
                 val builder = AlertDialog.Builder(this@MainActivity)
                 builder.setTitle(R.string.custom_accent_color)
                 builder.setView(picker)
                 builder.setPositiveButton(android.R.string.ok) { _, _ ->
-                    val c = picker.color
-                    setCustomAccentColor(c)
+                    setCustomAccentColor(holder[0])
                 }
                 builder.setNegativeButton(android.R.string.cancel) { _, _ -> }
                 return builder.create()
@@ -6977,7 +6983,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     // Listener preferenze: riapplica i colori dinamici quando cambia il tema
-    private val preferenceListener: SharedPreferences.OnSharedPreferenceChangeListener = { _, key ->
+    private val preferenceListener: SharedPreferences.OnSharedPreferenceChangeListener = { _: SharedPreferences, key: String ->
         if (key == THEME_KEY || key == CUSTOM_THEME_KEY || key == COLOR_KEY) {
             applyUiChanges(this)
             recreate()
