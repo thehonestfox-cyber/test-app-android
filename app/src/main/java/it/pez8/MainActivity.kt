@@ -145,8 +145,7 @@ import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 import java.util.Locale
 import com.google.android.material.R as MR
-import com.madrapps.pikolo.HSLColorPicker
-import com.madrapps.pikolo.listeners.OnColorSelectionListener
+
 
 /** Punti di focus di una riga dell'admin, da sinistra a destra (serve per navigare bene col telecomando). */
 private class FocusRow(val items: List<View>)
@@ -5471,19 +5470,20 @@ class MainActivity : AppCompatActivity() {
     // Selettore colore a ruota identico a Echo Expressive 4.1.2 (Pikolo HSLColorPicker):
     // 3 archi concentrici: Hue (esterno, 360 colori), Saturazione (medio), Luminosità (interno)
     private fun expressiveColorPickerRow(): View {
+        val ctx = this@MainActivity
         val onC = c(MR.attr.colorOnSurface)
         val outlineC = c(MR.attr.colorOutline)
         val isCustom = customAccentOn()
         val current = customAccent()
 
-        val row = LinearLayout(this).apply {
+        val row = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(24), dp(20), dp(24), dp(20))
         }
 
         // Cerchio "+" per aprire il color picker
-        val plusBtn = FrameLayout(this).apply {
+        val plusBtn = FrameLayout(ctx).apply {
             background = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
                 setColor(c(MR.attr.colorSurfaceContainerHigh))
@@ -5494,7 +5494,7 @@ class MainActivity : AppCompatActivity() {
             grayFocus(0, oval = true)
             contentDescription = "Scegli colore tema"
             setOnClickListener { colorPickerDialog() }
-            addView(ImageView(context).apply {
+            addView(ImageView(ctx).apply {
                 setImageResource(R.drawable.ic_add)
                 imageTintList = ColorStateList.valueOf(onC)
             }, FrameLayout.LayoutParams(dp(24), dp(24), Gravity.CENTER))
@@ -5502,7 +5502,7 @@ class MainActivity : AppCompatActivity() {
         row.addView(plusBtn, LinearLayout.LayoutParams(dp(48), dp(48)).apply { marginEnd = dp(16) })
 
         // Cerchio "predefinito di sistema" (spunta quando custom_accent è spento)
-        val defaultCircle = FrameLayout(this).apply {
+        val defaultCircle = FrameLayout(ctx).apply {
             background = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
                 setColor(if (isCustom) Color.TRANSPARENT else c(MR.attr.colorSurfaceContainerHigh))
@@ -5519,7 +5519,7 @@ class MainActivity : AppCompatActivity() {
                 }
             }
             if (!isCustom) {
-                addView(ImageView(context).apply {
+                addView(ImageView(ctx).apply {
                     setImageResource(R.drawable.ic_check)
                     imageTintList = ColorStateList.valueOf(onC)
                 }, FrameLayout.LayoutParams(dp(24), dp(24), Gravity.CENTER))
@@ -5530,7 +5530,7 @@ class MainActivity : AppCompatActivity() {
         // Swatch dei colori personalizzati (Bianco perla, Nero, Personalizzato)
         CustomAccent.values().toList().forEachIndexed { idx, accent ->
             val selected = isCustom && current == accent
-            val swatch = FrameLayout(this).apply {
+            val swatch = FrameLayout(ctx).apply {
                 background = GradientDrawable().apply {
                     shape = GradientDrawable.OVAL
                     setColor(getColor(accent.color))
@@ -5543,7 +5543,7 @@ class MainActivity : AppCompatActivity() {
                 isSelected = selected
                 setOnClickListener { setCustomAccent(accent) }
                 if (selected) {
-                    addView(ImageView(context).apply {
+                    addView(ImageView(ctx).apply {
                         setImageResource(R.drawable.ic_check)
                         imageTintList = ColorStateList.valueOf(getColor(accent.ink))
                     }, FrameLayout.LayoutParams(dp(24), dp(24), Gravity.CENTER))
@@ -5554,21 +5554,306 @@ class MainActivity : AppCompatActivity() {
             })
         }
 
-        return HorizontalScrollView(this).apply {
-            isHorizontalScrollBarEnabled = false
-            addView(row)
+        // Sezione "Colori recenti" (colori salvati, come Echo ColorListPreference)
+        val savedColors = getSavedAccentColors()
+        val recentSection = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(24), 0, dp(24), dp(20))
         }
+
+        if (savedColors.isNotEmpty()) {
+            recentSection.addView(TextView(ctx).apply {
+                text = "Colori recenti"
+                setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 12f)
+                setTypeface(null, android.graphics.Typeface.BOLD)
+                setTextColor(c(MR.attr.colorOnSurfaceVariant))
+                setPadding(0, dp(8), 0, dp(8))
+            })
+
+            val recentRow = HorizontalScrollView(ctx).apply {
+                isHorizontalScrollBarEnabled = false
+                addView(buildRecentColorsRow(ctx))
+            }
+            recentSection.addView(recentRow)
+        }
+
+        val container = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(HorizontalScrollView(ctx).apply {
+                isHorizontalScrollBarEnabled = false
+                addView(row)
+            })
+            if (savedColors.isNotEmpty()) addView(recentSection)
+        }
+
+        return container
     }
 
     private fun setCustomAccent(accent: CustomAccent) {
         prefs.edit().putBoolean("custom_accent", true).putString("accent_key", accent.key).apply()
-        ui.post { applyThemeInPlace() }
+        recreate()
+    }
+
+    // Ruota colore identica a Echo Expressive 4.1.2: 3 archi concentrici (Hue, Saturazione, Luminosità)
+    // SweepGradient per l'hue, palline indicatori, cerchio centrale solido
+    private inner class ColorWheelView(context: Context, initialColor: Int, private val onColorChange: (Int) -> Unit) : View(context) {
+        private val huePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeCap = Paint.Cap.ROUND
+        }
+        private val satPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeCap = Paint.Cap.ROUND
+        }
+        private val lumPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeCap = Paint.Cap.ROUND
+        }
+        private val centerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.FILL
+        }
+        private val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.FILL
+        }
+        private var centerX = 0f
+        private var centerY = 0f
+        private var outerRadius = 0f
+        private var selectedColor = initialColor
+        private var hue = 0f
+        private var saturation = 1f
+        private var lightness = 0.5f
+
+        init {
+            isClickable = true
+            isFocusable = true
+            setColor(initialColor)
+        }
+
+        private fun setColor(color: Int) {
+            selectedColor = color
+            val hsl = FloatArray(3)
+            androidx.core.graphics.ColorUtils.colorToHSL(color, hsl)
+            hue = hsl[0]
+            saturation = hsl[1]
+            lightness = hsl[2]
+            invalidate()
+        }
+
+        override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+            super.onSizeChanged(w, h, oldw, oldh)
+            centerX = w / 2f
+            centerY = h / 2f
+            outerRadius = minOf(w, h) * 0.42f
+            invalidate()
+        }
+
+        override fun onDraw(canvas: Canvas) {
+            super.onDraw(canvas)
+
+            val strokeWidth = dp(3).toFloat()
+            val dotSize = dp(8).toFloat()
+
+            // Arco esterno: Hue completo (SweepGradient 360°)
+            val hueColors = IntArray(360)
+            val huePositions = FloatArray(360)
+            val hsl = FloatArray(3)
+            for (i in 0 until 360) {
+                hsl[0] = i.toFloat()
+                hsl[1] = 1f
+                hsl[2] = 0.5f
+                hueColors[i] = androidx.core.graphics.ColorUtils.HSLToColor(hsl)
+                huePositions[i] = i.toFloat() / 359f
+            }
+            val hueShader = SweepGradient(centerX, centerY, hueColors, huePositions)
+            huePaint.shader = hueShader
+            huePaint.strokeWidth = strokeWidth
+            val matrix = android.graphics.Matrix()
+            matrix.setRotate(-90f, centerX, centerY)
+            huePaint.shader?.setLocalMatrix(matrix)
+            canvas.drawCircle(centerX, centerY, outerRadius, huePaint)
+
+            // Indicatore Hue sull'arco esterno
+            val hueRad = Math.toRadians((hue - 90f).toDouble())
+            val hx = centerX + Math.cos(hueRad).toFloat() * outerRadius
+            val hy = centerY + Math.sin(hueRad).toFloat() * outerRadius
+            dotPaint.color = selectedColor
+            canvas.drawCircle(hx, hy, dotSize, dotPaint)
+
+            // Arco medio: Saturazione (parziale)
+            val satR = outerRadius - dp(14).toFloat()
+            satPaint.shader = null
+            satPaint.color = selectedColor
+            satPaint.strokeWidth = strokeWidth
+            canvas.drawArc(
+                centerX - satR, centerY - satR,
+                centerX + satR, centerY + satR,
+                135f, 90f, false, satPaint
+            )
+            val satRad = Math.toRadians(180.0)
+            val sx = centerX + Math.cos(satRad).toFloat() * satR
+            val sy = centerY + Math.sin(satRad).toFloat() * satR
+            dotPaint.color = selectedColor
+            canvas.drawCircle(sx, sy, dotSize, dotPaint)
+
+            // Arco interno: Luminosità (parziale)
+            val lumR = outerRadius - dp(26).toFloat()
+            lumPaint.color = selectedColor
+            lumPaint.strokeWidth = strokeWidth
+            canvas.drawArc(
+                centerX - lumR, centerY - lumR,
+                centerX + lumR, centerY + lumR,
+                135f, 90f, false, lumPaint
+            )
+            val lumRad = Math.toRadians(225.0)
+            val lx = centerX + Math.cos(lumRad).toFloat() * lumR
+            val ly = centerY + Math.sin(lumRad).toFloat() * lumR
+            dotPaint.color = selectedColor
+            canvas.drawCircle(lx, ly, dotSize, dotPaint)
+
+            // Cerchio centrale: colore selezionato solido
+            centerPaint.color = selectedColor
+            canvas.drawCircle(centerX, centerY, outerRadius * 0.30f, centerPaint)
+        }
+
+        override fun onTouchEvent(event: MotionEvent): Boolean {
+            when (event.action and MotionEvent.ACTION_MASK) {
+                MotionEvent.ACTION_DOWN, MotionEvent.ACTION_MOVE -> {
+                    val dx = event.x - centerX
+                    val dy = event.y - centerY
+                    val dist = Math.hypot(dx.toDouble(), dy.toDouble()).toFloat()
+                    if (dist <= outerRadius * 0.98f) {
+                        var angle = (Math.atan2(-dy.toDouble(), dx.toDouble()) * 180 / Math.PI).toFloat()
+                        if (angle < 0) angle += 360f
+                        val hsl = FloatArray(3)
+                        androidx.core.graphics.ColorUtils.colorToHSL(selectedColor, hsl)
+                        hsl[0] = angle
+                        val newColor = androidx.core.graphics.ColorUtils.HSLToColor(hsl)
+                        setColor(newColor)
+                        onColorChange(newColor)
+                        invalidate()
+                        return true
+                    }
+                }
+            }
+            return super.onTouchEvent(event)
+        }
+
+        fun setColorExternally(color: Int) {
+            setColor(color)
+            onColorChange(color)
+            invalidate()
+        }
+
+        fun setRandomColor() {
+            val random = java.util.Random()
+            val newColor = android.graphics.Color.HSVToColor(floatArrayOf(random.nextFloat() * 360f, 0.85f, 1f))
+            setColor(newColor)
+            onColorChange(newColor)
+            invalidate()
+        }
+    }
+
+    // Costruisce la riga orizzontale dei colori recenti salvati (come Echo ColorListPreference)
+    private fun buildRecentColorsRow(ctx: Context): LinearLayout {
+        val row = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, 0, 0, dp(4))
+        }
+
+        val onC = c(MR.attr.colorOnSurface)
+        val outlineC = c(MR.attr.colorOutline)
+        val savedColors = getSavedAccentColors()
+
+        savedColors.forEach { savedColor ->
+            val isSelected = customAccentOn() && customAccent() == CustomAccent.CUSTOM &&
+                prefs.getInt("custom_accent_color", Color.BLACK) == savedColor
+            val swatch = FrameLayout(ctx).apply {
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    setColor(savedColor)
+                    setStroke(dp(if (isSelected) 3 else 1), if (isSelected) onC else outlineC)
+                }
+                isClickable = true
+                isFocusable = true
+                grayFocus(0, oval = true)
+                contentDescription = "Colore salvato"
+                setOnClickListener {
+                    val ink = contrastColor(savedColor)
+                    prefs.edit()
+                        .putBoolean("custom_accent", true)
+                        .putString("accent_key", "custom")
+                        .putInt("custom_accent_color", savedColor)
+                        .putInt("custom_accent_on_color", ink)
+                        .apply()
+                    recreate()
+                }
+                setOnLongClickListener {
+                    removeAccentColor(savedColor)
+                    refreshAppearanceSettings()
+                    true
+                }
+                if (isSelected) {
+                    addView(ImageView(ctx).apply {
+                        setImageResource(R.drawable.ic_check)
+                        imageTintList = ColorStateList.valueOf(contrastColor(savedColor))
+                    }, FrameLayout.LayoutParams(dp(20), dp(20), Gravity.CENTER))
+                }
+            }
+            row.addView(swatch, LinearLayout.LayoutParams(dp(40), dp(40)).apply { marginEnd = dp(12) })
+        }
+
+        // Pulsante "+" per aggiungere un nuovo colore recente
+        val plusBtn = FrameLayout(ctx).apply {
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(c(MR.attr.colorSurfaceContainerHigh))
+                setStroke(dp(1), c(MR.attr.colorOutlineVariant))
+            }
+            isClickable = true
+            isFocusable = true
+            grayFocus(0, oval = true)
+            contentDescription = "Aggiungi colore"
+            setOnClickListener { colorPickerDialog() }
+            addView(ImageView(ctx).apply {
+                setImageResource(R.drawable.ic_add)
+                imageTintList = ColorStateList.valueOf(onC)
+            }, FrameLayout.LayoutParams(dp(20), dp(20), Gravity.CENTER))
+        }
+        row.addView(plusBtn, LinearLayout.LayoutParams(dp(40), dp(40)))
+
+        return row
     }
 
     // Contrasto tra sfondo e testo per l'inchiostro del colore personalizzato
     private fun contrastColor(color: Int): Int {
         val y = (0.299 * Color.red(color) + 0.587 * Color.green(color) + 0.114 * Color.blue(color)) / 255
         return if (y > 0.5) Color.BLACK else Color.WHITE
+    }
+
+    // --- Colori personalizzati salvati (lista recente, come Echo ColorListPreference) ---
+
+    private val ACCENT_COLORS_KEY = "custom_accent_colors"
+
+    private fun getSavedAccentColors(): List<Int> {
+        val csv = prefs.getString(ACCENT_COLORS_KEY, "") ?: ""
+        return csv.split(",")
+            .filter { it.isNotEmpty() }
+            .mapNotNull { it.toIntOrNull() }
+    }
+
+    private fun saveAccentColor(color: Int) {
+        val list = getSavedAccentColors().toMutableList()
+        if (color !in list) {
+            list.add(color)
+            prefs.edit().putString(ACCENT_COLORS_KEY, list.joinToString(",")).apply()
+        }
+    }
+
+    private fun removeAccentColor(color: Int) {
+        val list = getSavedAccentColors().toMutableList()
+        list.removeAll { it == color }
+        prefs.edit().putString(ACCENT_COLORS_KEY, list.joinToString(",")).apply()
     }
 
     // Selettore colore a ruota identico a Echo Expressive 4.1.2
@@ -5586,28 +5871,27 @@ class MainActivity : AppCompatActivity() {
         val dialogView = inflater.inflate(R.layout.dialog_color_picker, null)
 
         val colorCard = dialogView.findViewById<MaterialCardView>(R.id.colorCard)
-        val colorPickerView = dialogView.findViewById<HSLColorPicker>(R.id.colorPickerView)
+        val colorPickerContainer = dialogView.findViewById<FrameLayout>(R.id.colorPickerContainer)
         val randomColorButton = dialogView.findViewById<Button>(R.id.randomColorButton)
         val addColorButton = dialogView.findViewById<Button>(R.id.addColorButton)
 
-        colorPickerView.setColorSelectionListener(object : OnColorSelectionListener {
-            override fun onColorSelected(color: Int) {
-                holder[0] = color
-                colorCard.setCardBackgroundColor(color)
-            }
-            override fun onColorSelectionEnd(color: Int) {}
-            override fun onColorSelectionStart(color: Int) {}
-        })
+        val colorPickerView = ColorWheelView(ctx, initialColor) { c ->
+            holder[0] = c
+            colorCard.setCardBackgroundColor(c)
+        }
+        colorPickerContainer.addView(colorPickerView, FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT,
+            FrameLayout.LayoutParams.MATCH_PARENT
+        ))
 
         colorCard.setCardBackgroundColor(initialColor)
-        colorPickerView.setColor(initialColor)
 
         randomColorButton.setOnClickListener {
             val random = java.util.Random()
             val randomColor = android.graphics.Color.HSVToColor(floatArrayOf(random.nextFloat() * 360f, 0.85f, 1f))
             holder[0] = randomColor
             colorCard.setCardBackgroundColor(randomColor)
-            colorPickerView.setColor(randomColor)
+            colorPickerView.setColorExternally(randomColor)
         }
 
         addColorButton.setOnClickListener {
@@ -5618,12 +5902,8 @@ class MainActivity : AppCompatActivity() {
                 .putInt("custom_accent_color", holder[0])
                 .putInt("custom_accent_on_color", ink)
                 .apply()
-            if (accentContext == null) {
-                recreate()
-            } else {
-                accentContext?.updateColors(holder[0], ink)
-                ui.post { applyThemeInPlace() }
-            }
+            saveAccentColor(holder[0])
+            recreate()
         }
 
         val dialog = MaterialAlertDialogBuilder(ctx)
@@ -5699,7 +5979,10 @@ class MainActivity : AppCompatActivity() {
                 title = "Colore Tema Personalizzato",
                 subtitle = "Usa un colore del tema personalizzato anziché il tema di sistema.",
                 checked = customAccentOn()
-            ) { on -> setColorPref("custom_accent", on) })
+            ) { on ->
+                setColorPref("custom_accent", on)
+                recreate()
+            })
 
             addView(expressiveColorPickerRow())
 

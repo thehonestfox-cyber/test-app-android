@@ -26,16 +26,10 @@
             android:layout_gravity="center"
             app:cardCornerRadius="32dp" />
 
-        <com.madrapps.pikolo.HSLColorPicker
-            android:id="@+id/colorPickerView"
+        <FrameLayout
+            android:id="@+id/colorPickerContainer"
             android:layout_width="match_parent"
-            android:layout_height="256dp"
-            app:arc_width="4dp"
-            app:indicator_radius="14dp"
-            app:indicator_stroke_color="?colorSurface"
-            app:indicator_stroke_width="6dp"
-            app:lightness_radius_offset="40dp"
-            app:saturation_radius_offset="40dp" />
+            android:layout_height="256dp" />
     </FrameLayout>
 
     <LinearLayout
