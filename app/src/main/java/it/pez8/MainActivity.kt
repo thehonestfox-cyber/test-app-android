@@ -6942,7 +6942,7 @@ class MainActivity : AppCompatActivity() {
         val label = TextView(this)
         label.text = String.format("#%06X", 0xFFFFFF and color)
         label.setTextColor(contrastColor(color))
-        label.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 16)
+        label.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 16f)
         label.layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
 
         row.addView(swatch)
@@ -6983,11 +6983,14 @@ class MainActivity : AppCompatActivity() {
     }
 
     // Listener preferenze: riapplica i colori dinamici quando cambia il tema
-    private val preferenceListener: SharedPreferences.OnSharedPreferenceChangeListener = { _: SharedPreferences, key: String ->
-        if (key == THEME_KEY || key == CUSTOM_THEME_KEY || key == COLOR_KEY) {
-            applyUiChanges(this)
-            recreate()
+    private val preferenceListener = object : SharedPreferences.OnSharedPreferenceChangeListener {
+        override fun onSharedPreferenceChanged(pref: SharedPreferences, key: String) {
+            if (key == THEME_KEY || key == CUSTOM_THEME_KEY || key == COLOR_KEY) {
+                applyUiChanges(this@MainActivity)
+                this@MainActivity.recreate()
+            }
         }
+    }
     }
 
     override fun onResume() {
