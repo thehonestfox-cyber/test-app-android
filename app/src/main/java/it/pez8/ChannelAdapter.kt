@@ -96,7 +96,7 @@ class ChannelAdapter(
 
     sealed class Row {
         data class Header(val title: String, val count: Int) : Row()
-        data class Item(val ch: Channel) : Row()
+        data class Item(val ch: Channel, val ordinal: Int = 0) : Row()
     }
 
     private class HeaderHolder(val tv: TextView) : RecyclerView.ViewHolder(tv)
@@ -120,6 +120,13 @@ class ChannelAdapter(
     }
 
     fun firstChannel(): Channel? = (rows.firstOrNull { it is Row.Item } as? Row.Item)?.ch
+
+    fun randomChannel(): Channel? {
+        if (rows.isEmpty()) return null
+        // Le intestazioni sono al massimo tante quanti i canali. Niente copia della lista.
+        repeat(16) { (rows.random() as? Row.Item)?.let { return it.ch } }
+        return firstChannel()
+    }
 
     private fun dp(v: Int) = (v * ctx.resources.displayMetrics.density).toInt()
     private fun col(attr: Int) = MaterialColors.getColor(ctx, attr, Color.MAGENTA)
@@ -189,12 +196,15 @@ class ChannelAdapter(
     // Se sopra la riga con il focus c'è un'intestazione tagliata o fuori vista, la lista scorre fino a mostrarla
     private fun revealHeaderAbove(v: View) {
         val rv = v.parent as? RecyclerView ?: return
-        val pos = rv.getChildAdapterPosition(v)
-        if (pos <= 0 || rows.getOrNull(pos - 1) !is Row.Header) return
+        val holder = rv.getChildViewHolder(v)
+        if (rows.getOrNull(holder.bindingAdapterPosition - 1) !is Row.Header) return
         rv.post {
+            if (!v.hasFocus() || v.parent !== rv || rows.getOrNull(holder.bindingAdapterPosition - 1) !is Row.Header) return@post
+            val headerPos = holder.absoluteAdapterPosition - 1
+            if (headerPos < 0) return@post
             val lm = rv.layoutManager as? LinearLayoutManager ?: return@post
-            val header = lm.findViewByPosition(pos - 1)
-            if (header == null || header.top < 0) lm.scrollToPositionWithOffset(pos - 1, 0)
+            val header = lm.findViewByPosition(headerPos)
+            if (header == null || header.top < rv.paddingTop) lm.scrollToPositionWithOffset(headerPos, 0)
         }
     }
 
@@ -212,7 +222,7 @@ class ChannelAdapter(
                 textSize = 14f
                 setTypeface(typeface, Typeface.BOLD)
                 setTextColor(col(androidx.appcompat.R.attr.colorPrimary))
-                setPadding(dp(if (server) 0 else 4), dp(16), dp(4), dp(4))
+                setPadding(dp(4), dp(if (server) 8 else 16), dp(4), dp(4))
                 androidx.core.view.ViewCompat.setAccessibilityHeading(this, true)
                 layoutParams = RecyclerView.LayoutParams(MATCH, WRAP)
             }
@@ -231,7 +241,8 @@ class ChannelAdapter(
             ellipsize = TextUtils.TruncateAt.END
         }
         val sub = TextView(ctx).apply {
-            textSize = 13f
+            textSize = if (server) 14f else 13f
+            if (server) alpha = 0.66f
             setTextColor(col(MR.attr.colorOnSurfaceVariant))
             maxLines = 1
             ellipsize = TextUtils.TruncateAt.END
@@ -245,25 +256,28 @@ class ChannelAdapter(
             setImageResource(R.drawable.ic_more_horiz)
             scaleType = ImageView.ScaleType.CENTER
             isFocusable = true
+            imageTintList = ColorStateList.valueOf(cOnSurf)
             useEchoToolbarFeedback()
         } else null
         val row = LinearLayout(ctx).apply {
             gravity = Gravity.CENTER_VERTICAL
-            if (!server) setPadding(dp(12), dp(10), dp(12), dp(10))
+            if (server) setPaddingRelative(dp(4), dp(4), 0, dp(4))
+            else setPadding(dp(12), dp(10), dp(12), dp(10))
             addView(logo, LinearLayout.LayoutParams(dp(64), dp(if (server) 64 else 44)).apply {
                 marginEnd = dp(if (server) 8 else 14)
             })
             addView(texts, LinearLayout.LayoutParams(0, WRAP, 1f))
-            more?.let { addView(it, LinearLayout.LayoutParams(dp(48), dp(48))) }
+            more?.let { addView(it, LinearLayout.LayoutParams(dp(48), dp(48)).apply { marginEnd = -dp(8) }) }
         }
         val card = MaterialCardView(ctx).apply {
             radius = dp(16).toFloat()
             cardElevation = 0f
             isClickable = true
             isFocusable = true
-            useGrayCardFocus()
+            if (server) useCategoryFeedback() else useGrayCardFocus()
+            clipChildren = !server
             addView(row)
-            layoutParams = RecyclerView.LayoutParams(MATCH, WRAP).apply { topMargin = dp(if (server) 8 else 6) }
+            layoutParams = RecyclerView.LayoutParams(MATCH, WRAP).apply { topMargin = if (server) 0 else dp(6) }
         }
         // Le intestazioni di categoria non prendono il focus: salendo col telecomando la lista non le
         // scopriva più e la prima categoria restava nascosta sopra. Qui la si riporta in vista.
@@ -279,16 +293,17 @@ class ChannelAdapter(
             is Row.Item -> {
                 val h = holder as ItemHolder
                 val ch = r.ch
-                h.name.text = ch.name
-                h.sub.text = ch.quality.ifEmpty { "Diretta" }
                 val sel = ch.url == selectedUrl
                 val server = h.more != null
+                h.name.text = if (server && r.ordinal > 0) "${r.ordinal}. ${ch.name}" else ch.name
+                h.sub.text = ch.quality.ifEmpty { "Diretta" }
+                if (server) h.sub.alpha = if (sel) 1f else 0.66f
                 h.card.setCardBackgroundColor(
                     if (sel) cSel else if (server) Color.TRANSPARENT else cSurfVar
                 )
                 // sfondo selezionato = secondary container: testo "on secondary container"
                 h.name.setTextColor(if (sel) cOnSec else cOnSurf)
-                h.sub.setTextColor(if (sel) cOnSec else cOnSurfVar)
+                h.sub.setTextColor(if (sel) cOnSec else if (server) cOnSurf else cOnSurfVar)
                 h.card.setOnClickListener { onClick(ch) }
                 h.more?.apply {
                     contentDescription = "Altro: ${ch.name}"

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <dimen name="server_cover_max">384dp</dimen>
+    <color name="server_play_fill">#495D92</color>
+    <color name="server_play_text">#FFFFFF</color>
+    <color name="server_shuffle_fill">#F8D9F4</color>
+    <color name="server_shuffle_icon">#322038</color>
+    <style name="ThemeOverlay.Pez.ServerPlay" parent="">
+        <item name="materialButtonStyle">@style/Widget.Material3Expressive.Button</item>
+    </style>
+</resources>

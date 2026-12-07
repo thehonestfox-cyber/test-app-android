@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<com.google.android.material.textfield.TextInputLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:hint="Cerca canale"
+    app:boxBackgroundColor="?attr/colorSurfaceContainerHigh"
+    app:boxCornerRadiusBottomEnd="24dp"
+    app:boxCornerRadiusBottomStart="24dp"
+    app:boxCornerRadiusTopEnd="24dp"
+    app:boxCornerRadiusTopStart="24dp"
+    app:boxStrokeWidth="0dp"
+    app:boxStrokeWidthFocused="1dp"
+    app:hintEnabled="false"
+    app:startIconDrawable="@drawable/ic_search">
+
+    <com.google.android.material.textfield.TextInputEditText
+        android:layout_width="match_parent"
+        android:layout_height="48dp"
+        android:hint="Cerca canale"
+        android:imeOptions="actionDone|flagNoExtractUi"
+        android:inputType="text"
+        android:singleLine="true" />
+</com.google.android.material.textfield.TextInputLayout>

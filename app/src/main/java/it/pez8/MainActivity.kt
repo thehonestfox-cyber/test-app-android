@@ -19,6 +19,7 @@ import android.graphics.Typeface
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.RippleDrawable
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -54,6 +55,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.graphics.drawable.toBitmap
 import androidx.core.view.ViewCompat
 import androidx.core.view.doOnLayout
+import androidx.core.view.doOnNextLayout
 import androidx.core.view.descendants
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -87,6 +89,8 @@ import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
 import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy
 import androidx.media3.extractor.DefaultExtractorsFactory
 import androidx.media3.ui.PlayerView
+import androidx.coordinatorlayout.widget.CoordinatorLayout
+import androidx.recyclerview.widget.ConcatAdapter
 import androidx.recyclerview.widget.DefaultItemAnimator
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
@@ -235,8 +239,15 @@ class MainActivity : AppCompatActivity() {
     private lateinit var errorText: TextView
     private lateinit var nowLogo: ImageView
     private lateinit var listStatus: TextView
-    private lateinit var serverDivider: View
-    private lateinit var serverActions: LinearLayout
+    private lateinit var serverPage: CoordinatorLayout
+    private lateinit var serverAppBar: AppBarLayout
+    private lateinit var serverTitle: CollapsingToolbarLayout
+    private lateinit var serverHeader: LinearLayout
+    private lateinit var serverListAdapter: ConcatAdapter
+    private lateinit var serverSearchBox: LinearLayout
+    private lateinit var serverSearchField: TextInputLayout
+    private lateinit var serverEmpty: TextView
+    private lateinit var serverShuffle: ImageButton
     private lateinit var serverPlay: MaterialButton
     private lateinit var serverSearch: ImageButton
     private lateinit var serverGroups: ImageButton
@@ -353,7 +364,7 @@ class MainActivity : AppCompatActivity() {
                     eventDetailView != null && currentView === eventDetailView -> closeEventDetail()
                     ::adminView.isInitialized && currentView === adminView -> adminBack()
                     ::userView.isInitialized && currentView === userView -> {
-                        if (isServerScreen() && searchField.visibility == View.VISIBLE) hideServerSearch() else leaveUser()
+                        if (isServerScreen() && serverSearchBox.visibility == View.VISIBLE) hideServerSearch() else leaveUser()
                     }
                     ::homeView.isInitialized && currentView !== homeView -> goHome()
                     else -> finish()
@@ -3011,8 +3022,9 @@ class MainActivity : AppCompatActivity() {
         ui.post {
             if (userLive) liveCards.firstOrNull { it.second == url }?.first?.requestFocus()
             else {
-                val pos = channelAdapter.positionOf(url)
-                if (pos >= 0) {
+                val channelPos = channelAdapter.positionOf(url)
+                if (channelPos >= 0) {
+                    val pos = channelPos + if (isServerScreen()) 1 else 0
                     channelList.scrollToPosition(pos)
                     channelList.post { channelList.findViewHolderForAdapterPosition(pos)?.itemView?.requestFocus() }
                 }
@@ -3099,57 +3111,169 @@ class MainActivity : AppCompatActivity() {
 
     private fun buildServerActions(): LinearLayout {
         val on = c(MR.attr.colorOnSurface)
-        val onAccent = c(MR.attr.colorOnPrimary)
-        serverPlay = MaterialButton(this).apply {
+        val onAccent = getColor(R.color.server_play_text)
+        val playContext = android.view.ContextThemeWrapper(this, R.style.ThemeOverlay_Pez_ServerPlay)
+        serverPlay = MaterialButton(playContext, null, com.google.android.material.R.attr.materialButtonStyle).apply {
             text = "Riproduci"
             setAllCaps(false)
             textSize = 14f
+            setTypeface(medium(typeface))
             setTextColor(onAccent)
             setIconResource(R.drawable.ic_play)
+            iconSize = dp(24)
             iconTint = ColorStateList.valueOf(onAccent)
-            iconPadding = dp(8)
             iconGravity = MaterialButton.ICON_GRAVITY_TEXT_START
-            cornerRadius = dp(24)
-            backgroundTintList = ColorStateList.valueOf(c(androidx.appcompat.R.attr.colorPrimary))
-            setInsetTop(0)
-            setInsetBottom(0)
+            setPaddingRelative(dp(16), 0, dp(24), 0)
+            minWidth = 0
+            backgroundTintList = ColorStateList.valueOf(getColor(R.color.server_play_fill))
             useMenuFocus()
             setOnClickListener { channelAdapter.firstChannel()?.let(::onChannelTap) }
         }
-        serverSearch = iconBtn(R.drawable.ic_search, on, dp(10), c(MR.attr.colorSurfaceContainerHigh)) {
-            if (searchField.visibility == View.VISIBLE) hideServerSearch()
-            else {
-                searchField.visibility = View.VISIBLE
-                searchField.editText?.let { input ->
-                    input.requestFocus()
-                    input.post { WindowInsetsControllerCompat(window, root).show(WindowInsetsCompat.Type.ime()) }
-                }
+        serverShuffle = iconBtn(R.drawable.ic_shuffle_channels, getColor(R.color.server_shuffle_icon), dp(12), null) {
+            channelAdapter.randomChannel()?.let(::onChannelTap)
+        }.apply {
+            contentDescription = "Riproduci un canale casuale"
+            fun cookie() = ContextCompat.getDrawable(context, R.drawable.bg_server_shuffle)?.mutate()
+            val fill = android.graphics.drawable.StateListDrawable().apply {
+                val color = getColor(R.color.server_shuffle_fill)
+                addState(intArrayOf(-android.R.attr.state_enabled), cookie()?.apply { setTint(color); alpha = 100 })
+                addState(intArrayOf(android.R.attr.state_focused), cookie()?.apply {
+                    setTint(androidx.core.graphics.ColorUtils.compositeColors(getColor(R.color.echo_focus_overlay), color))
+                })
+                addState(intArrayOf(), cookie()?.apply { setTint(color) })
             }
+            background = RippleDrawable(getColorStateList(R.color.echo_touch_ripple), fill, cookie())
+            foreground = null
+        }
+        serverSearch = iconBtn(R.drawable.ic_search, on, dp(12), null) {
+            if (serverSearchBox.visibility == View.VISIBLE) hideServerSearch() else showServerSearch()
         }.apply { contentDescription = "Cerca canale" }
-        serverGroups = iconBtn(R.drawable.ic_filter_groups, on, dp(10), null) { showServerGroups() }.apply {
-            contentDescription = "Gruppi del server"
-            background = GradientDrawable().apply {
+        serverGroups = iconBtn(R.drawable.ic_filter_groups, on, dp(12), null) { showServerGroups() }.apply {
+            contentDescription = "Filtra per gruppo del server"
+            background = android.graphics.drawable.InsetDrawable(GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
                 setStroke(dp(1), c(MR.attr.colorOutline))
-                setColor(c(android.R.attr.colorBackground))
-            }
+                setColor(Color.TRANSPARENT)
+            }, dp(4))
+            useEchoToolbarFeedback()
         }
+        updateServerSearchButton(false)
         return LinearLayout(this).apply {
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(24), dp(8), dp(24), dp(12))
-            addView(serverPlay, LinearLayout.LayoutParams(WRAP, dp(44)))
+            setPadding(0, dp(8), 0, dp(12))
+            addView(serverShuffle, LinearLayout.LayoutParams(dp(48), dp(48)))
+            addView(serverPlay, LinearLayout.LayoutParams(WRAP, dp(48)))
             addView(View(context), LinearLayout.LayoutParams(0, 0, 1f))
-            addView(serverSearch, LinearLayout.LayoutParams(dp(40), dp(40)))
-            addView(serverGroups, LinearLayout.LayoutParams(dp(40), dp(40)).apply { marginStart = dp(8) })
-            visibility = View.GONE
+            addView(serverSearch, LinearLayout.LayoutParams(dp(48), dp(48)))
+            addView(serverGroups, LinearLayout.LayoutParams(dp(48), dp(48)))
         }
     }
 
-    private fun hideServerSearch() {
+    private fun updateServerSearchButton(active: Boolean) {
+        serverSearch.contentDescription = if (active) "Chiudi ricerca" else "Cerca canale"
+        serverSearch.imageTintList = ColorStateList.valueOf(c(if (active) MR.attr.colorOnSurfaceInverse else MR.attr.colorOnSurface))
+        serverSearch.background = android.graphics.drawable.InsetDrawable(GradientDrawable().apply {
+            shape = GradientDrawable.OVAL
+            setColor(c(if (active) MR.attr.colorSurfaceInverse else MR.attr.colorSurfaceContainerHigh))
+        }, dp(4))
+        serverSearch.useEchoToolbarFeedback()
+    }
+
+    private fun showServerSearch() {
+        if (!serverSearch.isEnabled) return
+        serverAppBar.setExpanded(false, false)
+        channelList.scrollToPosition(0)
+        updateServerSearchButton(true)
+        serverSearchBox.visibility = View.VISIBLE
+        serverSearchBox.doOnNextLayout {
+            if (!isServerScreen() || !serverSearchBox.isShown) return@doOnNextLayout
+            val input = serverSearchField.editText ?: return@doOnNextLayout
+            input.requestFocus()
+            WindowInsetsControllerCompat(window, input).show(WindowInsetsCompat.Type.ime())
+        }
+    }
+
+    private fun hideServerSearch(moveFocus: Boolean = true) {
+        if (serverSearchBox.visibility != View.VISIBLE) return
         WindowInsetsControllerCompat(window, root).hide(WindowInsetsCompat.Type.ime())
-        searchField.editText?.setText("")
-        searchField.visibility = View.GONE
-        serverSearch.requestFocus()
+        serverSearchBox.visibility = View.GONE
+        serverSearchField.editText?.setText("")
+        updateServerSearchButton(false)
+        if (moveFocus) serverSearch.requestFocus()
+    }
+
+    private fun buildServerPage() {
+        serverPage = layoutInflater.inflate(R.layout.view_server_playlist, null, false) as CoordinatorLayout
+        serverAppBar = serverPage.findViewById(R.id.serverAppBar)
+        serverTitle = serverPage.findViewById(R.id.serverCollapsingToolbar)
+        val cover = serverPage.findViewById<View>(R.id.serverCoverWrap)
+        val titleIcon = serverPage.findViewById<View>(R.id.serverTitleIcon)
+        val outline = serverPage.findViewById<View>(R.id.serverOutline)
+        val toolbar = serverPage.findViewById<MaterialToolbar>(R.id.serverToolbar)
+        val scrim = ColorDrawable(c(MR.attr.colorSurfaceContainer)).apply { alpha = 0 }
+        toolbar.background = scrim
+        var collapsed = true
+        serverAppBar.addOnOffsetChangedListener(AppBarLayout.OnOffsetChangedListener { bar, offset ->
+            val p = (-offset.toFloat() / bar.totalScrollRange.coerceAtLeast(1)).coerceIn(0f, 1f)
+            cover.alpha = 1f - p
+            titleIcon.alpha = 1f - p
+            outline.alpha = p
+            val scrimOffset = if (bgGradientOn()) 191 else 0
+            scrim.alpha = ((255 * p).toInt() - scrimOffset).coerceAtLeast(0)
+            collapsed = p >= 0.99f
+        })
+        toolbar.setNavigationOnClickListener {
+            if (serverSearchBox.visibility == View.VISIBLE) hideServerSearch() else leaveUser()
+        }
+        toolbar.useEchoBackFeedback()
+        toolbar.setOnMenuItemClickListener {
+            val anchor = toolbar.findViewById<View>(R.id.menu_more) ?: toolbar
+            PopupMenu(this, anchor).apply {
+                menu.add(if (collapsed) "Mostra copertina" else "Comprimi copertina").setOnMenuItemClickListener {
+                    if (collapsed) channelList.scrollToPosition(0)
+                    serverAppBar.setExpanded(collapsed, true)
+                    true
+                }
+                menu.add("Cerca canale").setEnabled(serverSearch.isEnabled).setOnMenuItemClickListener {
+                    if (serverSearchBox.visibility != View.VISIBLE) showServerSearch()
+                    true
+                }
+                menu.add("Gruppi del server").setEnabled(serverGroups.isEnabled).setOnMenuItemClickListener {
+                    showServerGroups()
+                    true
+                }
+                show()
+            }
+            true
+        }
+        toolbar.doOnLayout { toolbar.findViewById<View>(R.id.menu_more)?.useEchoToolbarFeedback() }
+
+        val actions = buildServerActions()
+        serverSearchField = layoutInflater.inflate(R.layout.item_server_search, null, false) as TextInputLayout
+        watchChannelSearch(serverSearchField)
+        val close = iconBtn(R.drawable.ic_close, c(MR.attr.colorOnSurface), dp(12), null) { hideServerSearch() }.apply {
+            contentDescription = "Chiudi ricerca"
+            useEchoToolbarFeedback()
+        }
+        serverSearchBox = LinearLayout(this).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(4), 0, 0, dp(12))
+            addView(serverSearchField, LinearLayout.LayoutParams(0, WRAP, 1f))
+            addView(close, LinearLayout.LayoutParams(dp(48), dp(48)))
+            visibility = View.GONE
+        }
+        serverEmpty = tv("Nessun canale corrispondente", 14f, c(MR.attr.colorOnSurfaceVariant)).apply {
+            setPadding(dp(4), 0, dp(4), dp(12))
+            accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+            visibility = View.GONE
+        }
+        serverHeader = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(actions, LinearLayout.LayoutParams(MATCH, WRAP))
+            addView(serverSearchBox, LinearLayout.LayoutParams(MATCH, WRAP))
+            addView(serverEmpty, LinearLayout.LayoutParams(MATCH, WRAP))
+        }
+        serverListAdapter = ConcatAdapter(PlaylistHeaderAdapter(serverHeader), channelAdapter)
     }
 
     private fun showServerGroups() {
@@ -3181,16 +3305,48 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun configureServerPresentation(server: Boolean) {
-        serverDivider.visibility = if (server) View.VISIBLE else View.GONE
-        serverActions.visibility = if (server) View.VISIBLE else View.GONE
+        hideServerSearch(moveFocus = false)
+        serverEmpty.visibility = View.GONE
         serverPlay.isEnabled = false
+        serverShuffle.isEnabled = false
         serverSearch.isEnabled = false
         serverGroups.isEnabled = false
+        serverPage.visibility = if (server) View.VISIBLE else View.GONE
         listStatus.textSize = if (server) 14f else 13f
-        listStatus.setPadding(dp(if (server) 24 else 16), dp(if (server) 16 else 8), dp(if (server) 24 else 16), dp(4))
-        searchField.setPadding(dp(if (server) 24 else 16), dp(4), dp(if (server) 24 else 16), 0)
-        channelList.setPadding(dp(if (server) 24 else 16), 0, dp(if (server) 24 else 16), dp(16))
+        listStatus.setPadding(dp(if (server) 4 else 16), dp(8), dp(if (server) 4 else 16), dp(if (server) 8 else 4))
+        channelList.setPadding(dp(if (server) 20 else 16), dp(if (server) 8 else 0), dp(if (server) 20 else 16), dp(16))
+        channelList.isNestedScrollingEnabled = server
+        channelList.setHasFixedSize(!server)
+        if (server && channelList.parent !== serverPage) {
+            listPanel.removeView(listStatus)
+            serverHeader.addView(listStatus, 0, LinearLayout.LayoutParams(MATCH, WRAP))
+            listPanel.removeView(channelList)
+            serverPage.addView(channelList, CoordinatorLayout.LayoutParams(MATCH, MATCH).apply {
+                behavior = AppBarLayout.ScrollingViewBehavior()
+            })
+            channelList.adapter = serverListAdapter
+        } else if (!server && channelList.parent === serverPage) {
+            serverHeader.removeView(listStatus)
+            listPanel.addView(listStatus, listPanel.indexOfChild(liveOutline) + 1, LinearLayout.LayoutParams(MATCH, WRAP))
+            serverPage.removeView(channelList)
+            listPanel.addView(channelList, listPanel.indexOfChild(searchField) + 1, lp(0, 1f))
+            channelList.adapter = channelAdapter
+        }
+        if (server) serverAppBar.setExpanded(false, false)
         channelAdapter.setServerRows(if (server) ::showServerChannelActions else null)
+    }
+
+    private fun watchChannelSearch(field: TextInputLayout) {
+        field.editText!!.addTextChangedListener(object : TextWatcher {
+            override fun afterTextChanged(s: Editable?) {
+                query = s?.toString() ?: ""
+                ui.removeCallbacks(filterRun)
+                val delay = if (allChannels.size > 5_000) 260L else 180L
+                ui.postDelayed(filterRun, delay)
+            }
+            override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+            override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+        })
     }
 
     private fun buildUser() {
@@ -3235,16 +3391,7 @@ class MainActivity : AppCompatActivity() {
             addView(chipList, FrameLayout.LayoutParams(MATCH, WRAP))
         }
         searchField = field("Cerca canale").apply { setPadding(dp(16), dp(4), dp(16), 0) }
-        searchField.editText!!.addTextChangedListener(object : TextWatcher {
-            override fun afterTextChanged(s: Editable?) {
-                query = s?.toString() ?: ""
-                ui.removeCallbacks(filterRun)
-                val delay = if (allChannels.size > 5_000) 260L else 180L
-                ui.postDelayed(filterRun, delay)
-            }
-            override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
-            override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
-        })
+        watchChannelSearch(searchField)
 
         channelAdapter = ChannelAdapter(this) { onChannelTap(it) }
         channelList = RecyclerView(this).apply {
@@ -3315,12 +3462,8 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        serverDivider = View(this).apply {
-            setBackgroundColor(getColor(R.color.pez_menu_divider))
-            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-            visibility = View.GONE
-        }
-        serverActions = buildServerActions()
+        buildServerPage()
+        serverPage.visibility = View.GONE
         // Pannello con la lista dei canali (a sinistra in orizzontale, sotto in verticale)
         listPanel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -3328,12 +3471,11 @@ class MainActivity : AppCompatActivity() {
                 setMargins(dp(8), 0, dp(8), 0)
             })
             addView(liveOutline, lp(dp(1)))
-            addView(serverDivider, lp(dp(1)))
             addView(listStatus)
-            addView(serverActions, LinearLayout.LayoutParams(MATCH, WRAP))
             addView(chipBar, LinearLayout.LayoutParams(MATCH, WRAP))
             addView(searchField, LinearLayout.LayoutParams(MATCH, WRAP))
             addView(channelList, lp(0, 1f))
+            addView(serverPage, lp(0, 1f))
             addView(liveScroll, lp(0, 1f).apply { setMargins(dp(16), dp(12), dp(16), dp(4)) })
             addView(countryLivePage, lp(0, 1f))
         }
@@ -3456,7 +3598,7 @@ class MainActivity : AppCompatActivity() {
         val land = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
         val playerOnly = fullscreen || inPip
         userTopBar.visibility =
-            if (!playerOnly && !userLive && userSection == null) View.VISIBLE else View.GONE
+            if (!playerOnly && !userLive && userSection == null && !isServerScreen()) View.VISIBLE else View.GONE
         listPanel.visibility = if (playerOnly) View.GONE else View.VISIBLE
         infoRow.visibility = if (playerOnly || userLive) View.GONE else View.VISIBLE
         // Eventi: player solo a schermo intero. Nei server compare dopo la scelta di un canale.
@@ -3535,6 +3677,7 @@ class MainActivity : AppCompatActivity() {
         setLiveStatus(null)
         liveBar.title = country?.label ?: sectionInfo?.name.orEmpty()
         userTopBar.title = source?.name ?: "Completa"
+        if (server) serverTitle.title = source?.name
         liveBuildGen++   // ferma le card ancora in costruzione della sezione precedente
         liveBox.removeAllViews()
         liveCards.clear()
@@ -4280,7 +4423,7 @@ class MainActivity : AppCompatActivity() {
                     val srv = source.server
                     val ready = VegetaPlaylists.loadServerGroups(srv)
                     val meta = buildList {
-                        add("Playlist live · ${ready.size} canali")
+                        add("Playlist live\n${ready.size} canali")
                         if (srv.flags.isNotBlank()) add(srv.flags)
                     }.joinToString("\n")
                     uiSafe {
@@ -4327,7 +4470,9 @@ class MainActivity : AppCompatActivity() {
     private var setChannelsGen = 0
 
     // Costruisce righe + indice URL -> posizione in una sola passata (O(1) su select/positionOf)
-    private fun rowsAndIndex(list: List<Channel>, order: List<String>): Pair<List<ChannelAdapter.Row>, Map<String, Int>> {
+    private fun rowsAndIndex(
+        list: List<Channel>, order: List<String>, numbered: Boolean = false
+    ): Pair<List<ChannelAdapter.Row>, Map<String, Int>> {
         val grouped = LinkedHashMap<String, ArrayList<Channel>>()
         for (ch in list) {
             var bucket = grouped[ch.category]
@@ -4337,25 +4482,27 @@ class MainActivity : AppCompatActivity() {
             }
             bucket.add(ch)
         }
-        return rowsAndIndexFromBuckets(grouped, order, list.size)
+        return rowsAndIndexFromBuckets(grouped, order, list.size, numbered)
     }
 
     private fun rowsAndIndexFromBuckets(
         buckets: Map<String, List<Channel>>,
         order: List<String>,
-        approxSize: Int
+        approxSize: Int,
+        numbered: Boolean
     ): Pair<List<ChannelAdapter.Row>, Map<String, Int>> {
         val rows = ArrayList<ChannelAdapter.Row>(approxSize + buckets.size)
         val idx = HashMap<String, Int>(approxSize.coerceAtLeast(16))
         val pos = HashMap<String, Int>(order.size * 2)
         order.forEachIndexed { i, n -> pos[n] = i }
         val entries = buckets.entries.sortedBy { pos[it.key] ?: Int.MAX_VALUE }
+        var ordinal = 0
         for ((cat, l) in entries) {
             if (l.isEmpty()) continue
             rows.add(ChannelAdapter.Row.Header(cat, l.size))
             for (ch in l) {
                 val p = rows.size
-                rows.add(ChannelAdapter.Row.Item(ch))
+                rows.add(ChannelAdapter.Row.Item(ch, if (numbered) ++ordinal else 0))
                 if (!idx.containsKey(ch.url)) idx[ch.url] = p
             }
         }
@@ -4453,7 +4600,8 @@ class MainActivity : AppCompatActivity() {
         allChannels = list
         selectedCategory = null
         query = ""
-        if (searchField.editText!!.text.isNotEmpty()) searchField.editText!!.setText("")
+        val input = if (isServerScreen()) serverSearchField.editText else searchField.editText
+        if (!input?.text.isNullOrEmpty()) input?.setText("")
         ui.removeCallbacks(filterRun)
         if (list.isEmpty()) {
             categories = emptyList()
@@ -4475,7 +4623,7 @@ class MainActivity : AppCompatActivity() {
                 b.add(ch)
             }
             val cats = order ?: if (keepGroupOrder) buckets.keys.toList() else Categorizer.sortCategories(buckets.keys)
-            val rowsPair = rowsAndIndexFromBuckets(buckets, cats, list.size)
+            val rowsPair = rowsAndIndexFromBuckets(buckets, cats, list.size, keepGroupOrder)
             return Triple(cats, buckets, rowsPair)
         }
         fun applyBuilt(built: Triple<List<String>, Map<String, List<Channel>>, Pair<List<ChannelAdapter.Row>, Map<String, Int>>>) {
@@ -4485,7 +4633,6 @@ class MainActivity : AppCompatActivity() {
             defaultRows = rowsPair.first
             defaultUrlIndex = rowsPair.second
             if (isServerScreen()) {
-                serverPlay.isEnabled = true
                 serverSearch.isEnabled = true
                 serverGroups.isEnabled = cats.isNotEmpty()
             } else {
@@ -4499,6 +4646,7 @@ class MainActivity : AppCompatActivity() {
             }
             if (selectedCategory == null && query.isEmpty()) {
                 channelAdapter.submit(defaultRows, defaultUrlIndex)
+                updateServerResults(defaultRows.isNotEmpty())
             } else {
                 applyFilter()
             }
@@ -4540,10 +4688,19 @@ class MainActivity : AppCompatActivity() {
     }
 
     // Filtro + raggruppamento per categoria: con migliaia di canali usa i bucket precalcolati in background
+    private fun updateServerResults(hasChannels: Boolean) {
+        if (!isServerScreen()) return
+        serverPlay.isEnabled = hasChannels
+        serverShuffle.isEnabled = hasChannels
+        serverEmpty.visibility = if (!hasChannels && query.isNotBlank() && allChannels.isNotEmpty()) View.VISIBLE else View.GONE
+    }
+
     private fun applyFilter(animateCategoryChange: Boolean = false) {
         fun submit(rows: List<ChannelAdapter.Row>, index: Map<String, Int>) {
-            if (animateCategoryChange) channelList.itemAnimator?.endAnimations()
-            channelAdapter.submit(rows, index, animateCategoryChange)
+            val animate = animateCategoryChange && !isServerScreen()
+            if (animate) channelList.itemAnimator?.endAnimations()
+            channelAdapter.submit(rows, index, animate)
+            updateServerResults(rows.isNotEmpty())
         }
         val gen = ++filterGen
         val cat = selectedCategory
@@ -4555,6 +4712,7 @@ class MainActivity : AppCompatActivity() {
         }
         val source = if (cat != null) (channelsByCat[cat] ?: emptyList()) else allChannels
         val order = categories
+        val numbered = isServerScreen()
         fun work(): Pair<List<ChannelAdapter.Row>, Map<String, Int>>? {
             if (q.isEmpty()) {
                 return if (cat != null) {
@@ -4562,14 +4720,14 @@ class MainActivity : AppCompatActivity() {
                     val idx = HashMap<String, Int>(source.size.coerceAtLeast(16))
                     if (source.isNotEmpty()) {
                         rows.add(ChannelAdapter.Row.Header(cat, source.size))
-                        for (ch in source) {
+                        for ((i, ch) in source.withIndex()) {
                             val p = rows.size
-                            rows.add(ChannelAdapter.Row.Item(ch))
+                            rows.add(ChannelAdapter.Row.Item(ch, if (numbered) i + 1 else 0))
                             if (!idx.containsKey(ch.url)) idx[ch.url] = p
                         }
                     }
                     rows to idx
-                } else rowsAndIndex(source, order)
+                } else rowsAndIndex(source, order, numbered)
             }
             val filtered = ArrayList<Channel>()
             for (i in source.indices) {
@@ -4578,7 +4736,7 @@ class MainActivity : AppCompatActivity() {
                 if (ch.name.contains(q, ignoreCase = true)) filtered.add(ch)
             }
             if (gen != filterGen) return null
-            return rowsAndIndex(filtered, order)
+            return rowsAndIndex(filtered, order, numbered)
         }
         if (source.size <= 300) {
             val res = work() ?: return
@@ -4746,7 +4904,10 @@ class MainActivity : AppCompatActivity() {
         nextResolution = null
         videoBlackout.visibility = View.VISIBLE
         currentChannel = ch
-        if (isServerScreen()) applyUserLayout()
+        if (isServerScreen()) {
+            serverAppBar.setExpanded(false, false)
+            applyUserLayout()
+        }
         currentUrl = ""
         wasPlayingCurrentUrl = false
         currentUrlPlayingSince = 0L

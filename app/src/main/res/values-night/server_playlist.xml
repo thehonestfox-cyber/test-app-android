@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="server_play_fill">#B5C7FA</color>
+    <color name="server_play_text">#172746</color>
+    <color name="server_shuffle_fill">#E6C0E2</color>
+    <color name="server_shuffle_icon">#29142E</color>
+</resources>
