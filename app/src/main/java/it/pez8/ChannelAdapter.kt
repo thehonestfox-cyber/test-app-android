@@ -48,12 +48,15 @@ private const val BAD_MS = 10 * 60_000L
  * Ricorda il logo che ha funzionato (si riparte da quello) e salta per 10 minuti quelli falliti,
  * cosi' non si rifanno richieste inutili a ogni riga o card che si ricostruisce.
  */
-fun loadChannelLogo(iv: ImageView, ch: Channel, onImageReady: (() -> Unit)? = null) {
+fun loadChannelLogo(
+    iv: ImageView, ch: Channel, usePlaylistLogo: Boolean = false, onImageReady: (() -> Unit)? = null
+) {
     iv.tag = ch.url
+    val candidates = if (usePlaylistLogo) ch.logos else logoCandidates(ch)
     val good = logoGood[ch.url]
     val now = System.currentTimeMillis()
-    val list = if (good != null) listOf(good)
-    else logoCandidates(ch).filter { (logoBad[it] ?: 0L) + BAD_MS < now }
+    val list = if (good != null && good in candidates) listOf(good)
+    else candidates.filter { (logoBad[it] ?: 0L) + BAD_MS < now }
     showLogo(iv, ch, list, 0, onImageReady)
 }
 
@@ -99,7 +102,7 @@ class ChannelAdapter(
     private class HeaderHolder(val tv: TextView) : RecyclerView.ViewHolder(tv)
     private class ItemHolder(
         val card: MaterialCardView, val logo: ImageView,
-        val name: TextView, val sub: TextView
+        val name: TextView, val sub: TextView, val more: ImageView?
     ) : RecyclerView.ViewHolder(card)
 
     private val MATCH = ViewGroup.LayoutParams.MATCH_PARENT
@@ -108,6 +111,15 @@ class ChannelAdapter(
     private var urlIndex: Map<String, Int>? = null
     private var selectedUrl: String? = null
     private var selectedPos: Int = -1
+    private var serverActions: ((Channel) -> Unit)? = null
+
+    fun setServerRows(onMore: ((Channel) -> Unit)?) {
+        val styleChanged = (onMore == null) != (serverActions == null)
+        serverActions = onMore
+        if (styleChanged && rows.isNotEmpty()) notifyDataSetChanged()
+    }
+
+    fun firstChannel(): Channel? = (rows.firstOrNull { it is Row.Item } as? Row.Item)?.ch
 
     private fun dp(v: Int) = (v * ctx.resources.displayMetrics.density).toInt()
     private fun col(attr: Int) = MaterialColors.getColor(ctx, attr, Color.MAGENTA)
@@ -188,15 +200,20 @@ class ChannelAdapter(
 
     override fun getItemCount() = rows.size
 
-    override fun getItemViewType(position: Int) = if (rows[position] is Row.Header) 0 else 1
+    override fun getItemViewType(position: Int): Int {
+        val type = if (rows[position] is Row.Header) 0 else 1
+        return if (serverActions != null) type + 2 else type
+    }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
-        if (viewType == 0) {
+        val server = viewType >= 2
+        if (viewType % 2 == 0) {
             val t = TextView(ctx).apply {
                 textSize = 14f
                 setTypeface(typeface, Typeface.BOLD)
                 setTextColor(col(androidx.appcompat.R.attr.colorPrimary))
-                setPadding(dp(4), dp(16), dp(4), dp(4))
+                setPadding(dp(if (server) 0 else 4), dp(16), dp(4), dp(4))
+                androidx.core.view.ViewCompat.setAccessibilityHeading(this, true)
                 layoutParams = RecyclerView.LayoutParams(MATCH, WRAP)
             }
             return HeaderHolder(t)
@@ -204,13 +221,13 @@ class ChannelAdapter(
         val logo = ImageView(ctx).apply {
             scaleType = ImageView.ScaleType.FIT_CENTER
             setPadding(dp(6), dp(4), dp(6), dp(4))
-            background = logoBackground(ctx, 8)
+            background = logoBackground(ctx, if (server) 16 else 8)
         }
         val name = TextView(ctx).apply {
             textSize = 16f
-            setTypeface(typeface, Typeface.BOLD)
+            if (!server) setTypeface(typeface, Typeface.BOLD)
             setTextColor(col(MR.attr.colorOnSurface))
-            maxLines = 1
+            maxLines = if (server) 2 else 1
             ellipsize = TextUtils.TruncateAt.END
         }
         val sub = TextView(ctx).apply {
@@ -224,11 +241,20 @@ class ChannelAdapter(
             addView(name)
             addView(sub)
         }
+        val more = if (server) ImageView(ctx).apply {
+            setImageResource(R.drawable.ic_more_horiz)
+            scaleType = ImageView.ScaleType.CENTER
+            isFocusable = true
+            useEchoToolbarFeedback()
+        } else null
         val row = LinearLayout(ctx).apply {
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(12), dp(10), dp(12), dp(10))
-            addView(logo, LinearLayout.LayoutParams(dp(64), dp(44)).apply { rightMargin = dp(14) })
+            if (!server) setPadding(dp(12), dp(10), dp(12), dp(10))
+            addView(logo, LinearLayout.LayoutParams(dp(64), dp(if (server) 64 else 44)).apply {
+                marginEnd = dp(if (server) 8 else 14)
+            })
             addView(texts, LinearLayout.LayoutParams(0, WRAP, 1f))
+            more?.let { addView(it, LinearLayout.LayoutParams(dp(48), dp(48))) }
         }
         val card = MaterialCardView(ctx).apply {
             radius = dp(16).toFloat()
@@ -237,14 +263,14 @@ class ChannelAdapter(
             isFocusable = true
             useGrayCardFocus()
             addView(row)
-            layoutParams = RecyclerView.LayoutParams(MATCH, WRAP).apply { topMargin = dp(6) }
+            layoutParams = RecyclerView.LayoutParams(MATCH, WRAP).apply { topMargin = dp(if (server) 8 else 6) }
         }
         // Le intestazioni di categoria non prendono il focus: salendo col telecomando la lista non le
         // scopriva più e la prima categoria restava nascosta sopra. Qui la si riporta in vista.
         card.onFocusChangeListener = View.OnFocusChangeListener { v, has ->
             if (has) revealHeaderAbove(v)
         }
-        return ItemHolder(card, logo, name, sub)
+        return ItemHolder(card, logo, name, sub, more)
     }
 
     override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
@@ -256,14 +282,19 @@ class ChannelAdapter(
                 h.name.text = ch.name
                 h.sub.text = ch.quality.ifEmpty { "Diretta" }
                 val sel = ch.url == selectedUrl
+                val server = h.more != null
                 h.card.setCardBackgroundColor(
-                    if (sel) cSel else cSurfVar
+                    if (sel) cSel else if (server) Color.TRANSPARENT else cSurfVar
                 )
                 // sfondo selezionato = secondary container: testo "on secondary container"
                 h.name.setTextColor(if (sel) cOnSec else cOnSurf)
                 h.sub.setTextColor(if (sel) cOnSec else cOnSurfVar)
                 h.card.setOnClickListener { onClick(ch) }
-                loadChannelLogo(h.logo, ch)
+                h.more?.apply {
+                    contentDescription = "Altro: ${ch.name}"
+                    setOnClickListener { serverActions?.invoke(ch) }
+                }
+                loadChannelLogo(h.logo, ch, usePlaylistLogo = server)
             }
         }
     }

@@ -235,6 +235,11 @@ class MainActivity : AppCompatActivity() {
     private lateinit var errorText: TextView
     private lateinit var nowLogo: ImageView
     private lateinit var listStatus: TextView
+    private lateinit var serverDivider: View
+    private lateinit var serverActions: LinearLayout
+    private lateinit var serverPlay: MaterialButton
+    private lateinit var serverSearch: ImageButton
+    private lateinit var serverGroups: ImageButton
     private lateinit var chipBar: FrameLayout
     private lateinit var chipScroll: HorizontalScrollView
     private lateinit var chipGroup: com.google.android.material.button.MaterialButtonGroup
@@ -256,6 +261,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var liveStatus: TextView
     private lateinit var liveBackdrop: Drawable
     private lateinit var channelBackdrop: Drawable
+    private lateinit var serverBackdrop: Drawable
     private lateinit var liveBox: LinearLayout
     private val liveCards = mutableListOf<Pair<MaterialCardView, String>>()
     private lateinit var searchField: TextInputLayout
@@ -346,7 +352,9 @@ class MainActivity : AppCompatActivity() {
                     fullscreen -> setFullscreen(false)
                     eventDetailView != null && currentView === eventDetailView -> closeEventDetail()
                     ::adminView.isInitialized && currentView === adminView -> adminBack()
-                    ::userView.isInitialized && currentView === userView -> leaveUser()
+                    ::userView.isInitialized && currentView === userView -> {
+                        if (isServerScreen() && searchField.visibility == View.VISIBLE) hideServerSearch() else leaveUser()
+                    }
                     ::homeView.isInitialized && currentView !== homeView -> goHome()
                     else -> finish()
                 }
@@ -3087,6 +3095,104 @@ class MainActivity : AppCompatActivity() {
         background = logoBackground(this@MainActivity, 8)
     }
 
+    private fun isServerScreen(): Boolean = completaSource is CompletaSource.VegetaServer
+
+    private fun buildServerActions(): LinearLayout {
+        val on = c(MR.attr.colorOnSurface)
+        val onAccent = c(MR.attr.colorOnPrimary)
+        serverPlay = MaterialButton(this).apply {
+            text = "Riproduci"
+            setAllCaps(false)
+            textSize = 14f
+            setTextColor(onAccent)
+            setIconResource(R.drawable.ic_play)
+            iconTint = ColorStateList.valueOf(onAccent)
+            iconPadding = dp(8)
+            iconGravity = MaterialButton.ICON_GRAVITY_TEXT_START
+            cornerRadius = dp(24)
+            backgroundTintList = ColorStateList.valueOf(c(MR.attr.colorPrimary))
+            setInsetTop(0)
+            setInsetBottom(0)
+            useMenuFocus()
+            setOnClickListener { channelAdapter.firstChannel()?.let(::onChannelTap) }
+        }
+        serverSearch = iconBtn(R.drawable.ic_search, on, dp(10), c(MR.attr.colorSurfaceContainerHigh)) {
+            if (searchField.visibility == View.VISIBLE) hideServerSearch()
+            else {
+                searchField.visibility = View.VISIBLE
+                searchField.editText?.let { input ->
+                    input.requestFocus()
+                    input.post { WindowInsetsControllerCompat(window, root).show(WindowInsetsCompat.Type.ime()) }
+                }
+            }
+        }.apply { contentDescription = "Cerca canale" }
+        serverGroups = iconBtn(R.drawable.ic_filter_groups, on, dp(10), null) { showServerGroups() }.apply {
+            contentDescription = "Gruppi del server"
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setStroke(dp(1), c(MR.attr.colorOutline))
+                setColor(c(android.R.attr.colorBackground))
+            }
+        }
+        return LinearLayout(this).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(24), dp(8), dp(24), dp(12))
+            addView(serverPlay, LinearLayout.LayoutParams(WRAP, dp(44)))
+            addView(View(context), LinearLayout.LayoutParams(0, 0, 1f))
+            addView(serverSearch, LinearLayout.LayoutParams(dp(40), dp(40)))
+            addView(serverGroups, LinearLayout.LayoutParams(dp(40), dp(40)).apply { marginStart = dp(8) })
+            visibility = View.GONE
+        }
+    }
+
+    private fun hideServerSearch() {
+        WindowInsetsControllerCompat(window, root).hide(WindowInsetsCompat.Type.ime())
+        searchField.editText?.setText("")
+        searchField.visibility = View.GONE
+        serverSearch.requestFocus()
+    }
+
+    private fun showServerGroups() {
+        val groups = listOf<String?>(null) + categories
+        val labels = groups.map { it ?: "Tutti i gruppi" }.toTypedArray()
+        MaterialAlertDialogBuilder(this)
+            .setTitle("Gruppi del server")
+            .setSingleChoiceItems(labels, groups.indexOf(selectedCategory)) { dialog, index ->
+                selectCategory(groups[index])
+                channelList.scrollToPosition(0)
+                dialog.dismiss()
+            }
+            .setNegativeButton("Annulla", null)
+            .show()
+    }
+
+    private fun showServerChannelActions(ch: Channel) {
+        MaterialAlertDialogBuilder(this)
+            .setTitle(ch.name)
+            .setItems(arrayOf("Riproduci", "Riproduci a schermo intero")) { _, selected ->
+                if (selected == 0) onChannelTap(ch)
+                else {
+                    if (currentChannel?.url != ch.url) playChannel(ch)
+                    setFullscreen(true)
+                }
+            }
+            .setNegativeButton("Annulla", null)
+            .show()
+    }
+
+    private fun configureServerPresentation(server: Boolean) {
+        serverDivider.visibility = if (server) View.VISIBLE else View.GONE
+        serverActions.visibility = if (server) View.VISIBLE else View.GONE
+        serverPlay.isEnabled = false
+        serverSearch.isEnabled = false
+        serverGroups.isEnabled = false
+        listStatus.textSize = if (server) 14f else 13f
+        listStatus.setPadding(dp(if (server) 24 else 16), dp(if (server) 16 else 8), dp(if (server) 24 else 16), dp(4))
+        searchField.setPadding(dp(if (server) 24 else 16), dp(4), dp(if (server) 24 else 16), 0)
+        channelList.setPadding(dp(if (server) 24 else 16), 0, dp(if (server) 24 else 16), dp(16))
+        channelAdapter.setServerRows(if (server) ::showServerChannelActions else null)
+    }
+
     private fun buildUser() {
         nowTitle = tv("Scegli un canale", 20f, c(MR.attr.colorOnSurface), true).apply { includeFontPadding = false }
         nowSub = tv("", 13f, c(MR.attr.colorOnSurfaceVariant)).apply { includeFontPadding = false }
@@ -3209,6 +3315,12 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
+        serverDivider = View(this).apply {
+            setBackgroundColor(getColor(R.color.pez_menu_divider))
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            visibility = View.GONE
+        }
+        serverActions = buildServerActions()
         // Pannello con la lista dei canali (a sinistra in orizzontale, sotto in verticale)
         listPanel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -3216,7 +3328,9 @@ class MainActivity : AppCompatActivity() {
                 setMargins(dp(8), 0, dp(8), 0)
             })
             addView(liveOutline, lp(dp(1)))
+            addView(serverDivider, lp(dp(1)))
             addView(listStatus)
+            addView(serverActions, LinearLayout.LayoutParams(MATCH, WRAP))
             addView(chipBar, LinearLayout.LayoutParams(MATCH, WRAP))
             addView(searchField, LinearLayout.LayoutParams(MATCH, WRAP))
             addView(channelList, lp(0, 1f))
@@ -3250,6 +3364,7 @@ class MainActivity : AppCompatActivity() {
         }
         countryBackdrops.clear()
         channelBackdrop = userBackdrop(getColor(R.color.pez_home_glow))
+        serverBackdrop = userBackdrop(c(MR.attr.colorSecondary))
         liveBackdrop = userBackdrop(getColor(R.color.echo_events_glow))
         userView = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -3331,6 +3446,7 @@ class MainActivity : AppCompatActivity() {
                 EchoHomeGradient.createFlag(this, bg, country.gradientRes)
             }
             userLive -> liveBackdrop
+            isServerScreen() -> serverBackdrop
             else -> channelBackdrop
         }
     }
@@ -3343,8 +3459,9 @@ class MainActivity : AppCompatActivity() {
             if (!playerOnly && !userLive && userSection == null) View.VISIBLE else View.GONE
         listPanel.visibility = if (playerOnly) View.GONE else View.VISIBLE
         infoRow.visibility = if (playerOnly || userLive) View.GONE else View.VISIBLE
-        // Sezione live: il player compare solo a schermo intero (o in PiP)
-        rightColumn.visibility = if (userLive && !playerOnly) View.GONE else View.VISIBLE
+        // Eventi: player solo a schermo intero. Nei server compare dopo la scelta di un canale.
+        val showPlayer = playerOnly || (!userLive && (!isServerScreen() || currentChannel != null))
+        rightColumn.visibility = if (showPlayer) View.VISIBLE else View.GONE
         playerBox.ratio = !playerOnly
         playerBox.maxH = if (land) (resources.displayMetrics.heightPixels * 0.7f).toInt() else Int.MAX_VALUE
         playerBox.layoutParams = LinearLayout.LayoutParams(MATCH, if (playerOnly) MATCH else WRAP)
@@ -3407,8 +3524,10 @@ class MainActivity : AppCompatActivity() {
         loadGen++
         currentChannel = keepPlaying
         nowTitle.text = if (live) "Scegli un evento" else "Scegli un canale"
-        chipBar.visibility = if (live) View.GONE else View.VISIBLE
-        searchField.visibility = if (live) View.GONE else View.VISIBLE
+        val server = isServerScreen()
+        configureServerPresentation(server)
+        chipBar.visibility = if (live || server) View.GONE else View.VISIBLE
+        searchField.visibility = if (live || server) View.GONE else View.VISIBLE
         channelList.visibility = if (live) View.GONE else View.VISIBLE
         showLiveLayout(live, country)
         listStatus.visibility = if (live) View.GONE else View.VISIBLE
@@ -3424,6 +3543,7 @@ class MainActivity : AppCompatActivity() {
         setError("")
         nowLogo.visibility = View.GONE
         channelList.stopScroll()
+        if (server) channelList.scrollToPosition(0)
         setChannels(emptyList())   // via subito i canali dell'altra sezione
         channelAdapter.select(null)
         listStatus.text = ""
@@ -4159,13 +4279,17 @@ class MainActivity : AppCompatActivity() {
                 is CompletaSource.VegetaServer -> {
                     val srv = source.server
                     val ready = VegetaPlaylists.loadServerGroups(srv)
+                    val meta = buildList {
+                        add("Playlist live · ${ready.size} canali")
+                        if (srv.flags.isNotBlank()) add(srv.flags)
+                    }.joinToString("\n")
                     uiSafe {
                         if (gen != loadGen) return@uiSafe
                         setChannels(ready, keepGroupOrder = true)
                         listStatus.text = if (ready.isEmpty()) {
                             "Nessun canale live disponibile su ${srv.name}."
                         } else {
-                            "${srv.name} · ${ready.size} canali"
+                            meta
                         }
                     }
                 }
@@ -4264,6 +4388,10 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun rebuildChips(chips: List<CategoryChipAdapter.ChipItem>) {
+        if (isServerScreen()) {
+            chipBar.visibility = View.GONE
+            return
+        }
         if (chips.isEmpty()) {
             chipBar.visibility = View.INVISIBLE
             chipAdapter.submit(emptyList(), null)
@@ -4356,13 +4484,19 @@ class MainActivity : AppCompatActivity() {
             channelsByCat = buckets
             defaultRows = rowsPair.first
             defaultUrlIndex = rowsPair.second
-            val chips = ArrayList<CategoryChipAdapter.ChipItem>(cats.size + 1)
-            chips.add(CategoryChipAdapter.ChipItem("Tutti (${list.size})", null))
-            for (cat in cats) {
-                val cnt = buckets[cat]?.size ?: 0
-                if (cnt > 0) chips.add(CategoryChipAdapter.ChipItem("$cat ($cnt)", cat))
+            if (isServerScreen()) {
+                serverPlay.isEnabled = true
+                serverSearch.isEnabled = true
+                serverGroups.isEnabled = cats.isNotEmpty()
+            } else {
+                val chips = ArrayList<CategoryChipAdapter.ChipItem>(cats.size + 1)
+                chips.add(CategoryChipAdapter.ChipItem("Tutti (${list.size})", null))
+                for (cat in cats) {
+                    val cnt = buckets[cat]?.size ?: 0
+                    if (cnt > 0) chips.add(CategoryChipAdapter.ChipItem("$cat ($cnt)", cat))
+                }
+                rebuildChips(chips)
             }
-            rebuildChips(chips)
             if (selectedCategory == null && query.isEmpty()) {
                 channelAdapter.submit(defaultRows, defaultUrlIndex)
             } else {
@@ -4472,7 +4606,7 @@ class MainActivity : AppCompatActivity() {
         titleView.text = ch.name
         setError("")
         nowLogo.visibility = View.VISIBLE
-        loadChannelLogo(nowLogo, ch)
+        loadChannelLogo(nowLogo, ch, usePlaylistLogo = isServerScreen())
         channelAdapter.select(ch.url)
     }
 
@@ -4612,6 +4746,7 @@ class MainActivity : AppCompatActivity() {
         nextResolution = null
         videoBlackout.visibility = View.VISIBLE
         currentChannel = ch
+        if (isServerScreen()) applyUserLayout()
         currentUrl = ""
         wasPlayingCurrentUrl = false
         currentUrlPlayingSince = 0L
