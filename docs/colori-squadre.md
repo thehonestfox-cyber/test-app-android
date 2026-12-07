@@ -4,7 +4,7 @@ Lo snapshot Kotlin `SportsDbTeamColors.kt` è incluso nell’APK: le copertine n
 
 Lo snapshot corrente include le **43 palette** presenti nell’estrazione delle 120 schede del catalogo (26 in Italia e 17 in LaLiga).
 
-Per rigenerare lo snapshot da una rete che può accedere all’API pubblica di TheSportsDB:
+L’aggiornamento dei colori è manuale e non è richiesto per compilare l’app. Per rigenerare lo snapshot in locale, da una rete che può accedere all’API pubblica di TheSportsDB:
 
 ```sh
 python3 scripts/aggiorna_colori_squadre.py

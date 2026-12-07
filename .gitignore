@@ -1,0 +1,15 @@
+# Gradle / Android Studio
+.gradle/
+.kotlin/
+build/
+.idea/
+*.iml
+/local.properties
+
+# Python
+__pycache__/
+*.py[cod]
+
+# Output e anteprima locali, non usati dall'app
+/pez8.apk
+/laliga-download/
