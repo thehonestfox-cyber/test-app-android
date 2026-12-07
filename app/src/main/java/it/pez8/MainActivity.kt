@@ -5723,29 +5723,25 @@ class MainActivity : AppCompatActivity() {
             canvas.drawArc(centerX - innerRadius, centerY - innerRadius,
                 centerX + innerRadius, centerY + innerRadius, 135f, 270f, false, arcPaint)
 
-            // Piccole palline colorate lungo l'arco (stile Echo)
-            dotPaint.color = Color.WHITE
-            canvas.drawCircle(centerX, centerY - innerRadius, dp(5).toFloat(), dotPaint)
+            // Piccole palline colorate lungo l'arco (stile Echo - tutte del colore selezionato)
             dotPaint.color = selectedColor
+            canvas.drawCircle(centerX, centerY - innerRadius, dp(6).toFloat(), dotPaint)
             val angle1 = 135f * Math.PI.toFloat() / 180f
             canvas.drawCircle(centerX + Math.cos(angle1.toDouble()).toFloat() * innerRadius,
-                centerY - Math.sin(angle1.toDouble()).toFloat() * innerRadius, dp(5).toFloat(), dotPaint)
+                centerY - Math.sin(angle1.toDouble()).toFloat() * innerRadius, dp(6).toFloat(), dotPaint)
             val angle2 = (135f + 270f) * Math.PI.toFloat() / 180f
             canvas.drawCircle(centerX + Math.cos(angle2.toDouble()).toFloat() * innerRadius,
-                centerY - Math.sin(angle2.toDouble()).toFloat() * innerRadius, dp(5).toFloat(), dotPaint)
+                centerY - Math.sin(angle2.toDouble()).toFloat() * innerRadius, dp(6).toFloat(), dotPaint)
 
-            // Cerchio centrale grande (colore selezionato)
+            // Cerchio centrale grande: colore selezionato solido con bordo bianco (stile Echo)
             centerPaint.color = selectedColor
-            canvas.drawCircle(centerX, centerY, innerRadius * 0.72f, centerPaint)
-
-            // Indicatore di selezione: anello bianco/nero intorno al punto scelto
-            val indicatorPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            canvas.drawCircle(centerX, centerY, innerRadius * 0.70f, centerPaint)
+            val centerBorderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 style = Paint.Style.STROKE
-                strokeWidth = dp(3).toFloat()
-                color = if (isBright(selectedColor)) Color.BLACK else Color.WHITE
+                strokeWidth = dp(2).toFloat()
+                color = Color.WHITE
             }
-            canvas.drawCircle(selX, selY, dp(10).toFloat(), indicatorPaint)
-            canvas.drawCircle(selX, selY, dp(5).toFloat(), centerPaint)
+            canvas.drawCircle(centerX, centerY, innerRadius * 0.70f, centerBorderPaint)
         }
 
         override fun onTouchEvent(event: MotionEvent): Boolean {
