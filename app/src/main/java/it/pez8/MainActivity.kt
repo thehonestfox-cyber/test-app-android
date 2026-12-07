@@ -19,6 +19,7 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Rect
+import android.graphics.SweepGradient
 import android.graphics.Typeface
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.Drawable
@@ -5561,7 +5562,7 @@ class MainActivity : AppCompatActivity() {
         return if (y > 0.5) Color.BLACK else Color.WHITE
     }
 
-    // Selettore colore a ruota stile Echo Expressive (tasto + di \"Colore Tema Personalizzato\")
+    // Selettore colore a ruota identico a Echo Expressive 4.1.2
     private fun colorPickerDialog() {
         val initialColor = if (customAccentOn() && customAccent() == CustomAccent.CUSTOM) {
             prefs.getInt("custom_accent_color", Color.BLACK)
@@ -5571,43 +5572,18 @@ class MainActivity : AppCompatActivity() {
         val holder = arrayOf(initialColor)
         val ctx = this
         var dialog: AlertDialog? = null
-        var swatch: FrameLayout? = null
 
-        val wheel = ColorWheelView(ctx, initialColor) { c ->
-            holder[0] = c
-            swatch?.background = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                setColor(c)
-                setStroke(dp(2), Color.LTGRAY)
-            }
-        }
-
-        swatch = FrameLayout(ctx).apply {
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                setColor(holder[0])
-                setStroke(dp(2), Color.LTGRAY)
-            }
-            layoutParams = FrameLayout.LayoutParams(dp(40), dp(40))
-        }
+        val wheel = ColorWheelView(ctx, initialColor) { c -> holder[0] = c }
 
         val dialogView = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(24), dp(20), dp(24), dp(24))
             gravity = Gravity.CENTER
 
-            addView(wheel, LinearLayout.LayoutParams(dp(260), dp(260)).apply {
+            addView(wheel, LinearLayout.LayoutParams(dp(270), dp(270)).apply {
                 topMargin = dp(4)
-                bottomMargin = dp(12)
+                bottomMargin = dp(20)
             })
-
-            addView(swatch, FrameLayout.LayoutParams(dp(40), dp(40), Gravity.CENTER))
-
-            val swatchLabel = tv("Colore selezionato", 12f, c(MR.attr.colorOnSurfaceVariant), bold = false).apply {
-                alpha = 0.6f
-                setPadding(0, dp(6), 0, 0)
-            }
-            addView(swatchLabel)
 
             val buttonRow = LinearLayout(ctx).apply {
                 orientation = LinearLayout.HORIZONTAL
@@ -5615,18 +5591,15 @@ class MainActivity : AppCompatActivity() {
             }
 
             val randomBtn = MaterialButton(ctx).apply {
+                setIconResource(R.drawable.ic_palette)
                 text = "Casuale"
                 setOnClickListener {
                     wheel.setRandomColor()
-                    swatch.background = GradientDrawable().apply {
-                        shape = GradientDrawable.OVAL
-                        setColor(holder[0])
-                        setStroke(dp(2), Color.LTGRAY)
-                    }
                 }
             }
 
             val addBtn = MaterialButton(ctx).apply {
+                setIconResource(R.drawable.ic_add)
                 text = "Aggiungi"
                 setOnClickListener {
                     val ink = contrastColor(holder[0])
@@ -5658,27 +5631,27 @@ class MainActivity : AppCompatActivity() {
             .show()
     }
 
-    // Ruota colore HSV: angolo = tonalità, distanza dal centro = saturazione
+    // Ruota colore identica a Echo Expressive 4.1.2:
+    // bordo esterno HSV completo, arco interno parziale con gradiente bianco-trasparente,
+    // cerchio centrale grande del colore selezionato, piccole palline colorate lungo l'arco
     private inner class ColorWheelView(context: Context, initialColor: Int, private val onColorChange: (Int) -> Unit) : View(context) {
         private val wheelPaint = Paint(Paint.ANTI_ALIAS_FLAG)
-        private val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            style = Paint.Style.STROKE
-            strokeWidth = dp(2).toFloat()
-            color = c(MR.attr.colorOutline)
-        }
-        private val centerDotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        private val centerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.FILL
-            color = Color.LTGRAY
         }
-        private val crossPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        private val arcPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
-            strokeWidth = dp(3).toFloat()
+            strokeWidth = dp(8).toFloat()
             strokeCap = Paint.Cap.ROUND
+        }
+        private val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.FILL
         }
         private var wheelBitmap: Bitmap? = null
         private var centerX = 0f
         private var centerY = 0f
-        private var radius = 0f
+        private var outerRadius = 0f
+        private var innerRadius = 0f
         private var selX = 0f
         private var selY = 0f
         private var selectedColor = initialColor
@@ -5692,8 +5665,9 @@ class MainActivity : AppCompatActivity() {
             super.onSizeChanged(w, h, oldw, oldh)
             centerX = w / 2f
             centerY = h / 2f
-            radius = minOf(w, h) * 0.44f
-            wheelBitmap = generateWheel((radius * 2).toInt())
+            outerRadius = minOf(w, h) * 0.45f
+            innerRadius = outerRadius * 0.62f
+            wheelBitmap = generateWheel((outerRadius * 2).toInt())
             updatePosition()
             invalidate()
         }
@@ -5710,10 +5684,9 @@ class MainActivity : AppCompatActivity() {
                         val dx = x - cx
                         val dy = y - cy
                         val dist = Math.hypot(dx.toDouble(), dy.toDouble()).toFloat()
-                        if (dist <= r * 0.98f) {
+                        if (dist <= r * 0.98f && dist > r * 0.82f) {
                             val hue = ((Math.atan2(-dy.toDouble(), dx.toDouble()) * 180 / Math.PI) + 360).toFloat() % 360f
-                            val sat = (dist / r).coerceIn(0f, 1f)
-                            pixels[idx] = Color.HSVToColor(floatArrayOf(hue, sat, 1f))
+                            pixels[idx] = Color.HSVToColor(floatArrayOf(hue, 1f, 1f))
                         } else {
                             pixels[idx] = Color.TRANSPARENT
                         }
@@ -5728,29 +5701,51 @@ class MainActivity : AppCompatActivity() {
             val hsv = FloatArray(3)
             Color.colorToHSV(selectedColor, hsv)
             val angle = hsv[0] * Math.PI.toFloat() / 180f
-            val r = radius * hsv[1] * 0.92f
+            val r = outerRadius * hsv[1] * 0.85f
             selX = centerX + Math.cos(angle.toDouble()).toFloat() * r
             selY = centerY - Math.sin(angle.toDouble()).toFloat() * r
         }
 
         override fun onDraw(canvas: Canvas) {
             super.onDraw(canvas)
+
+            // Cerchio HSV completo (bordo esterno)
             val bmp = wheelBitmap
             if (bmp != null) {
-                canvas.drawBitmap(bmp, centerX - radius, centerY - radius, wheelPaint)
+                canvas.drawBitmap(bmp, centerX - outerRadius, centerY - outerRadius, wheelPaint)
             }
-            // Bordo esterno della ruota
-            canvas.drawCircle(centerX, centerY, radius * 0.98f, borderPaint)
-            // Punto centrale (bianco, saturazione zero)
-            canvas.drawCircle(centerX, centerY, dp(5).toFloat(), centerDotPaint)
+
+            // Arco interno parziale con gradiente bianco-trasparente (stile Echo)
+            val sweep = SweepGradient(centerX, centerY,
+                intArrayOf(Color.TRANSPARENT, Color.WHITE, Color.TRANSPARENT),
+                floatArrayOf(0f, 0.5f, 1f))
+            arcPaint.shader = sweep
+            canvas.drawArc(centerX - innerRadius, centerY - innerRadius,
+                centerX + innerRadius, centerY + innerRadius, 135f, 270f, false, arcPaint)
+
+            // Piccole palline colorate lungo l'arco (stile Echo)
+            dotPaint.color = Color.WHITE
+            canvas.drawCircle(centerX, centerY - innerRadius, dp(5).toFloat(), dotPaint)
+            dotPaint.color = selectedColor
+            val angle1 = 135f * Math.PI.toFloat() / 180f
+            canvas.drawCircle(centerX + Math.cos(angle1).toFloat() * innerRadius,
+                centerY - Math.sin(angle1).toFloat() * innerRadius, dp(5).toFloat(), dotPaint)
+            val angle2 = (135f + 270f) * Math.PI.toFloat() / 180f
+            canvas.drawCircle(centerX + Math.cos(angle2).toFloat() * innerRadius,
+                centerY - Math.sin(angle2).toFloat() * innerRadius, dp(5).toFloat(), dotPaint)
+
+            // Cerchio centrale grande (colore selezionato)
+            centerPaint.color = selectedColor
+            canvas.drawCircle(centerX, centerY, innerRadius * 0.72f, centerPaint)
+
             // Indicatore di selezione: anello bianco/nero intorno al punto scelto
-            crossPaint.color = if (isBright(selectedColor)) Color.BLACK else Color.WHITE
-            canvas.drawCircle(selX, selY, dp(11).toFloat(), crossPaint)
-            canvas.drawCircle(selX, selY, dp(6).toFloat(), Paint().apply {
-                color = selectedColor
-                style = Paint.Style.FILL
-                isAntiAlias = true
-            })
+            val indicatorPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.STROKE
+                strokeWidth = dp(3).toFloat()
+                color = if (isBright(selectedColor)) Color.BLACK else Color.WHITE
+            }
+            canvas.drawCircle(selX, selY, dp(10).toFloat(), indicatorPaint)
+            canvas.drawCircle(selX, selY, dp(5).toFloat(), centerPaint)
         }
 
         override fun onTouchEvent(event: MotionEvent): Boolean {
@@ -5759,7 +5754,7 @@ class MainActivity : AppCompatActivity() {
                     val dx = event.x - centerX
                     val dy = event.y - centerY
                     val dist = Math.hypot(dx.toDouble(), dy.toDouble()).toFloat()
-                    if (dist <= radius * 0.98f) {
+                    if (dist <= outerRadius * 0.98f) {
                         selX = event.x
                         selY = event.y
                         updateSelectedColor()
@@ -5776,7 +5771,7 @@ class MainActivity : AppCompatActivity() {
             val dy = selY - centerY
             val dist = Math.hypot(dx.toDouble(), dy.toDouble()).toFloat()
             val hue = ((Math.atan2(-dy.toDouble(), dx.toDouble()) * 180 / Math.PI) + 360).toFloat() % 360f
-            val sat = (dist / radius).coerceIn(0f, 1f)
+            val sat = (dist / outerRadius).coerceIn(0f, 1f)
             selectedColor = Color.HSVToColor(floatArrayOf(hue, sat, 1f))
             onColorChange(selectedColor)
         }
