@@ -4329,83 +4329,9 @@
  ],
  "sky_at": 1796598000000,
  "sport": {
-  "aggiornato": "2026-12-06T22:11:44+01:00",
+  "aggiornato": "2026-12-07T04:05:34+01:00",
   "stato": "ok",
   "eventi": [
-   {
-    "t": "Serie B: Virtus Entella-Empoli",
-    "c": "Calcio",
-    "s": "Serie B",
-    "i": 1796581800000,
-    "d": 150,
-    "tv": [
-     "DAZN"
-    ]
-   },
-   {
-    "t": "Coppa del Mondo – Mont-Tremblant: Slalom Gigante F (2a manche): 2a manche",
-    "c": "Altri sport",
-    "s": "Sci alpino",
-    "i": 1796583600000,
-    "d": 150,
-    "tv": [
-     "Eurosport"
-    ]
-   },
-   {
-    "t": "Serie A: Milan vs Parma",
-    "c": "Calcio",
-    "s": "Serie A",
-    "i": 1796586300000,
-    "d": 150,
-    "tv": [
-     "DAZN",
-     "DAZN Italia",
-     "DAZN1"
-    ]
-   },
-   {
-    "t": "Coppa del Mondo – Beaver Creek: Slalom Gigante M (2a manche): 2a manche",
-    "c": "Altri sport",
-    "s": "Sci alpino",
-    "i": 1796587200000,
-    "d": 150,
-    "tv": [
-     "Eurosport",
-     "Rai Sport"
-    ]
-   },
-   {
-    "t": "Liga Profesional: River Plate-Independiente",
-    "c": "Calcio",
-    "s": "Liga Profesional",
-    "i": 1796594400000,
-    "d": 150,
-    "tv": [
-     "Sportitalia"
-    ]
-   },
-   {
-    "t": "Serie B: Verona vs Palermo",
-    "c": "Calcio",
-    "s": "Serie B",
-    "i": 1796601600000,
-    "d": 150,
-    "tv": [
-     "LAB Channel",
-     "DAZN Italia"
-    ]
-   },
-   {
-    "t": "Liga Profesional: Rosario Central-Boca Juniors",
-    "c": "Calcio",
-    "s": "Liga Profesional",
-    "i": 1796605200000,
-    "d": 150,
-    "tv": [
-     "Sportitalia"
-    ]
-   },
    {
     "t": "Primavera 1: Cesena-Juventus",
     "c": "Calcio",
@@ -5704,6 +5630,264 @@
     "d": 150,
     "tv": [
      "Rai Sport"
+    ]
+   },
+   {
+    "t": "NBA: Miami Heat-New York Knicks",
+    "c": "Basket",
+    "s": "NBA",
+    "i": 1797125400000,
+    "d": 150,
+    "tv": [
+     "Sky Sport Basket",
+     "Sky Sport 1"
+    ]
+   },
+   {
+    "t": "Coppa del Mondo – Val d’Isere: Slalom M (1a manche): 1a manche",
+    "c": "Altri sport",
+    "s": "Sci alpino",
+    "i": 1797152400000,
+    "d": 150,
+    "tv": [
+     "Eurosport",
+     "Rai 2"
+    ]
+   },
+   {
+    "t": "Serie A: Olimpia Milano-Reggio Emilia",
+    "c": "Basket",
+    "s": "Serie A",
+    "i": 1797159600000,
+    "d": 150,
+    "tv": [
+     "Sky Sport Basket",
+     "Sky Sport 1"
+    ]
+   },
+   {
+    "t": "Serie A: Lazio-Roma",
+    "c": "Calcio",
+    "s": "Serie A",
+    "i": 1797161400000,
+    "d": 150,
+    "tv": [
+     "DAZN"
+    ]
+   },
+   {
+    "t": "Serie C: Carpi-Trento",
+    "c": "Calcio",
+    "s": "Serie C",
+    "i": 1797161400000,
+    "d": 150,
+    "tv": [
+     "Sky Sport Arena"
+    ]
+   },
+   {
+    "t": "Serie C: Juventus Next Gen-Folgore Caratese",
+    "c": "Calcio",
+    "s": "Serie C",
+    "i": 1797161400000,
+    "d": 150,
+    "tv": [
+     "Sky Sport Calcio"
+    ]
+   },
+   {
+    "t": "Coppa del Mondo – Val d’Isere: Slalom M (2a manche): 2a manche",
+    "c": "Altri sport",
+    "s": "Sci alpino",
+    "i": 1797163200000,
+    "d": 150,
+    "tv": [
+     "Eurosport"
+    ]
+   },
+   {
+    "t": "Serie C: Novara-Union Brescia",
+    "c": "Calcio",
+    "s": "Serie C",
+    "i": 1797168600000,
+    "d": 150,
+    "tv": [
+     "Sky Sport Calcio"
+    ]
+   },
+   {
+    "t": "Premier League: Arsenal-Bournemouth",
+    "c": "Calcio",
+    "s": "Premier League",
+    "i": 1797170400000,
+    "d": 150,
+    "tv": [
+     "Sky Sport 1"
+    ]
+   },
+   {
+    "t": "Premier League: Brighton-Everton",
+    "c": "Calcio",
+    "s": "Premier League",
+    "i": 1797170400000,
+    "d": 150,
+    "tv": [
+     "Sky Sport Arena"
+    ]
+   },
+   {
+    "t": "Serie A: Inter-Torino",
+    "c": "Calcio",
+    "s": "Serie A",
+    "i": 1797170400000,
+    "d": 150,
+    "tv": [
+     "DAZN"
+    ]
+   },
+   {
+    "t": "Serie B: Cremonese-Carrarese",
+    "c": "Calcio",
+    "s": "Serie B",
+    "i": 1797170400000,
+    "d": 150,
+    "tv": [
+     "DAZN"
+    ]
+   },
+   {
+    "t": "Serie B: Sudtirol-Hellas Verona",
+    "c": "Calcio",
+    "s": "Serie B",
+    "i": 1797170400000,
+    "d": 150,
+    "tv": [
+     "DAZN"
+    ]
+   },
+   {
+    "t": "Serie B: Virtus Entella-Arezzo",
+    "c": "Calcio",
+    "s": "Serie B",
+    "i": 1797170400000,
+    "d": 150,
+    "tv": [
+     "DAZN"
+    ]
+   },
+   {
+    "t": "Bundesliga: Mainz-Friburgo",
+    "c": "Calcio",
+    "s": "Bundesliga",
+    "i": 1797172200000,
+    "d": 150,
+    "tv": [
+     "Sky Sport Mix"
+    ]
+   },
+   {
+    "t": "Serie B: Avellino-Empoli",
+    "c": "Calcio",
+    "s": "Serie B",
+    "i": 1797178500000,
+    "d": 150,
+    "tv": [
+     "DAZN"
+    ]
+   },
+   {
+    "t": "Bundesliga: Hoffenheim-Bayern Monaco",
+    "c": "Calcio",
+    "s": "Bundesliga",
+    "i": 1797179400000,
+    "d": 150,
+    "tv": [
+     "Sky Sport Arena"
+    ]
+   },
+   {
+    "t": "Serie C: Bari-Monopoli",
+    "c": "Calcio",
+    "s": "Serie C",
+    "i": 1797179400000,
+    "d": 150,
+    "tv": [
+     "Sky Sport 1"
+    ]
+   },
+   {
+    "t": "Serie A: Parma-Fiorentina",
+    "c": "Calcio",
+    "s": "Serie A",
+    "i": 1797181200000,
+    "d": 150,
+    "tv": [
+     "Sky",
+     "DAZN",
+     "Sky Sport Calcio"
+    ]
+   },
+   {
+    "t": "Serie A: Virtus Bologna-Udine",
+    "c": "Basket",
+    "s": "Serie A",
+    "i": 1797182100000,
+    "d": 150,
+    "tv": [
+     "Sky Sport Basket",
+     "Cielo"
+    ]
+   },
+   {
+    "t": "Coppa del Mondo: Beaver Creek. Super G F",
+    "c": "Altri sport",
+    "s": "Sci alpino",
+    "i": 1797184800000,
+    "d": 150,
+    "tv": [
+     "Eurosport",
+     "Rai 2"
+    ]
+   },
+   {
+    "t": "Bundesliga: Werder Brema-Bayer Leverkusen",
+    "c": "Calcio",
+    "s": "Bundesliga",
+    "i": 1797186600000,
+    "d": 150,
+    "tv": [
+     "Sky Sport Mix",
+     "Sky Sport Arena"
+    ]
+   },
+   {
+    "t": "Serie B: Modena-Catanzaro",
+    "c": "Calcio",
+    "s": "Serie B",
+    "i": 1797186600000,
+    "d": 150,
+    "tv": [
+     "DAZN"
+    ]
+   },
+   {
+    "t": "Premier League: Crystal Palace-Manchester Utd",
+    "c": "Calcio",
+    "s": "Premier League",
+    "i": 1797188400000,
+    "d": 150,
+    "tv": [
+     "Sky Sport 1"
+    ]
+   },
+   {
+    "t": "Serie A: Napoli-Milan",
+    "c": "Calcio",
+    "s": "Serie A",
+    "i": 1797191100000,
+    "d": 150,
+    "tv": [
+     "DAZN"
     ]
    }
   ]
