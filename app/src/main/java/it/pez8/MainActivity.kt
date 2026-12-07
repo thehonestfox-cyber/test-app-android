@@ -6949,6 +6949,12 @@ class MainActivity : AppCompatActivity() {
         row.addView(swatch)
         row.addView(label)
         row.setOnClickListener { colorPickerDialog(color).show(supportFragmentManager, "color_picker") }
+        // Click lungo: rimuove il colore dai preferiti (come Echo ColorListPreference).
+        // Se è il colore attivo, disattiva il tema personalizzato e ricrea l'interfaccia.
+        row.setOnLongClickListener {
+            removeAccentColor(color)
+            true
+        }
         return row
     }
 
