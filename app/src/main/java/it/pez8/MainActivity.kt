@@ -143,6 +143,8 @@ import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 import java.util.Locale
 import com.google.android.material.R as MR
+import com.madrapps.pikolo.HSLColorPicker
+import com.madrapps.pikolo.listeners.OnColorSelectionListener
 
 /** Punti di focus di una riga dell'admin, da sinistra a destra (serve per navigare bene col telecomando). */
 private class FocusRow(val items: List<View>)
@@ -5578,7 +5580,15 @@ class MainActivity : AppCompatActivity() {
         val ctx = this
         var dialog: AlertDialog? = null
 
-        val wheel = ColorWheelView(ctx, initialColor) { c -> holder[0] = c }
+        val wheel = HSLColorPicker(ctx, null).apply {
+            setColorSelectionListener(object : OnColorSelectionListener {
+                override fun onColorSelected(color: Int) {
+                    holder[0] = color
+                }
+                override fun onColorSelectionEnd(color: Int) {}
+                override fun onColorSelectionStart(color: Int) {}
+            })
+        }
 
         val dialogView = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
@@ -5599,7 +5609,8 @@ class MainActivity : AppCompatActivity() {
                 setIconResource(R.drawable.ic_palette)
                 text = "Casuale"
                 setOnClickListener {
-                    wheel.setRandomColor()
+                    val random = java.util.Random()
+                    wheel.setColor(android.graphics.Color.HSVToColor(floatArrayOf(random.nextFloat() * 360f, 0.85f, 1f)))
                 }
             }
 
@@ -5637,165 +5648,8 @@ class MainActivity : AppCompatActivity() {
             .show()
     }
 
-    // Ruota colore identica a Echo Expressive 4.1.2 (Pikolo HSLColorPicker):
-    // Cerchio HSV completo con SweepGradient, indicatore che segue il tocco,
-    // cerchio centrale solido del colore selezionato
-    private inner class ColorWheelView(context: Context, initialColor: Int, private val onColorChange: (Int) -> Unit) : View(context) {
-        // 3 archi concentrici identici a Echo Expressive 4.1.2 (Pikolo):
-        // 1) Hue esterno (360°, SweepGradient completo)
-        // 2) Saturazione medio (arco parziale)
-        // 3) Luminosità interno (arco parziale)
-        private val huePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            style = Paint.Style.STROKE
-            strokeCap = Paint.Cap.ROUND
-        }
-        private val satPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            style = Paint.Style.STROKE
-            strokeCap = Paint.Cap.ROUND
-        }
-        private val lumPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            style = Paint.Style.STROKE
-            strokeCap = Paint.Cap.ROUND
-        }
-        private val centerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            style = Paint.Style.FILL
-        }
-        private val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            style = Paint.Style.FILL
-        }
-        private var centerX = 0f
-        private var centerY = 0f
-        private var outerRadius = 0f
-        private var selectedColor = initialColor
-        private var hue = 0f
-        private var saturation = 1f
-        private var lightness = 0.5f
-
-        init {
-            isClickable = true
-            isFocusable = true
-            setColor(initialColor)
-        }
-
-        private fun setColor(color: Int) {
-            selectedColor = color
-            val hsl = FloatArray(3)
-            androidx.core.graphics.ColorUtils.colorToHSL(color, hsl)
-            hue = hsl[0]
-            saturation = hsl[1]
-            lightness = hsl[2]
-            invalidate()
-        }
-
-        override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
-            super.onSizeChanged(w, h, oldw, oldh)
-            centerX = w / 2f
-            centerY = h / 2f
-            outerRadius = minOf(w, h) * 0.42f
-            invalidate()
-        }
-
-        override fun onDraw(canvas: Canvas) {
-            super.onDraw(canvas)
-
-            val strokeWidth = dp(3).toFloat()
-            val dotSize = dp(8).toFloat()
-
-            // ---- Arco esterno: Hue completo (360°, SweepGradient) ----
-            val hueColors = IntArray(360)
-            val huePositions = FloatArray(360)
-            val hsl = FloatArray(3)
-            for (i in 0 until 360) {
-                hsl[0] = i.toFloat()
-                hsl[1] = 1f
-                hsl[2] = 0.5f
-                hueColors[i] = androidx.core.graphics.ColorUtils.HSLToColor(hsl)
-                huePositions[i] = i.toFloat() / 359f
-            }
-            val hueShader = SweepGradient(centerX, centerY, hueColors, huePositions)
-            huePaint.shader = hueShader
-            huePaint.strokeWidth = strokeWidth
-            val matrix = android.graphics.Matrix()
-            matrix.setRotate(-90f, centerX, centerY) // parte dall'alto (12h)
-            huePaint.shader?.setLocalMatrix(matrix)
-            canvas.drawCircle(centerX, centerY, outerRadius, huePaint)
-
-            // Indicatore Hue sull'arco esterno
-            val hueRad = Math.toRadians((hue - 90f).toDouble())
-            val hx = centerX + Math.cos(hueRad).toFloat() * outerRadius
-            val hy = centerY + Math.sin(hueRad).toFloat() * outerRadius
-            dotPaint.color = selectedColor
-            canvas.drawCircle(hx, hy, dotSize, dotPaint)
-
-            // ---- Arco medio: Saturazione (parziale, stile Echo) ----
-            val satR = outerRadius - dp(14).toFloat()
-            satPaint.shader = null
-            satPaint.color = selectedColor
-            satPaint.strokeWidth = strokeWidth
-            canvas.drawArc(
-                centerX - satR, centerY - satR,
-                centerX + satR, centerY + satR,
-                135f, 90f, false, satPaint
-            )
-            // Pallina saturazione
-            val satRad = Math.toRadians(180.0)
-            val sx = centerX + Math.cos(satRad).toFloat() * satR
-            val sy = centerY + Math.sin(satRad).toFloat() * satR
-            dotPaint.color = selectedColor
-            canvas.drawCircle(sx, sy, dotSize, dotPaint)
-
-            // ---- Arco interno: Luminosità (parziale, stile Echo) ----
-            val lumR = outerRadius - dp(26).toFloat()
-            lumPaint.color = selectedColor
-            lumPaint.strokeWidth = strokeWidth
-            canvas.drawArc(
-                centerX - lumR, centerY - lumR,
-                centerX + lumR, centerY + lumR,
-                135f, 90f, false, lumPaint
-            )
-            // Pallina luminosità
-            val lumRad = Math.toRadians(225.0)
-            val lx = centerX + Math.cos(lumRad).toFloat() * lumR
-            val ly = centerY + Math.sin(lumRad).toFloat() * lumR
-            dotPaint.color = selectedColor
-            canvas.drawCircle(lx, ly, dotSize, dotPaint)
-
-            // ---- Cerchio centrale: colore selezionato solido ----
-            centerPaint.color = selectedColor
-            canvas.drawCircle(centerX, centerY, outerRadius * 0.30f, centerPaint)
-        }
-
-        override fun onTouchEvent(event: MotionEvent): Boolean {
-            when (event.action and MotionEvent.ACTION_MASK) {
-                MotionEvent.ACTION_DOWN, MotionEvent.ACTION_MOVE -> {
-                    val dx = event.x - centerX
-                    val dy = event.y - centerY
-                    val dist = Math.hypot(dx.toDouble(), dy.toDouble()).toFloat()
-                    if (dist <= outerRadius * 0.98f) {
-                        var angle = (Math.atan2(-dy.toDouble(), dx.toDouble()) * 180 / Math.PI).toFloat()
-                        if (angle < 0) angle += 360f
-                        val hsl = FloatArray(3)
-                        androidx.core.graphics.ColorUtils.colorToHSL(selectedColor, hsl)
-                        hsl[0] = angle
-                        val newColor = androidx.core.graphics.ColorUtils.HSLToColor(hsl)
-                        setColor(newColor)
-                        onColorChange(newColor)
-                        invalidate()
-                        return true
-                    }
-                }
-            }
-            return super.onTouchEvent(event)
-        }
-
-        fun setRandomColor() {
-            val random = java.util.Random()
-            val newColor = android.graphics.Color.HSVToColor(floatArrayOf(random.nextFloat() * 360f, 0.85f, 1f))
-            setColor(newColor)
-            onColorChange(newColor)
-            invalidate()
-        }
-    }
+    // Ruota colore: HSLColorPicker di Pikolo (stessa libreria di Echo Expressive)
+    // 3 archi concentrici: Hue esterno, Saturazione medio, Luminosità interno
 
     // Wrapper risorse: sovrascrive pez_custom_primary / pez_custom_on_primary
     // con il colore scelto dalla ruota
