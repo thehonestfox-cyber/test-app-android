@@ -4327,21 +4327,19 @@
    ]
   }
  ],
- "sky_at": 1796511600000,
+ "sky_at": 1796598000000,
  "sport": {
-  "aggiornato": "2026-12-06T21:33:10+01:00",
+  "aggiornato": "2026-12-06T22:11:44+01:00",
   "stato": "ok",
   "eventi": [
    {
-    "t": "Serie B: Virtus Entella vs Empoli",
+    "t": "Serie B: Virtus Entella-Empoli",
     "c": "Calcio",
     "s": "Serie B",
     "i": 1796581800000,
     "d": 150,
     "tv": [
-     "LAB Channel",
-     "DAZN",
-     "DAZN Italia"
+     "DAZN"
     ]
    },
    {
@@ -4473,17 +4471,6 @@
     ]
    },
    {
-    "t": "Serie C: Monopoli-Giugliano",
-    "c": "Calcio",
-    "s": "Serie C",
-    "i": 1796671800000,
-    "d": 150,
-    "tv": [
-     "Sky Sport 1",
-     "Rai Sport"
-    ]
-   },
-   {
     "t": "Serie A: Fiorentina vs Cagliari",
     "c": "Calcio",
     "s": "Serie A",
@@ -4494,6 +4481,21 @@
      "Sky Sport Calcio",
      "DAZN",
      "DAZN Italia",
+     "SKY Go Italia",
+     "NOW TV"
+    ]
+   },
+   {
+    "t": "Serie C: Monopoli vs Giugliano",
+    "c": "Calcio",
+    "s": "Serie C",
+    "i": 1796672700000,
+    "d": 150,
+    "tv": [
+     "Sky Sport 252",
+     "Sky Sport Uno",
+     "Sky Sport 1",
+     "Rai Sport",
      "SKY Go Italia",
      "NOW TV"
     ]
@@ -4577,23 +4579,27 @@
     ]
    },
    {
-    "t": "Serie B: Carrarese-Pisa",
+    "t": "Serie B: Carrarese vs Pisa",
     "c": "Calcio",
     "s": "Serie B",
     "i": 1796738400000,
     "d": 150,
     "tv": [
-     "DAZN"
+     "LAB Channel",
+     "DAZN",
+     "DAZN Italia"
     ]
    },
    {
-    "t": "Serie B: Vicenza-Mantova",
+    "t": "Serie B: Vicenza vs Mantova",
     "c": "Calcio",
     "s": "Serie B",
     "i": 1796738400000,
     "d": 150,
     "tv": [
-     "DAZN"
+     "LAB Channel",
+     "DAZN",
+     "DAZN Italia"
     ]
    },
    {
@@ -4638,13 +4644,15 @@
     ]
    },
    {
-    "t": "Serie B: Ascoli-Juve Stabia",
+    "t": "Serie B: Ascoli vs Juve Stabia",
     "c": "Calcio",
     "s": "Serie B",
     "i": 1796746500000,
     "d": 150,
     "tv": [
-     "DAZN"
+     "LAB Channel",
+     "DAZN",
+     "DAZN Italia"
     ]
    },
    {
@@ -4680,13 +4688,15 @@
     ]
    },
    {
-    "t": "Serie B: Sampdoria-Modena",
+    "t": "Serie B: Sampdoria vs Modena",
     "c": "Calcio",
     "s": "Serie B",
     "i": 1796754600000,
     "d": 150,
     "tv": [
-     "DAZN"
+     "LAB Channel",
+     "DAZN",
+     "DAZN Italia"
     ]
    },
    {
@@ -5046,9 +5056,8 @@
     "i": 1796860800000,
     "d": 150,
     "tv": [
-     "Fox Soccer Plus",
-     "fuboTV",
-     "FOX One"
+     "LAB Channel",
+     "DAZN Italia"
     ]
    },
    {
@@ -5379,13 +5388,38 @@
     ]
    },
    {
-    "t": "Serie C: Salernitana-Audace Cerignola",
+    "t": "Serie C: Crotone vs Scafatese",
     "c": "Calcio",
     "s": "Serie C",
     "i": 1797017400000,
     "d": 150,
     "tv": [
-     "Sky Sport 1"
+     "SKY Go Italia",
+     "NOW TV"
+    ]
+   },
+   {
+    "t": "Serie C: Salernitana vs Audace Cerignola",
+    "c": "Calcio",
+    "s": "Serie C",
+    "i": 1797017400000,
+    "d": 150,
+    "tv": [
+     "Sky Sport 1",
+     "SKY Go Italia",
+     "NOW TV"
+    ]
+   },
+   {
+    "t": "Serie A: Udinese vs Frosinone",
+    "c": "Calcio",
+    "s": "Serie A",
+    "i": 1797018300000,
+    "d": 150,
+    "tv": [
+     "DAZN",
+     "DAZN Italia",
+     "DAZN1"
     ]
    },
    {
@@ -5405,7 +5439,6 @@
     "i": 1797028200000,
     "d": 150,
     "tv": [
-     "DAZN",
      "DAZN Italia",
      "DAZN1"
     ]
@@ -5463,13 +5496,26 @@
     ]
    },
    {
-    "t": "Serie C: Cavese-Inter U23",
+    "t": "Serie C: Atalanta II vs Pianese",
     "c": "Calcio",
     "s": "Serie C",
     "i": 1797082200000,
     "d": 150,
     "tv": [
-     "Sky Sport Calcio"
+     "SKY Go Italia",
+     "NOW TV"
+    ]
+   },
+   {
+    "t": "Serie C: Cavese vs Inter II",
+    "c": "Calcio",
+    "s": "Serie C",
+    "i": 1797082200000,
+    "d": 150,
+    "tv": [
+     "Sky Sport Calcio",
+     "SKY Go Italia",
+     "NOW TV"
     ]
    },
    {
@@ -5483,13 +5529,15 @@
     ]
    },
    {
-    "t": "Serie A: Cagliari-Venezia",
+    "t": "Serie A: Cagliari vs Venezia",
     "c": "Calcio",
     "s": "Serie A",
     "i": 1797084000000,
     "d": 150,
     "tv": [
-     "DAZN"
+     "DAZN",
+     "DAZN Italia",
+     "DAZN1"
     ]
    },
    {
@@ -5583,13 +5631,15 @@
     ]
    },
    {
-    "t": "Serie A: Lecce-Sassuolo",
+    "t": "Serie A: Lecce vs Sassuolo",
     "c": "Calcio",
     "s": "Serie A",
     "i": 1797094800000,
     "d": 150,
     "tv": [
-     "DAZN"
+     "DAZN",
+     "DAZN Italia",
+     "DAZN1"
     ]
    },
    {
