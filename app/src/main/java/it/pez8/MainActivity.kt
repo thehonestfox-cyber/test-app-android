@@ -308,8 +308,8 @@ class MainActivity : AppCompatActivity() {
         if (basePrefs.getBoolean("custom_accent", false) && basePrefs.getString("accent_key", null) == "custom") {
             val color = basePrefs.getInt("custom_accent_color", Color.BLACK)
             val ink = basePrefs.getInt("custom_accent_on_color", Color.WHITE)
-            accentContext = AccentContextWrapper(newBase, R.style.Theme_IPTV, color, ink)
-            super.attachBaseContext(accentContext)
+            accentContext = AccentContextWrapper(newBase, color, ink)
+            super.attachBaseContext(accentContext!!)
         } else {
             super.attachBaseContext(newBase)
         }
@@ -5568,30 +5568,31 @@ class MainActivity : AppCompatActivity() {
             Color.BLACK
         }
         val holder = arrayOf(initialColor)
+        val ctx = this
         var dialog: AlertDialog? = null
 
-        val wheel = ColorWheelView(this, initialColor) { c -> holder[0] = c }
+        val wheel = ColorWheelView(ctx, initialColor) { c -> holder[0] = c }
 
-        val dialogView = LinearLayout(this).apply {
+        val dialogView = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(24), dp(24), dp(24), dp(24))
             gravity = Gravity.CENTER
 
             addView(wheel, LinearLayout.LayoutParams(dp(280), dp(280)).apply { topMargin = dp(8); bottomMargin = dp(16) })
 
-            val buttonRow = LinearLayout(this).apply {
+            val buttonRow = LinearLayout(ctx).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER
             }
 
-            val randomBtn = MaterialButton(this).apply {
+            val randomBtn = MaterialButton(ctx).apply {
                 text = "Casuale"
                 setOnClickListener {
                     wheel.setRandomColor()
                 }
             }
 
-            val addBtn = MaterialButton(this).apply {
+            val addBtn = MaterialButton(ctx).apply {
                 text = "Aggiungi"
                 setOnClickListener {
                     val ink = contrastColor(holder[0])
@@ -5616,7 +5617,7 @@ class MainActivity : AppCompatActivity() {
             addView(buttonRow)
         }
 
-        dialog = MaterialAlertDialogBuilder(this)
+        dialog = MaterialAlertDialogBuilder(ctx)
             .setTitle("Scegli un colore")
             .setView(dialogView)
             .setNegativeButton("Annulla", null)
@@ -5665,11 +5666,11 @@ class MainActivity : AppCompatActivity() {
                     for (x in 0 until size) {
                         val dx = x - cx
                         val dy = y - cy
-                        val dist = Math.sqrt(dx.toDouble() * dx + dy.toDouble() * dy)
+                        val dist = Math.sqrt(dx.toDouble() * dx + dy.toDouble() * dy).toFloat()
                         if (dist <= r) {
-                            val hue = ((Math.atan2(-dy, dx) * 180 / Math.PI) + 360) % 360
-                            val sat = (dist / r).coerceIn(0.0, 1.0).toFloat()
-                            pixels[idx] = Color.HSVToColor(floatArrayOf(hue.toFloat(), sat, 1f))
+                            val hue = ((Math.atan2(-dy.toDouble(), dx.toDouble()) * 180 / Math.PI) + 360).toFloat() % 360f
+                            val sat = (dist / r).coerceIn(0f, 1f)
+                            pixels[idx] = Color.HSVToColor(floatArrayOf(hue, sat, 1f))
                         } else {
                             pixels[idx] = Color.TRANSPARENT
                         }
@@ -5683,16 +5684,17 @@ class MainActivity : AppCompatActivity() {
         private fun updatePosition() {
             val hsv = FloatArray(3)
             Color.colorToHSV(selectedColor, hsv)
-            val angle = hsv[0] * Math.PI / 180
+            val angle = hsv[0] * Math.PI.toFloat() / 180f
             val r = radius * hsv[1] * 0.9f
-            selX = centerX + Math.cos(angle) * r
-            selY = centerY - Math.sin(angle) * r
+            selX = centerX + Math.cos(angle).toFloat() * r
+            selY = centerY - Math.sin(angle).toFloat() * r
         }
 
         override fun onDraw(canvas: Canvas) {
             super.onDraw(canvas)
-            if (wheelBitmap != null) {
-                canvas.drawBitmap(wheelBitmap, centerX - radius, centerY - radius, wheelPaint)
+            val bmp = wheelBitmap
+            if (bmp != null) {
+                canvas.drawBitmap(bmp, centerX - radius, centerY - radius, wheelPaint)
             }
             crossPaint.color = if (isBright(selectedColor)) Color.BLACK else Color.WHITE
             canvas.drawCircle(selX, selY, 10f, crossPaint)
@@ -5708,7 +5710,7 @@ class MainActivity : AppCompatActivity() {
                 MotionEvent.ACTION_DOWN, MotionEvent.ACTION_MOVE -> {
                     val dx = event.x - centerX
                     val dy = event.y - centerY
-                    val dist = Math.sqrt(dx.toDouble() * dx + dy.toDouble() * dy)
+                    val dist = Math.sqrt(dx.toDouble() * dx + dy.toDouble() * dy).toFloat()
                     if (dist <= radius) {
                         selX = event.x
                         selY = event.y
@@ -5725,7 +5727,7 @@ class MainActivity : AppCompatActivity() {
             val dx = selX - centerX
             val dy = selY - centerY
             val dist = Math.sqrt(dx.toDouble() * dx + dy.toDouble() * dy).toFloat()
-            val hue = ((Math.atan2(-dy, dx) * 180 / Math.PI) + 360) % 360
+            val hue = ((Math.atan2(-dy.toDouble(), dx.toDouble()) * 180 / Math.PI) + 360).toFloat() % 360f
             val sat = (dist / radius).coerceIn(0f, 1f)
             selectedColor = Color.HSVToColor(floatArrayOf(hue, sat, 1f))
             onColorChange(selectedColor)
@@ -5771,10 +5773,9 @@ class MainActivity : AppCompatActivity() {
 
     private class AccentContextWrapper(
         context: Context,
-        themeResId: Int,
         primaryColor: Int,
         onPrimaryColor: Int
-    ) : ContextThemeWrapper(context, themeResId) {
+    ) : ContextWrapper(context) {
         private var resources: Resources? = null
         private var primaryColor: Int = primaryColor
         private var onPrimaryColor: Int = onPrimaryColor
