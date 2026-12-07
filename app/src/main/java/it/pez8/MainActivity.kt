@@ -37,6 +37,7 @@ import android.util.TypedValue
 import android.view.GestureDetector
 import android.view.Gravity
 import android.view.KeyEvent
+import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
@@ -48,6 +49,7 @@ import android.widget.HorizontalScrollView
 import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.PopupMenu
+import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -5570,6 +5572,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     // Selettore colore a ruota identico a Echo Expressive 4.1.2
+    // Layout copiato al 100% da echo-nightly: app/src/main/res/layout/dialog_color_picker.xml
     private fun colorPickerDialog() {
         val initialColor = if (customAccentOn() && customAccent() == CustomAccent.CUSTOM) {
             prefs.getInt("custom_accent_color", Color.BLACK)
@@ -5578,74 +5581,59 @@ class MainActivity : AppCompatActivity() {
         }
         val holder = arrayOf(initialColor)
         val ctx = this
-        var dialog: AlertDialog? = null
 
-        val wheel = HSLColorPicker(ctx, null).apply {
-            setColorSelectionListener(object : OnColorSelectionListener {
-                override fun onColorSelected(color: Int) {
-                    holder[0] = color
-                }
-                override fun onColorSelectionEnd(color: Int) {}
-                override fun onColorSelectionStart(color: Int) {}
-            })
+        val inflater = ctx.getSystemService(Context.LAYOUT_INFLATER_SERVICE) as LayoutInflater
+        val dialogView = inflater.inflate(R.layout.dialog_color_picker, null)
+
+        val colorCard = dialogView.findViewById<MaterialCardView>(R.id.colorCard)
+        val colorPickerView = dialogView.findViewById<HSLColorPicker>(R.id.colorPickerView)
+        val randomColorButton = dialogView.findViewById<Button>(R.id.randomColorButton)
+        val addColorButton = dialogView.findViewById<Button>(R.id.addColorButton)
+
+        colorPickerView.setColorSelectionListener(object : OnColorSelectionListener {
+            override fun onColorSelected(color: Int) {
+                holder[0] = color
+                colorCard.setCardBackgroundColor(color)
+            }
+            override fun onColorSelectionEnd(color: Int) {}
+            override fun onColorSelectionStart(color: Int) {}
+        })
+
+        colorCard.setCardBackgroundColor(initialColor)
+        colorPickerView.setColor(initialColor)
+
+        randomColorButton.setOnClickListener {
+            val random = java.util.Random()
+            val randomColor = android.graphics.Color.HSVToColor(floatArrayOf(random.nextFloat() * 360f, 0.85f, 1f))
+            holder[0] = randomColor
+            colorCard.setCardBackgroundColor(randomColor)
+            colorPickerView.setColor(randomColor)
         }
 
-        val dialogView = LinearLayout(ctx).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(24), dp(20), dp(24), dp(24))
-            gravity = Gravity.CENTER
-
-            addView(wheel, LinearLayout.LayoutParams(dp(270), dp(270)).apply {
-                topMargin = dp(4)
-                bottomMargin = dp(20)
-            })
-
-            val buttonRow = LinearLayout(ctx).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER
+        addColorButton.setOnClickListener {
+            val ink = contrastColor(holder[0])
+            prefs.edit()
+                .putBoolean("custom_accent", true)
+                .putString("accent_key", "custom")
+                .putInt("custom_accent_color", holder[0])
+                .putInt("custom_accent_on_color", ink)
+                .apply()
+            if (accentContext == null) {
+                recreate()
+            } else {
+                accentContext?.updateColors(holder[0], ink)
+                ui.post { applyThemeInPlace() }
             }
-
-            val randomBtn = MaterialButton(ctx).apply {
-                setIconResource(R.drawable.ic_palette)
-                text = "Casuale"
-                setOnClickListener {
-                    val random = java.util.Random()
-                    wheel.setColor(android.graphics.Color.HSVToColor(floatArrayOf(random.nextFloat() * 360f, 0.85f, 1f)))
-                }
-            }
-
-            val addBtn = MaterialButton(ctx).apply {
-                setIconResource(R.drawable.ic_add)
-                iconGravity = MaterialButton.ICON_GRAVITY_END
-                text = "Aggiungi"
-                setOnClickListener {
-                    val ink = contrastColor(holder[0])
-                    prefs.edit()
-                        .putBoolean("custom_accent", true)
-                        .putString("accent_key", "custom")
-                        .putInt("custom_accent_color", holder[0])
-                        .putInt("custom_accent_on_color", ink)
-                        .apply()
-                    if (accentContext == null) {
-                        recreate()
-                    } else {
-                        accentContext?.updateColors(holder[0], ink)
-                        ui.post { applyThemeInPlace() }
-                    }
-                    dialog?.dismiss()
-                }
-            }
-
-            buttonRow.addView(randomBtn)
-            buttonRow.addView(addBtn)
-            addView(buttonRow)
         }
 
-        dialog = MaterialAlertDialogBuilder(ctx)
-            .setTitle("Scegli un colore")
+        val dialog = MaterialAlertDialogBuilder(ctx)
             .setView(dialogView)
             .setNegativeButton("Annulla", null)
             .show()
+
+        dialog.setOnDismissListener {
+            // nessun cleanup necessario
+        }
     }
 
     // Ruota colore: HSLColorPicker di Pikolo (stessa libreria di Echo Expressive)

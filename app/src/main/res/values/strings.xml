@@ -1,0 +1,5 @@
+<resources>
+    <string name="choose_a_color">Scegli un colore</string>
+    <string name="random">Casuale</string>
+    <string name="add">Aggiungi</string>
+</resources>
