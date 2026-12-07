@@ -5731,7 +5731,10 @@ class MainActivity : AppCompatActivity() {
                 title = "Colore Tema Personalizzato",
                 subtitle = "Usa un colore del tema personalizzato anziché il tema di sistema.",
                 checked = customAccentOn()
-            ) { on -> setColorPref("custom_accent", on) })
+            ) { on ->
+                prefs.edit().putBoolean("custom_accent", on).apply()
+                recreate()
+            })
 
             addView(expressiveColorPickerRow())
 
