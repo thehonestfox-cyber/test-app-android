@@ -30,3 +30,7 @@ gradle assembleDebug --no-daemon
 - **Aggiorna eventi** aggiorna `eventi.json` tramite `scripts/aggiorna_eventi.py`.
 - **Test automatici della pull request** esegue i test Android e Python senza creare un APK di release.
 - **Build APK** compila, verifica e pubblica `pez8.apk` quando viene avviato manualmente su un branch o quando `main` viene aggiornato. Le release si chiamano `Build #n`, riportano le modifiche nella descrizione e conservano i tre APK più recenti. La rimozione delle vecchie release non elimina i tag Git.
+
+## Server Vegeta TV
+
+In **Completa**, scegli un server per vedere i canali live con i gruppi indicati dalla sua playlist (categorie Xtream oppure `group-title` / `#EXTGRP` in M3U). I server non sono filtrati per paese. Per gli **Eventi** l’app usa un catalogo Vegeta separato: cerca i canali italiani solo nei server che indicano l’Italia, inclusi i server multiregione con Italia. L’apertura di un server in Completa non modifica il catalogo usato per gli eventi.
