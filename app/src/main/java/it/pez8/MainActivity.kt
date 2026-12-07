@@ -5600,6 +5600,7 @@ class MainActivity : AppCompatActivity() {
 
             val addBtn = MaterialButton(ctx).apply {
                 setIconResource(R.drawable.ic_add)
+                iconGravity = MaterialButton.ICON_GRAVITY_END
                 text = "Aggiungi"
                 setOnClickListener {
                     val ink = contrastColor(holder[0])
@@ -5641,7 +5642,7 @@ class MainActivity : AppCompatActivity() {
         }
         private val arcPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
-            strokeWidth = dp(8).toFloat()
+            strokeWidth = dp(3).toFloat()
             strokeCap = Paint.Cap.ROUND
         }
         private val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -5663,7 +5664,7 @@ class MainActivity : AppCompatActivity() {
             centerX = w / 2f
             centerY = h / 2f
             outerRadius = minOf(w, h) * 0.45f
-            innerRadius = outerRadius * 0.62f
+            innerRadius = outerRadius * 0.60f
             invalidate()
         }
 
@@ -5687,28 +5688,24 @@ class MainActivity : AppCompatActivity() {
                 floatArrayOf(0f, 0.5f, 1f))
             arcPaint.shader = sweepArc
             canvas.drawArc(centerX - innerRadius, centerY - innerRadius,
-                centerX + innerRadius, centerY + innerRadius, 135f, 180f, false, arcPaint)
+                centerX + innerRadius, centerY + innerRadius, 225f, 90f, false, arcPaint)
 
             // Piccole palline colorate lungo l'arco (stile Echo: tutte del colore selezionato)
             dotPaint.color = selectedColor
-            canvas.drawCircle(centerX, centerY - innerRadius, dp(6).toFloat(), dotPaint)
+            // Top (centro dell'arco)
+            canvas.drawCircle(centerX, centerY - innerRadius, dp(8).toFloat(), dotPaint)
+            // Top-left (inizio arco)
             val angle1 = 135f * Math.PI.toFloat() / 180f
             canvas.drawCircle(centerX + Math.cos(angle1.toDouble()).toFloat() * innerRadius,
-                centerY - Math.sin(angle1.toDouble()).toFloat() * innerRadius, dp(6).toFloat(), dotPaint)
-            val angle2 = (135f + 180f) * Math.PI.toFloat() / 180f
+                centerY - Math.sin(angle1.toDouble()).toFloat() * innerRadius, dp(8).toFloat(), dotPaint)
+            // Top-right (fine arco)
+            val angle2 = 45f * Math.PI.toFloat() / 180f
             canvas.drawCircle(centerX + Math.cos(angle2.toDouble()).toFloat() * innerRadius,
-                centerY - Math.sin(angle2.toDouble()).toFloat() * innerRadius, dp(6).toFloat(), dotPaint)
+                centerY - Math.sin(angle2.toDouble()).toFloat() * innerRadius, dp(8).toFloat(), dotPaint)
 
             // Cerchio centrale grande: colore selezionato solido, SENZA bordo (stile Echo)
             centerPaint.color = selectedColor
-            canvas.drawCircle(centerX, centerY, innerRadius * 0.70f, centerPaint)
-
-            // Piccolo punto bianco al centro del cerchio (stile Echo)
-            val centerDotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                style = Paint.Style.FILL
-                color = Color.WHITE
-            }
-            canvas.drawCircle(centerX, centerY, dp(3).toFloat(), centerDotPaint)
+            canvas.drawCircle(centerX, centerY, outerRadius * 0.25f, centerPaint)
         }
 
         private fun buildColors(n: Int): IntArray {
