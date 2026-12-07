@@ -186,4 +186,11 @@
         <item name="colorSecondaryContainer">@color/pez_custom_black</item>
         <item name="colorOnSecondaryContainer">@color/pez_custom_pearl</item>
     </style>
+
+    <style name="PezAccentCustom" parent="PezAccentBase">
+        <item name="colorPrimaryContainer">@color/pez_custom_primary</item>
+        <item name="colorOnPrimaryContainer">@color/pez_custom_on_primary</item>
+        <item name="colorSecondaryContainer">@color/pez_custom_primary</item>
+        <item name="colorOnSecondaryContainer">@color/pez_custom_on_primary</item>
+    </style>
 </resources>
