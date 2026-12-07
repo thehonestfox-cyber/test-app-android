@@ -5506,7 +5506,6 @@ class MainActivity : AppCompatActivity() {
             background = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
                 setColor(if (isCustom) Color.TRANSPARENT else c(MR.attr.colorSurfaceContainerHigh))
-                if (isCustom) setStroke(dp(1), outlineC)
             }
             isClickable = true
             isFocusable = true
@@ -5522,7 +5521,7 @@ class MainActivity : AppCompatActivity() {
                 addView(ImageView(ctx).apply {
                     setImageResource(R.drawable.ic_check)
                     imageTintList = ColorStateList.valueOf(onC)
-                }, FrameLayout.LayoutParams(dp(24), dp(24), Gravity.CENTER))
+                }, FrameLayout.LayoutParams(dp(20), dp(20), Gravity.CENTER))
             }
         }
         row.addView(defaultCircle, LinearLayout.LayoutParams(dp(48), dp(48)).apply { marginEnd = dp(16) })
@@ -5535,7 +5534,7 @@ class MainActivity : AppCompatActivity() {
                 background = GradientDrawable().apply {
                     shape = GradientDrawable.OVAL
                     setColor(savedColor)
-                    setStroke(dp(if (isSelected) 3 else 1), if (isSelected) onC else outlineC)
+                    setStroke(dp(1), outlineC)
                 }
                 isClickable = true
                 isFocusable = true
