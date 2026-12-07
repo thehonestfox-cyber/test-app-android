@@ -5723,25 +5723,34 @@ class MainActivity : AppCompatActivity() {
             canvas.drawArc(centerX - innerRadius, centerY - innerRadius,
                 centerX + innerRadius, centerY + innerRadius, 135f, 270f, false, arcPaint)
 
-            // Piccole palline colorate lungo l'arco (stile Echo - tutte del colore selezionato)
+            // Arco interno parziale con gradiente bianco-trasparente (stile Echo: 135° start, 180° sweep)
+            val sweep = SweepGradient(centerX, centerY,
+                intArrayOf(Color.TRANSPARENT, Color.WHITE, Color.TRANSPARENT),
+                floatArrayOf(0f, 0.5f, 1f))
+            arcPaint.shader = sweep
+            canvas.drawArc(centerX - innerRadius, centerY - innerRadius,
+                centerX + innerRadius, centerY + innerRadius, 135f, 180f, false, arcPaint)
+
+            // Piccole palline colorate lungo l'arco (stile Echo: tutte del colore selezionato)
             dotPaint.color = selectedColor
             canvas.drawCircle(centerX, centerY - innerRadius, dp(6).toFloat(), dotPaint)
             val angle1 = 135f * Math.PI.toFloat() / 180f
             canvas.drawCircle(centerX + Math.cos(angle1.toDouble()).toFloat() * innerRadius,
                 centerY - Math.sin(angle1.toDouble()).toFloat() * innerRadius, dp(6).toFloat(), dotPaint)
-            val angle2 = (135f + 270f) * Math.PI.toFloat() / 180f
+            val angle2 = (135f + 180f) * Math.PI.toFloat() / 180f
             canvas.drawCircle(centerX + Math.cos(angle2.toDouble()).toFloat() * innerRadius,
                 centerY - Math.sin(angle2.toDouble()).toFloat() * innerRadius, dp(6).toFloat(), dotPaint)
 
-            // Cerchio centrale grande: colore selezionato solido con bordo bianco (stile Echo)
+            // Cerchio centrale grande: colore selezionato solido, SENZA bordo (stile Echo)
             centerPaint.color = selectedColor
             canvas.drawCircle(centerX, centerY, innerRadius * 0.70f, centerPaint)
-            val centerBorderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                style = Paint.Style.STROKE
-                strokeWidth = dp(2).toFloat()
+
+            // Piccolo punto bianco al centro del cerchio (stile Echo)
+            val centerDotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.FILL
                 color = Color.WHITE
             }
-            canvas.drawCircle(centerX, centerY, innerRadius * 0.70f, centerBorderPaint)
+            canvas.drawCircle(centerX, centerY, dp(3).toFloat(), centerDotPaint)
         }
 
         override fun onTouchEvent(event: MotionEvent): Boolean {
