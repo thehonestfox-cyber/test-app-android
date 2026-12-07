@@ -631,12 +631,6 @@ class MainActivity : AppCompatActivity() {
             return when (attr) {
                 androidx.appcompat.R.attr.colorPrimary -> accent
                 com.google.android.material.R.attr.colorOnPrimary -> ink
-                com.google.android.material.R.attr.colorSecondaryContainer -> accent
-                com.google.android.material.R.attr.colorOnSecondaryContainer -> ink
-                com.google.android.material.R.attr.colorSurfaceContainerHigh -> accent
-                com.google.android.material.R.attr.colorSurfaceContainer -> accent
-                com.google.android.material.R.attr.colorOutline -> accent
-                com.google.android.material.R.attr.colorOutlineVariant -> accent
                 else -> MaterialColors.getColor(this, attr, Color.MAGENTA)
             }
         }
