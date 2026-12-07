@@ -5618,7 +5618,6 @@ class MainActivity : AppCompatActivity() {
                 text = "Casuale"
                 setOnClickListener {
                     wheel.setRandomColor()
-                    holder[0] = wheel.selectedColor
                     swatch.background = GradientDrawable().apply {
                         shape = GradientDrawable.OVAL
                         setColor(holder[0])
@@ -5712,7 +5711,7 @@ class MainActivity : AppCompatActivity() {
                         val dy = y - cy
                         val dist = Math.hypot(dx.toDouble(), dy.toDouble()).toFloat()
                         if (dist <= r * 0.98f) {
-                            val hue = ((Math.atan2(-dy, dx) * 180 / Math.PI) + 360).toFloat() % 360f
+                            val hue = ((Math.atan2(-dy.toDouble(), dx.toDouble()) * 180 / Math.PI) + 360).toFloat() % 360f
                             val sat = (dist / r).coerceIn(0f, 1f)
                             pixels[idx] = Color.HSVToColor(floatArrayOf(hue, sat, 1f))
                         } else {
@@ -5776,7 +5775,7 @@ class MainActivity : AppCompatActivity() {
             val dx = selX - centerX
             val dy = selY - centerY
             val dist = Math.hypot(dx.toDouble(), dy.toDouble()).toFloat()
-            val hue = ((Math.atan2(-dy, dx) * 180 / Math.PI) + 360).toFloat() % 360f
+            val hue = ((Math.atan2(-dy.toDouble(), dx.toDouble()) * 180 / Math.PI) + 360).toFloat() % 360f
             val sat = (dist / radius).coerceIn(0f, 1f)
             selectedColor = Color.HSVToColor(floatArrayOf(hue, sat, 1f))
             onColorChange(selectedColor)
