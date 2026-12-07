@@ -34,7 +34,9 @@ import android.os.SystemClock
 import android.text.Editable
 import android.text.TextUtils
 import android.text.TextWatcher
+import android.text.InputType
 import android.util.Rational
+import android.widget.EditText
 import android.util.TypedValue
 import android.view.GestureDetector
 import android.view.Gravity
@@ -70,8 +72,6 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import com.google.android.material.color.DynamicColors
 import com.google.android.material.color.DynamicColorsOptions
-import com.madrapps.pikolo.HSLColorPicker
-import com.madrapps.pikolo.listeners.OnColorSelectionListener
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
@@ -6960,21 +6960,40 @@ class MainActivity : AppCompatActivity() {
     private fun colorPickerDialog(initialColor: Int): DialogFragment {
         return object : DialogFragment() {
             override fun onCreateDialog(savedInstanceState: Bundle?): Dialog {
-                val picker = HSLColorPicker(this@MainActivity)
-                picker.setColor(initialColor)
-                val holder = intArrayOf(initialColor)
-                picker.setColorSelectionListener(object : OnColorSelectionListener {
-                    override fun onColorSelected(color: Int) {
-                        holder[0] = color
+                val ctx = this@MainActivity
+                val layout = LinearLayout(ctx).apply {
+                    orientation = LinearLayout.VERTICAL
+                    setPadding(dp(20), dp(16), dp(20), dp(16))
+                }
+                val edit = EditText(ctx).apply {
+                    setText(String.format("#%06X", 0xFFFFFF and initialColor))
+                    setInputType(InputType.TYPE_CLASS_TEXT)
+                    setSingleLine()
+                }
+                layout.addView(edit)
+                val row = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
+                val coloriPredefiniti = intArrayOf(
+                    0x1D4ED8, 0xEF4444, 0x10B981, 0xF59E0B, 0x6366F1, 0xEC4899
+                )
+                for (c in coloriPredefiniti) {
+                    val sw = View(ctx)
+                    sw.layoutParams = ViewGroup.LayoutParams(dp(32), dp(32))
+                    sw.background = GradientDrawable().apply {
+                        shape = GradientDrawable.OVAL
+                        setColor(c)
                     }
-                    override fun onColorSelectionEnd(color: Int) {}
-                    override fun onColorSelectionStart(color: Int) {}
-                })
-                val builder = AlertDialog.Builder(this@MainActivity)
+                    sw.setOnClickListener { edit.setText(String.format("#%06X", 0xFFFFFF and c)) }
+                    row.addView(sw)
+                }
+                layout.addView(row)
+                val builder = AlertDialog.Builder(ctx)
                 builder.setTitle(R.string.custom_accent_color)
-                builder.setView(picker)
+                builder.setView(layout)
                 builder.setPositiveButton(android.R.string.ok) { _, _ ->
-                    setCustomAccentColor(holder[0])
+                    val s = edit.text.toString().trimStart('#')
+                    try {
+                        setCustomAccentColor(java.lang.Integer.parseInt(s, 16))
+                    } catch (_: NumberFormatException) {}
                 }
                 builder.setNegativeButton(android.R.string.cancel) { _, _ -> }
                 return builder.create()
