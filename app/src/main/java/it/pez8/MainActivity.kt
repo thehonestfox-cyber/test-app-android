@@ -427,7 +427,10 @@ class MainActivity : AppCompatActivity() {
     private fun fadedNavBarOn() = prefs.getBoolean("faded_nav_bar", true)
     private fun bgGradientOn() = prefs.getBoolean("bg_gradient", true)
     private fun customAccentOn() = prefs.getBoolean("custom_accent", false)
-    private fun customAccentKey(): String = prefs.getString("accent_key", "blue") ?: "blue"
+    private fun customAccent(): CustomAccent {
+        val key = prefs.getString("accent_key", null)
+        return CustomAccent.entries.firstOrNull { it.key == key } ?: CustomAccent.PEARL
+    }
 
     private fun isCurrentHub(): Boolean = !fullscreen && (
         (::eventsHubView.isInitialized && currentView === eventsHubView) ||
@@ -583,17 +586,7 @@ class MainActivity : AppCompatActivity() {
     private fun pitchBlackOn() = prefs.getBoolean("pitch_black", false)
 
     private fun applyColorOverlays() {
-        if (customAccentOn()) {
-            val styleRes = when (customAccentKey()) {
-                "lavender" -> R.style.PezAccentLavender
-                "emerald" -> R.style.PezAccentEmerald
-                "amber" -> R.style.PezAccentAmber
-                "rose" -> R.style.PezAccentRose
-                "teal" -> R.style.PezAccentTeal
-                else -> R.style.PezAccentBlue
-            }
-            theme.applyStyle(styleRes, true)
-        }
+        if (customAccentOn()) theme.applyStyle(customAccent().style, true)
         if (pitchBlackOn() && nightNow() == Configuration.UI_MODE_NIGHT_YES) {
             theme.applyStyle(R.style.PezPitchBlack, true)
         }
@@ -5354,14 +5347,11 @@ class MainActivity : AppCompatActivity() {
 
     private val themeKeys = listOf("light", "dark", "system")
     private val themeLabels = arrayOf("Chiaro", "Scuro", "Sistema")
-    private val accentSwatches = listOf(
-        Triple("blue", "Blu cielo", 0xFFAFC6FF.toInt()),
-        Triple("lavender", "Lavanda", 0xFFD7BAFB.toInt()),
-        Triple("emerald", "Smeraldo", 0xFF92D5AB.toInt()),
-        Triple("amber", "Ambra", 0xFFF8BD48.toInt()),
-        Triple("rose", "Rosa", 0xFFFFB1C0.toInt()),
-        Triple("teal", "Turchese", 0xFF80D4DC.toInt())
-    )
+    private enum class CustomAccent(val key: String, val label: String, val color: Int, val ink: Int, val style: Int) {
+        PEARL("pearl", "Bianco perla", R.color.pez_custom_pearl, R.color.pez_custom_black, R.style.PezAccentPearl),
+        BLACK("black", "Nero", R.color.pez_custom_black, R.color.pez_custom_pearl, R.style.PezAccentBlack)
+    }
+
     private val bufferKeys = listOf("low", "balanced", "high")
     private val bufferLabels = arrayOf(
         "Basso (minima latenza · ~10s)",
@@ -5378,7 +5368,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun expressiveSectionHeader(title: String): TextView {
         val accentCol = if (customAccentOn()) c(androidx.appcompat.R.attr.colorPrimary)
-            else getColor(R.color.pez_custom_blue_primary)
+            else getColor(R.color.pez_preference_heading)
         return tv(title, 14f, accentCol).apply {
             setTypeface(typeface, Typeface.BOLD)
             setPadding(dp(24), dp(24), dp(24), dp(24))
@@ -5456,7 +5446,7 @@ class MainActivity : AppCompatActivity() {
         val onC = c(MR.attr.colorOnSurface)
         val outlineC = c(MR.attr.colorOutline)
         val isCustom = customAccentOn()
-        val curKey = customAccentKey()
+        val current = customAccent()
 
         val row = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -5510,34 +5500,29 @@ class MainActivity : AppCompatActivity() {
         row.addView(defaultCircle, LinearLayout.LayoutParams(dp(48), dp(48)).apply { marginEnd = dp(16) })
 
         // Cerchi dei colori personalizzati
-        accentSwatches.forEachIndexed { idx, (key, label, swatchColor) ->
-            val selected = isCustom && curKey == key
+        CustomAccent.entries.forEachIndexed { idx, accent ->
+            val selected = isCustom && current == accent
             val swatch = FrameLayout(this).apply {
                 background = GradientDrawable().apply {
                     shape = GradientDrawable.OVAL
-                    setColor(swatchColor)
-                    if (selected) setStroke(dp(3), onC)
+                    setColor(getColor(accent.color))
+                    setStroke(dp(if (selected) 3 else 1), if (selected) onC else outlineC)
                 }
                 isClickable = true
                 isFocusable = true
                 grayFocus(0, oval = true)
-                contentDescription = label
-                setOnClickListener {
-                    prefs.edit()
-                        .putBoolean("custom_accent", true)
-                        .putString("accent_key", key)
-                        .apply()
-                    ui.post { applyThemeInPlace() }
-                }
+                contentDescription = accent.label
+                isSelected = selected
+                setOnClickListener { setCustomAccent(accent) }
                 if (selected) {
                     addView(ImageView(context).apply {
                         setImageResource(R.drawable.ic_check)
-                        imageTintList = ColorStateList.valueOf(Color.rgb(20, 24, 32))
+                        imageTintList = ColorStateList.valueOf(getColor(accent.ink))
                     }, FrameLayout.LayoutParams(dp(24), dp(24), Gravity.CENTER))
                 }
             }
             row.addView(swatch, LinearLayout.LayoutParams(dp(48), dp(48)).apply {
-                if (idx < accentSwatches.lastIndex) marginEnd = dp(16)
+                if (idx < CustomAccent.entries.lastIndex) marginEnd = dp(16)
             })
         }
 
@@ -5547,19 +5532,19 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun setCustomAccent(accent: CustomAccent) {
+        prefs.edit().putBoolean("custom_accent", true).putString("accent_key", accent.key).apply()
+        ui.post { applyThemeInPlace() }
+    }
+
     private fun accentPickerDialog() {
-        val labels = accentSwatches.map { it.second }.toTypedArray()
-        val cur = if (customAccentOn()) accentSwatches.indexOfFirst { it.first == customAccentKey() }.coerceAtLeast(0) else -1
+        val labels = CustomAccent.entries.map { it.label }.toTypedArray()
+        val cur = if (customAccentOn()) customAccent().ordinal else -1
         MaterialAlertDialogBuilder(this)
             .setTitle("Colore Tema Personalizzato")
             .setSingleChoiceItems(labels, cur) { d, which ->
                 d.dismiss()
-                val picked = accentSwatches[which].first
-                prefs.edit()
-                    .putBoolean("custom_accent", true)
-                    .putString("accent_key", picked)
-                    .apply()
-                ui.post { applyThemeInPlace() }
+                setCustomAccent(CustomAccent.entries[which])
             }
             .setNeutralButton("Predefinito") { _, _ ->
                 prefs.edit().putBoolean("custom_accent", false).apply()

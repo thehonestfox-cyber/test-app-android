@@ -29,34 +29,7 @@
     <color name="pez_menu_divider">#1AFFFFFF</color> <!-- linea AppBarOutline di Echo Expressive -->
     <color name="pez_settings_card">#0D0E13</color> <!-- contenitore arrotondato impostazioni -->
 
-    <!-- Palette accenti personalizzati (tema scuro, stile Echo Expressive) -->
-    <color name="pez_custom_blue_primary">#AFC6FF</color>
-    <color name="pez_custom_blue_on_primary">#082E6F</color>
-    <color name="pez_custom_blue_container">#244487</color>
-    <color name="pez_custom_blue_on_container">#DAE2FF</color>
-
-    <color name="pez_custom_lavender_primary">#D7BAFB</color>
-    <color name="pez_custom_lavender_on_primary">#3C255A</color>
-    <color name="pez_custom_lavender_container">#533C72</color>
-    <color name="pez_custom_lavender_on_container">#EDDCFF</color>
-
-    <color name="pez_custom_emerald_primary">#92D5AB</color>
-    <color name="pez_custom_emerald_on_primary">#003920</color>
-    <color name="pez_custom_emerald_container">#0A5132</color>
-    <color name="pez_custom_emerald_on_container">#ADF2C6</color>
-
-    <color name="pez_custom_amber_primary">#F8BD48</color>
-    <color name="pez_custom_amber_on_primary">#422C00</color>
-    <color name="pez_custom_amber_container">#5E4100</color>
-    <color name="pez_custom_amber_on_container">#FFDEAA</color>
-
-    <color name="pez_custom_rose_primary">#FFB1C0</color>
-    <color name="pez_custom_rose_on_primary">#561D2B</color>
-    <color name="pez_custom_rose_container">#723341</color>
-    <color name="pez_custom_rose_on_container">#FFD9DF</color>
-
-    <color name="pez_custom_teal_primary">#80D4DC</color>
-    <color name="pez_custom_teal_on_primary">#00363A</color>
-    <color name="pez_custom_teal_container">#004F54</color>
-    <color name="pez_custom_teal_on_container">#9DF0F8</color>
+    <color name="pez_preference_heading">#AFC6FF</color>
+    <color name="pez_custom_primary">@color/pez_custom_pearl</color>
+    <color name="pez_custom_on_primary">@color/pez_custom_black</color>
 </resources>
