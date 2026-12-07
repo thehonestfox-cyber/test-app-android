@@ -308,18 +308,8 @@ class MainActivity : AppCompatActivity() {
 
     // ---------- Avvio ----------
 
-    private var accentContext: AccentContextWrapper? = null
-
     override fun attachBaseContext(newBase: Context) {
-        val basePrefs = newBase.getSharedPreferences("iptv", Context.MODE_PRIVATE)
-        if (basePrefs.getBoolean("custom_accent", false) && basePrefs.getString("accent_key", null) == "custom") {
-            val color = basePrefs.getInt("custom_accent_color", Color.BLACK)
-            val ink = basePrefs.getInt("custom_accent_on_color", Color.WHITE)
-            accentContext = AccentContextWrapper(newBase, color, ink)
-            super.attachBaseContext(accentContext!!)
-        } else {
-            super.attachBaseContext(newBase)
-        }
+        super.attachBaseContext(newBase)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -610,7 +600,6 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun applyColorOverlays() {
-        if (customAccentOn()) theme.applyStyle(customAccent().style, true)
         if (pitchBlackOn() && nightNow() == Configuration.UI_MODE_NIGHT_YES) {
             theme.applyStyle(R.style.PezPitchBlack, true)
         }
@@ -633,7 +622,17 @@ class MainActivity : AppCompatActivity() {
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
     private fun lp(h: Int, w: Float = 0f) = LinearLayout.LayoutParams(MATCH, h, w)
-    private fun c(attr: Int) = MaterialColors.getColor(this, attr, Color.MAGENTA)
+    private fun c(attr: Int): Int {
+        // Colore tema personalizzato: sovrascrive colorPrimary/colorOnPrimary con il colore scelto
+        if (customAccentOn()) {
+            return when (attr) {
+                androidx.appcompat.R.attr.colorPrimary -> prefs.getInt("custom_accent_color", Color.BLACK)
+                androidx.appcompat.R.attr.colorOnPrimary -> prefs.getInt("custom_accent_on_color", Color.WHITE)
+                else -> MaterialColors.getColor(this, attr, Color.MAGENTA)
+            }
+        }
+        return MaterialColors.getColor(this, attr, Color.MAGENTA)
+    }
     private fun toast(t: String) = Toast.makeText(this, t, Toast.LENGTH_SHORT).show()
 
     private fun tv(t: String, size: Float, color: Int, bold: Boolean = false) = TextView(this).apply {
@@ -5671,52 +5670,7 @@ class MainActivity : AppCompatActivity() {
     // Ruota colore: HSLColorPicker di Pikolo (stessa libreria di Echo Expressive)
     // 3 archi concentrici: Hue esterno, Saturazione medio, Luminosità interno
 
-    // Wrapper risorse: sovrascrive pez_custom_primary / pez_custom_on_primary
-    // con il colore scelto dalla ruota
-    private class AccentResources(
-        res: Resources,
-        private var primaryColor: Int,
-        private var onPrimaryColor: Int
-    ) : Resources(res.assets, res.displayMetrics, res.configuration) {
-        override fun getColor(id: Int): Int {
-            return when (id) {
-                R.color.pez_custom_primary -> primaryColor
-                R.color.pez_custom_on_primary -> onPrimaryColor
-                else -> super.getColor(id)
-            }
-        }
-
-        override fun getColor(id: Int, theme: Resources.Theme?): Int {
-            return when (id) {
-                R.color.pez_custom_primary -> primaryColor
-                R.color.pez_custom_on_primary -> onPrimaryColor
-                else -> super.getColor(id, theme)
-            }
-        }
-    }
-
-    // Wrapper contesto che applica i colori personalizzati dinamicamente
-    private class AccentContextWrapper(
-        context: Context,
-        primaryColor: Int,
-        onPrimaryColor: Int
-    ) : ContextWrapper(context) {
-        private var resources: Resources? = null
-        private var primaryColor: Int = primaryColor
-        private var onPrimaryColor: Int = onPrimaryColor
-
-        override fun getResources(): Resources {
-            return resources ?: AccentResources(super.getResources(), primaryColor, onPrimaryColor).also { resources = it }
-        }
-
-        fun updateColors(primary: Int, onPrimary: Int) {
-            primaryColor = primary
-            onPrimaryColor = onPrimary
-            resources = null
-        }
-    }
-
-    // 1) Aspetto e stile: proporzioni di Echo, preferenze effettivamente supportate da PEZ8.
+// 1) Aspetto e stile: proporzioni di Echo, preferenze effettivamente supportate da PEZ8.
     private fun refreshAppearanceSettings() {
         val i = themeKeys.indexOf(prefs.getString("theme", "system")).coerceAtLeast(0)
         adminList.addView(preferenceGroup {
