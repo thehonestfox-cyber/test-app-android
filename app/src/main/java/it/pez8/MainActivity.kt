@@ -3935,6 +3935,7 @@ class MainActivity : AppCompatActivity() {
         val guideName = ch.tv.trim()
         return when {
             ch.url.isNotBlank() && channelName.isNotEmpty() && (channelName != ch.name || guideName.isEmpty()) -> channelName
+            guideName.isNotEmpty() && ch.url.isBlank() && LiveFixtures.leagueOf(ch.category) == "C" -> "$guideName · flusso non disponibile"
             guideName.isNotEmpty() -> guideName
             ch.url.isNotBlank() -> ch.name
             else -> "Canale non trovato"

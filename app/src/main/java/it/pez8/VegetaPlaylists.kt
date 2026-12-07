@@ -1476,6 +1476,8 @@ object VegetaPlaylists {
         return !isExplicitForeign(name) && italianBrandCatRe.containsMatchIn(norm)
     }
 
+    private val serieCEventLabel = Regex("""\b(?:serie c|lega pro)\b""")
+
     private fun isExplicitItalianName(name: String): Boolean {
         if (name.isBlank()) return false
         if (FLAG_ITALY in name) return true
@@ -1484,7 +1486,8 @@ object VegetaPlaylists {
         if (explicitItalyCatPrefixRe.containsMatchIn(norm)) return true
         if (explicitItalyCatDelimRe.containsMatchIn(norm)) return true
         if (explicitItalyCatSuffixRe.containsMatchIn(norm)) return true
-        return !isExplicitForeign(name) && italianChannelNameRe.containsMatchIn(norm)
+        return !isExplicitForeign(name) && (italianChannelNameRe.containsMatchIn(norm) ||
+            (norm.contains("sky") && ItalianEventChannels.skyKey(name) != null) || serieCEventLabel.containsMatchIn(norm))
     }
 
     private val daznLaLigaGroupRe = Regex("""(?:(?:it|ita|italia|italy) )?dazn la ?liga(?: (?:it|ita|italia|italy))?""")
