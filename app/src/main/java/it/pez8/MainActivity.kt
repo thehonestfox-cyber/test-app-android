@@ -5728,11 +5728,11 @@ class MainActivity : AppCompatActivity() {
             canvas.drawCircle(centerX, centerY - innerRadius, dp(5).toFloat(), dotPaint)
             dotPaint.color = selectedColor
             val angle1 = 135f * Math.PI.toFloat() / 180f
-            canvas.drawCircle(centerX + Math.cos(angle1).toFloat() * innerRadius,
-                centerY - Math.sin(angle1).toFloat() * innerRadius, dp(5).toFloat(), dotPaint)
+            canvas.drawCircle(centerX + Math.cos(angle1.toDouble()).toFloat() * innerRadius,
+                centerY - Math.sin(angle1.toDouble()).toFloat() * innerRadius, dp(5).toFloat(), dotPaint)
             val angle2 = (135f + 270f) * Math.PI.toFloat() / 180f
-            canvas.drawCircle(centerX + Math.cos(angle2).toFloat() * innerRadius,
-                centerY - Math.sin(angle2).toFloat() * innerRadius, dp(5).toFloat(), dotPaint)
+            canvas.drawCircle(centerX + Math.cos(angle2.toDouble()).toFloat() * innerRadius,
+                centerY - Math.sin(angle2.toDouble()).toFloat() * innerRadius, dp(5).toFloat(), dotPaint)
 
             // Cerchio centrale grande (colore selezionato)
             centerPaint.color = selectedColor
