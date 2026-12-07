@@ -5683,8 +5683,6 @@ class MainActivity : AppCompatActivity() {
         private var selX = 0f
         private var selY = 0f
         private var selectedColor = initialColor
-        var selectedColor: Int
-            get() = selectedColor
 
         init {
             isClickable = true
