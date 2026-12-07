@@ -216,7 +216,7 @@ class ChannelAdapter(
                 textSize = 14f
                 setTypeface(typeface, Typeface.BOLD)
                 setTextColor(col(androidx.appcompat.R.attr.colorPrimary))
-                setPadding(dp(if (server) 0 else 4), dp(16), dp(4), dp(4))
+                setPadding(dp(if (server) 24 else 4), dp(16), dp(if (server) 16 else 4), dp(4))
                 androidx.core.view.ViewCompat.setAccessibilityHeading(this, true)
                 layoutParams = RecyclerView.LayoutParams(MATCH, WRAP)
             }
@@ -257,7 +257,8 @@ class ChannelAdapter(
         } else null
         val row = LinearLayout(ctx).apply {
             gravity = Gravity.CENTER_VERTICAL
-            if (server) setPadding(0, dp(4), 0, dp(4))
+            // Il riempimento grigio arriva ai bordi; gli inset sono solo del contenuto.
+            if (server) setPadding(dp(24), dp(4), dp(12), dp(4))
             else setPadding(dp(12), dp(10), dp(12), dp(10))
             addView(logo, LinearLayout.LayoutParams(dp(64), dp(if (server) 64 else 44)).apply {
                 marginEnd = dp(if (server) 8 else 14)

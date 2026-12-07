@@ -3189,7 +3189,8 @@ class MainActivity : AppCompatActivity() {
         listStatus.textSize = if (server) 14f else 13f
         listStatus.setPadding(dp(if (server) 24 else 16), dp(if (server) 16 else 8), dp(if (server) 24 else 16), dp(4))
         searchField.setPadding(dp(if (server) 24 else 16), dp(4), dp(if (server) 24 else 16), 0)
-        channelList.setPaddingRelative(dp(if (server) 24 else 16), 0, dp(if (server) 12 else 16), dp(16))
+        val listGutter = if (server) 0 else dp(16)
+        channelList.setPadding(listGutter, 0, listGutter, dp(16))
         channelAdapter.setServerRows(if (server) ::showServerChannelActions else null)
     }
 
