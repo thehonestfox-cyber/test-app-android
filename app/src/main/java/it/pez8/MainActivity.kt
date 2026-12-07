@@ -1,8 +1,8 @@
 package it.pez8
 
-import android.app.AlertDialog
 import android.app.PictureInPictureParams
 import android.content.ClipData
+import androidx.appcompat.app.AlertDialog
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.DialogInterface
@@ -12,6 +12,7 @@ import android.content.Intent
 import android.content.res.ColorStateList
 import android.content.res.Configuration
 import android.content.res.Resources
+import android.content.ContextWrapper
 import android.net.Uri
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -5668,7 +5669,7 @@ class MainActivity : AppCompatActivity() {
                         val dy = y - cy
                         val dist = Math.sqrt(dx.toDouble() * dx + dy.toDouble() * dy).toFloat()
                         if (dist <= r) {
-                            val hue = ((Math.atan2(-dy.toDouble(), dx.toDouble()) * 180 / Math.PI) + 360).toFloat() % 360f
+                            val hue = ((Math.atan2(-dy.toDouble(), dx.toDouble()) * 180f / Math.PI.toFloat()) + 360f).toFloat() % 360f
                             val sat = (dist / r).coerceIn(0f, 1f)
                             pixels[idx] = Color.HSVToColor(floatArrayOf(hue, sat, 1f))
                         } else {
