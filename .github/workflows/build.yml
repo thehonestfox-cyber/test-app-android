@@ -107,12 +107,13 @@ jobs:
           if [[ "$BUILD_NUMBER" == 337 ]]; then
             notes+=$'\n\nIl nuovo ID applicazione è distinto da quello delle vecchie build: Android non migra automaticamente impostazioni e playlist locali.'
           fi
+          if [[ -n "${APK_SHA:-}" ]]; then notes+=" Commit APK: $APK_SHA."; fi
           if [[ -n $(git ls-remote --tags origin "refs/tags/$tag") ]]; then
             tag_sha=$(gh api "repos/$GITHUB_REPOSITORY/commits/$tag" --jq '.sha')
-            test "$tag_sha" = "$source_sha"
+            test "$tag_sha" = "$GITHUB_SHA"
             target=(--verify-tag)
           else
-            target=(--target "$source_sha")
+            target=(--target "$GITHUB_SHA")
           fi
           gh release create "$tag" pez8.apk "${target[@]}" --latest \
             --title "Build #$BUILD_NUMBER" --notes "$notes"
