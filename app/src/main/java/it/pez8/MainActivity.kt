@@ -37,7 +37,6 @@ import android.util.TypedValue
 import android.view.GestureDetector
 import android.view.Gravity
 import android.view.KeyEvent
-import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
@@ -102,6 +101,8 @@ import com.google.android.material.appbar.CollapsingToolbarLayout
 import com.google.android.material.appbar.MaterialToolbar
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.card.MaterialCardView
+import com.google.android.material.color.DynamicColors
+import com.google.android.material.color.DynamicColorsOptions
 import com.google.android.material.color.MaterialColors
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.floatingactionbutton.ExtendedFloatingActionButton
@@ -310,7 +311,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun attachBaseContext(newBase: Context) {
         val basePrefs = newBase.getSharedPreferences("iptv", Context.MODE_PRIVATE)
-        if (basePrefs.getBoolean("custom_accent", false) && basePrefs.getString("accent_key", null) == "custom") {
+        if (!DynamicColors.isDynamicColorAvailable() && basePrefs.getBoolean("custom_accent", true) && basePrefs.getString("accent_key", null) == "custom") {
             val color = basePrefs.getInt("custom_accent_color", Color.BLACK)
             val ink = basePrefs.getInt("custom_accent_on_color", Color.WHITE)
             super.attachBaseContext(AccentContextWrapper(newBase, color, ink))
@@ -541,6 +542,7 @@ class MainActivity : AppCompatActivity() {
         nightApplied = nightNow()
         theme.applyStyle(R.style.Theme_IPTV, true)
         applyColorOverlays()
+        window.setBackgroundDrawable(ColorDrawable(c(android.R.attr.colorBackground)))
         // Da leggere PRIMA di ricostruire: dopo buildHome/buildUser/buildAdmin le schermate sono oggetti nuovi
         // (confrontarle dopo faceva sempre cadere nel "else" e riportava alla home).
         screenTransition.cancelAll()
@@ -599,15 +601,27 @@ class MainActivity : AppCompatActivity() {
     // Nero AMOLED (nel tema scuro)
     private fun pitchBlackOn() = prefs.getBoolean("pitch_black", false)
 
-    private fun customAccentOn() = prefs.getBoolean("custom_accent", false)
+    private fun customAccentOn() = prefs.getBoolean("custom_accent", true)
 
-    private fun customAccent(): CustomAccent {
-        val key = prefs.getString("accent_key", null)
-        return CustomAccent.entries.firstOrNull { it.key == key } ?: CustomAccent.PEARL
+    private fun selectedAccentColor() = when (prefs.getString("accent_key", null)) {
+        "custom" -> prefs.getInt("custom_accent_color", Color.BLACK)
+        "pearl" -> getColor(R.color.pez_custom_pearl)
+        else -> Color.BLACK
     }
 
     private fun applyColorOverlays() {
-        if (customAccentOn()) theme.applyStyle(R.style.PezAccentCustom, true)
+        if (DynamicColors.isDynamicColorAvailable()) {
+            val options = DynamicColorsOptions.Builder()
+            if (customAccentOn()) options.setContentBasedSource(selectedAccentColor())
+            DynamicColors.applyToActivityIfAvailable(this, options.build())
+        } else if (customAccentOn()) {
+            val style = when (prefs.getString("accent_key", null)) {
+                "custom" -> R.style.PezAccentCustom
+                "pearl" -> R.style.PezAccentPearl
+                else -> R.style.PezAccentBlack
+            }
+            theme.applyStyle(style, true)
+        }
         if (pitchBlackOn() && nightNow() == Configuration.UI_MODE_NIGHT_YES) {
             theme.applyStyle(R.style.PezPitchBlack, true)
         }
@@ -5366,12 +5380,6 @@ class MainActivity : AppCompatActivity() {
 
     // --- Categorie impostazioni Expressive (Lettore / Aspetto e stile / Altro / Informazioni) ---
 
-    private enum class CustomAccent(val key: String, val label: String, val color: Int, val ink: Int, val style: Int) {
-        PEARL("pearl", "Bianco perla", R.color.pez_custom_pearl, R.color.pez_custom_pearl, R.style.PezAccentPearl),
-        BLACK("black", "Nero", R.color.pez_custom_black, R.color.pez_custom_black, R.style.PezAccentBlack),
-        CUSTOM("custom", "Personalizzato", R.color.pez_custom_primary, R.color.pez_custom_on_primary, R.style.PezAccentCustom)
-    }
-
     private val themeKeys = listOf("light", "dark", "system")
     private val themeLabels = arrayOf("Chiaro", "Scuro", "Sistema")
     private val bufferKeys = listOf("low", "balanced", "high")
@@ -5465,210 +5473,113 @@ class MainActivity : AppCompatActivity() {
 
 
 
-    // Selettore colore a ruota identico a Echo Expressive 4.1.2 (Pikolo HSLColorPicker):
-    // 3 archi concentrici: Hue (esterno, 360 colori), Saturazione (medio), Luminosità (interno)
+    // Il + resta visibile mentre si scorre la raccolta. Aggiungere non cambia il tema.
     private fun expressiveColorPickerRow(): View {
-        val ctx = this@MainActivity
-        val onC = c(MR.attr.colorOnSurface)
-        val outlineC = c(MR.attr.colorOutline)
-        val isCustom = customAccentOn()
-
-        val row = LinearLayout(ctx).apply {
-            orientation = LinearLayout.HORIZONTAL
+        val enabled = customAccentOn()
+        val row = LinearLayout(this).apply {
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(24), dp(20), dp(24), dp(20))
+            alpha = if (enabled) 1f else 0.66f
         }
-
-        // Cerchio "+" per aprire il color picker
-        val plusBtn = FrameLayout(ctx).apply {
+        fun chip(fill: Int, label: String, icon: Int?, tint: Int, click: () -> Unit) = FrameLayout(this).apply {
             background = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
-                setColor(c(MR.attr.colorSurfaceContainerHigh))
+                setColor(fill)
                 setStroke(dp(1), c(MR.attr.colorOutlineVariant))
             }
-            isClickable = true
-            isFocusable = true
+            contentDescription = label
+            setOnClickListener { click() }
+            isEnabled = enabled
+            isFocusable = enabled
             grayFocus(0, oval = true)
-            contentDescription = "Scegli colore tema"
-            setOnClickListener { colorPickerDialog() }
-            addView(ImageView(ctx).apply {
-                setImageResource(R.drawable.ic_add)
-                imageTintList = ColorStateList.valueOf(onC)
+            if (icon != null) addView(ImageView(context).apply {
+                setImageResource(icon)
+                imageTintList = ColorStateList.valueOf(tint)
             }, FrameLayout.LayoutParams(dp(24), dp(24), Gravity.CENTER))
         }
-        row.addView(plusBtn, LinearLayout.LayoutParams(dp(48), dp(48)).apply { marginEnd = dp(16) })
-
-        // Cerchio "predefinito di sistema" (spunta quando custom_accent è spento)
-        val defaultCircle = FrameLayout(ctx).apply {
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                setColor(if (isCustom) Color.TRANSPARENT else c(MR.attr.colorSurfaceContainerHigh))
-            }
-            isClickable = true
-            isFocusable = true
-            grayFocus(0, oval = true)
-            contentDescription = "Tema predefinito"
-            setOnClickListener {
-                if (customAccentOn()) {
-                    prefs.edit().putBoolean("custom_accent", false).apply()
-                    recreate()
+        fun chipParams() = LinearLayout.LayoutParams(dp(48), dp(48)).apply { marginEnd = dp(16) }
+        row.addView(chip(c(MR.attr.colorSurfaceContainerHigh), "Aggiungi un colore", R.drawable.ic_add,
+            c(MR.attr.colorOnSurface)) {
+            colorPickerDialog()
+        }, chipParams())
+        val samples = LinearLayout(this)
+        val selected = selectedAccentColor()
+        savedAccentColors().forEach { color ->
+            val active = selected == color
+            val name = "#%06X".format(color and 0xffffff)
+            val item = chip(color, if (active) "$name, selezionato" else name,
+                if (active) R.drawable.ic_check else null,
+                contrastingInk(color)) {
+                if (!active) {
+                    prefs.edit().putString("custom_accent_colors", savedAccentColors().joinToString(","))
+                        .putString("accent_key", "custom").putInt("custom_accent_color", color)
+                        .putInt("custom_accent_on_color", contrastingInk(color)).apply()
+                    refreshAccentTheme()
                 }
             }
-            if (!isCustom) {
-                addView(ImageView(ctx).apply {
-                    setImageResource(R.drawable.ic_check)
-                    imageTintList = ColorStateList.valueOf(onC)
-                }, FrameLayout.LayoutParams(dp(20), dp(20), Gravity.CENTER))
+            if (enabled && !active) item.setOnLongClickListener {
+                saveAccentColors(savedAccentColors() - color)
+                refreshAdmin()
+                true
             }
+            samples.addView(item, chipParams())
         }
-        row.addView(defaultCircle, LinearLayout.LayoutParams(dp(48), dp(48)).apply { marginEnd = dp(16) })
-
-        // Colori salvati dall'utente (come Echo ColorListPreference - click per selezionare, click lungo per rimuovere)
-        val savedColors = getSavedAccentColors()
-        savedColors.forEach { savedColor ->
-            val isSelected = isCustom && prefs.getInt("custom_accent_color", Color.BLACK) == savedColor
-            val swatch = FrameLayout(ctx).apply {
-                background = GradientDrawable().apply {
-                    shape = GradientDrawable.OVAL
-                    setColor(savedColor)
-                    setStroke(dp(1), outlineC)
-                }
-                isClickable = true
-                isFocusable = true
-                grayFocus(0, oval = true)
-                contentDescription = "Colore salvato"
-                setOnClickListener {
-                    val ink = contrastColor(savedColor)
-                    prefs.edit()
-                        .putBoolean("custom_accent", true)
-                        .putString("accent_key", "custom")
-                        .putInt("custom_accent_color", savedColor)
-                        .putInt("custom_accent_on_color", ink)
-                        .apply()
-                    recreate()
-                }
-                setOnLongClickListener {
-                    removeAccentColor(savedColor)
-                    recreate()
-                    true
-                }
-                if (isSelected) {
-                    addView(ImageView(ctx).apply {
-                        setImageResource(R.drawable.ic_check)
-                        imageTintList = ColorStateList.valueOf(contrastColor(savedColor))
-                    }, FrameLayout.LayoutParams(dp(20), dp(20), Gravity.CENTER))
-                }
-            }
-            row.addView(swatch, LinearLayout.LayoutParams(dp(48), dp(48)).apply { marginEnd = dp(16) })
-        }
-
-        return HorizontalScrollView(ctx).apply {
+        row.addView(HorizontalScrollView(this).apply {
             isHorizontalScrollBarEnabled = false
-            addView(row)
-        }
+            isFocusable = false
+            addView(samples)
+        }, LinearLayout.LayoutParams(0, WRAP, 1f))
+        return row
     }
 
-    private fun setCustomAccent(accent: CustomAccent) {
-        prefs.edit().putBoolean("custom_accent", true).putString("accent_key", accent.key).apply()
-        recreate()
+    private fun contrastingInk(color: Int) = if (Color.luminance(color) > 0.179f) Color.BLACK else Color.WHITE
+
+    private fun refreshAccentTheme() {
+        // Sui dispositivi precedenti il wrapper dei colori viene creato in attachBaseContext.
+        if (DynamicColors.isDynamicColorAvailable()) ui.post { applyThemeInPlace() } else recreate()
     }
 
-    // Contrasto tra sfondo e testo per l'inchiostro del colore personalizzato
-    private fun contrastColor(color: Int): Int {
-        val y = (0.299 * Color.red(color) + 0.587 * Color.green(color) + 0.114 * Color.blue(color)) / 255
-        return if (y > 0.5) Color.BLACK else Color.WHITE
+    private fun savedAccentColors(): List<Int> {
+        val stored = prefs.getString("custom_accent_colors", null)
+        val colors = stored?.split(',')?.mapNotNull { it.toIntOrNull() }
+            ?: listOf(Color.BLACK, getColor(R.color.pez_custom_pearl))
+        return (listOf(selectedAccentColor()) + colors).distinct()
     }
 
-    // --- Colori personalizzati salvati (lista recente, come Echo ColorListPreference) ---
-
-    private val ACCENT_COLORS_KEY = "custom_accent_colors"
-
-    private fun getSavedAccentColors(): List<Int> {
-        val csv = prefs.getString(ACCENT_COLORS_KEY, "") ?: ""
-        return csv.split(",")
-            .filter { it.isNotEmpty() }
-            .mapNotNull { it.toIntOrNull() }
+    private fun saveAccentColors(colors: List<Int>) {
+        prefs.edit().putString("custom_accent_colors", colors.distinct().joinToString(",")).apply()
     }
 
-    private fun saveAccentColor(color: Int) {
-        val list = getSavedAccentColors().toMutableList()
-        if (color !in list) {
-            list.add(color)
-            prefs.edit().putString(ACCENT_COLORS_KEY, list.joinToString(",")).apply()
-        }
-    }
-
-    private fun removeAccentColor(color: Int) {
-        val list = getSavedAccentColors().toMutableList()
-        list.removeAll { it == color }
-        prefs.edit().putString(ACCENT_COLORS_KEY, list.joinToString(",")).apply()
-    }
-
-    // Selettore colore a ruota identico a Echo Expressive 4.1.2
-    // Layout copiato al 100% da echo-nightly: app/src/main/res/layout/dialog_color_picker.xml
     private fun colorPickerDialog() {
-        val initialColor = if (customAccentOn() && customAccent() == CustomAccent.CUSTOM) {
-            prefs.getInt("custom_accent_color", Color.BLACK)
-        } else {
-            Color.BLACK
+        val view = layoutInflater.inflate(R.layout.dialog_color_picker, null)
+        val preview = view.findViewById<MaterialCardView>(R.id.colorCard)
+        val wheel = view.findViewById<HSLColorPicker>(R.id.colorPickerView)
+        var candidate = selectedAccentColor()
+        fun previewColor(color: Int) {
+            candidate = color
+            preview.setCardBackgroundColor(color)
         }
-        val holder = arrayOf(initialColor)
-        val ctx = this
-
-        val inflater = ctx.getSystemService(Context.LAYOUT_INFLATER_SERVICE) as LayoutInflater
-        val dialogView = inflater.inflate(R.layout.dialog_color_picker, null)
-
-        val colorCard = dialogView.findViewById<MaterialCardView>(R.id.colorCard)
-        val colorPickerView = dialogView.findViewById<HSLColorPicker>(R.id.colorPickerView)
-        val randomColorButton = dialogView.findViewById<Button>(R.id.randomColorButton)
-        val addColorButton = dialogView.findViewById<Button>(R.id.addColorButton)
-
-        colorPickerView.setColorSelectionListener(object : OnColorSelectionListener {
-            override fun onColorSelected(color: Int) {
-                holder[0] = color
-                colorCard.setCardBackgroundColor(color)
-            }
-            override fun onColorSelectionEnd(color: Int) {}
-            override fun onColorSelectionStart(color: Int) {}
+        fun randomize() {
+            val color = Color.BLACK or kotlin.random.Random.nextInt(0x1000000)
+            wheel.setColor(color)
+            previewColor(color)
+        }
+        wheel.setColorSelectionListener(object : OnColorSelectionListener {
+            override fun onColorSelected(color: Int) = previewColor(color)
+            override fun onColorSelectionStart(color: Int) = Unit
+            override fun onColorSelectionEnd(color: Int) = Unit
         })
-
-        colorCard.setCardBackgroundColor(initialColor)
-        colorPickerView.setColor(initialColor)
-
-        randomColorButton.setOnClickListener {
-            val random = java.util.Random()
-            val randomColor = android.graphics.Color.HSVToColor(floatArrayOf(random.nextFloat() * 360f, 0.85f, 1f))
-            holder[0] = randomColor
-            colorCard.setCardBackgroundColor(randomColor)
-            colorPickerView.setColor(randomColor)
-        }
-
-        addColorButton.setOnClickListener {
-            val ink = contrastColor(holder[0])
-            prefs.edit()
-                .putBoolean("custom_accent", true)
-                .putString("accent_key", "custom")
-                .putInt("custom_accent_color", holder[0])
-                .putInt("custom_accent_on_color", ink)
-                .apply()
-            saveAccentColor(holder[0])
-            recreate()
-        }
-
-        val dialog = MaterialAlertDialogBuilder(ctx)
-            .setView(dialogView)
-            .setNegativeButton("Annulla", null)
-            .show()
-
-        dialog.setOnDismissListener {
-            // nessun cleanup necessario
+        randomize()
+        val dialog = MaterialAlertDialogBuilder(this).setView(view).setNegativeButton("Annulla", null).show()
+        view.findViewById<Button>(R.id.randomColorButton).setOnClickListener { randomize() }
+        view.findViewById<Button>(R.id.addColorButton).setOnClickListener {
+            saveAccentColors(savedAccentColors() + candidate)
+            dialog.dismiss()
+            refreshAdmin()
         }
     }
 
-    // Ruota colore: HSLColorPicker di Pikolo (stessa libreria di Echo Expressive)
-    // 3 archi concentrici: Hue esterno, Saturazione medio, Luminosità interno
-
-// 1) Aspetto e stile: proporzioni di Echo, preferenze effettivamente supportate da PEZ8.
+    // 1) Aspetto e stile: proporzioni di Echo, preferenze effettivamente supportate da PEZ8.
     private fun refreshAppearanceSettings() {
         val i = themeKeys.indexOf(prefs.getString("theme", "system")).coerceAtLeast(0)
         adminList.addView(preferenceGroup {
@@ -5685,7 +5596,7 @@ class MainActivity : AppCompatActivity() {
                 checked = customAccentOn()
             ) { on ->
                 prefs.edit().putBoolean("custom_accent", on).apply()
-                recreate()
+                refreshAccentTheme()
             })
 
             addView(expressiveColorPickerRow())

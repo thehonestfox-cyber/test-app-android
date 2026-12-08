@@ -80,3 +80,14 @@ Nel confronto delle 03:45–03:46, su immagini larghe 724 px, il logo (x≈48 px
 ## Feedback dell’ingranaggio in Home
 
 Nell’APK `item_main_header` (`0x7f0d0078`, `res/WY.xml`) la card `accountsCont` ha raggio 24dp e padding 4dp. Nel caso Impostazioni, `Lho;->z` sceglie `ic_settings_outline_32dp` (`0x7f0802bd`), un inset statico sul vettore dell’ingranaggio. `Lho;->o` collega la card a `Ldb1;->onClick`, che apre direttamente il foglio `Lwm3;` senza rotazione, cambio di scala o attesa; il feedback è il ripple nativo di `MaterialCardView` (`m3_card_ripple_color`). PEZ8 conserva il ripple nativo solo in quel tasto, separato dal fondo grigio del focus da telecomando, senza modificare icona, dimensioni o apertura del menu.
+
+## Colore tema personalizzato (base PEZ8 #421)
+
+Riferimenti in [Echo nightly](https://github.com/itsmechinmoy/echo-nightly): `SettingsLookFragment`, `ColorListPreference`, `ColorPickerDialog` e `MainActivity.applyUiChanges`. La ruota Pikolo era già presente in PEZ8 #421. Aggiunta alla raccolta e applicazione del colore sono due azioni separate; sui dispositivi con Dynamic Colors, il campione è il colore di partenza della palette Material, non il colore letterale di ogni pulsante.
+
+Verifica manuale in **Impostazioni → Aspetto e stile**:
+
+1. Con il selettore attivo, aprire **+**, cambiare colore con la ruota o **Casuale**, poi annullare: la raccolta e il tema non devono cambiare.
+2. Ripetere e premere **Aggiungi**: compare il campione, ma la spunta resta sul colore precedente. Toccare il nuovo campione: passa al primo posto con la spunta e il tema cambia.
+3. Tenere premuto un campione non selezionato: viene rimosso, senza modificare la selezione. Riavviare l’app e verificare che la raccolta e la selezione siano conservate, anche aggiornando dalla #421.
+4. Spegnere l’interruttore: **+** e campioni sono disabilitati. Sui dispositivi compatibili si torna ai colori di sistema; riaccendendolo si ritrova la selezione. Ripetere in tema chiaro e scuro, con e senza AMOLED.
