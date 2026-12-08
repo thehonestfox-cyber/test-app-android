@@ -2,4 +2,5 @@
 <resources>
     <!-- Colore di riga/card selezionata (canale in riproduzione, voce scelta) -->
     <attr name="pezSelection" format="color" />
+    <attr name="pezSettingsSurface" format="color" />
 </resources>

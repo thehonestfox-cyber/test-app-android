@@ -83,4 +83,5 @@ dependencies {
     implementation("androidx.recyclerview:recyclerview:1.3.2")
     implementation("androidx.constraintlayout:constraintlayout:2.1.4")
     implementation("io.coil-kt:coil:2.7.0")
+implementation("com.github.madrapps:pikolo:2.0.2")
 }
