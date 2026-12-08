@@ -13,6 +13,16 @@ class EventPlaybackTest {
         assertFalse(EventPlayback.opensDetails(match, isLaLiga = true, now = 100L))
     }
 
+    @Test fun matchedUefaChannelStillPlaysAfterEstimatedFinish() {
+        for (cup in UefaCup.entries) {
+            val channel = match.copy(category = cup.label, rawName = "Sky Sport 255 FHD")
+            for (now in listOf(99L, 150L, 200L, 200L + 13 * 60_000L)) {
+                assertFalse(EventPlayback.opensDetails(channel, isLaLiga = false, now = now))
+            }
+            assertTrue(EventPlayback.opensDetails(channel.copy(url = ""), isLaLiga = false, now = 200L))
+        }
+    }
+
     @Test fun retainsDetailsForUnmatchedLaLigaAndFinishedMatches() {
         assertTrue(EventPlayback.opensDetails(match.copy(url = ""), isLaLiga = true, now = 150L))
         assertTrue(EventPlayback.opensDetails(match, isLaLiga = true, now = 200L))
