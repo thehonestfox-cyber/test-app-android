@@ -23,6 +23,9 @@ import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.core.graphics.ColorUtils
+import com.google.android.material.color.MaterialColors
+import com.google.android.material.R as MR
 import kotlin.math.hypot
 import kotlin.math.max
 
@@ -248,116 +251,43 @@ private fun uniform(c: Context, dp: Int): FloatArray {
     return floatArrayOf(v, v, v, v)
 }
 
-/**
- * Variante a tutta larghezza di «Browse all» per la Home, con la palette PEZ8.
- */
-class HomeTile(
+// Echo 854: il binding delle categorie ordinarie sostituisce la tinta secondaria del layout con quella primaria.
+private fun Context.tileColor(attr: Int) = MaterialColors.getColor(this, attr, "CategoryTile")
+
+/** Stesso trattamento tonale per Home, sorgenti di Completa e paesi di Eventi. */
+class CategoryTile(
     context: Context,
     iconRes: Int,
     title: String,
     sub: String,
-    tileColor: Int,
-    onTap: () -> Unit
-) : PressTile(
-    context, tileColor, uniform(context, 20),
-    focusedTileColor = Color.rgb(77, 78, 83), // Titolo bianco anche in tema chiaro.
-    onTap = onTap
-) {
-
-    init {
-        contentDescription = if (sub.isBlank()) title else "$title, $sub"
-        minimumHeight = (72 * d).toInt()
-
-        // tema chiaro: quadrato icona bianco con icona nera; tema scuro: quadrato nero con icona grigio chiaro
-        val night = isNight(context)
-        val boxColor = if (night) Color.BLACK else Color.WHITE
-        val iconColor = if (night) Color.rgb(190, 190, 190) else Color.BLACK
-        val chevronColor = if (night) Color.rgb(190, 190, 190) else Color.WHITE
-
-        val box = FrameLayout(context).apply {
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.RECTANGLE
-                cornerRadius = 16 * d
-                setColor(boxColor)
-            }
-            addView(ImageView(context).apply {
-                setImageResource(iconRes)
-                imageTintList = ColorStateList.valueOf(iconColor)
-            }, LayoutParams((24 * d).toInt(), (24 * d).toInt(), Gravity.CENTER))
-        }
-
-        val label = TextView(context).apply {
-            text = title
-            textSize = 14f
-            setTextColor(Color.WHITE)
-            typeface = mediumFont()
-            maxLines = 1
-            ellipsize = TextUtils.TruncateAt.END
-        }
-
-        // la freccia è quella "indietro" ruotata
-        val chevron = ImageView(context).apply {
-            setImageResource(R.drawable.ic_chevron_left)
-            rotation = 180f
-            imageTintList = ColorStateList.valueOf(chevronColor)
-        }
-
-        val row = LinearLayout(context).apply {
-            gravity = Gravity.CENTER_VERTICAL
-            val inset = (10 * d).toInt()
-            val badgeSize = (44 * d).toInt()
-            setPaddingRelative(inset, inset, (7 * d).toInt(), inset)
-            addView(box, LinearLayout.LayoutParams(badgeSize, badgeSize).apply { marginEnd = inset })
-            addView(label, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
-                marginEnd = (12 * d).toInt()
-            })
-            addView(chevron, LinearLayout.LayoutParams((24 * d).toInt(), (24 * d).toInt()))
-        }
-        addView(row, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT, Gravity.CENTER_VERTICAL))
-    }
-}
-
-/**
- * Pulsante grande a tutta larghezza (1 per riga) per le sezioni/playlist di "Completa",
- * modellato su "Explore all categories" (pillola morbida pastello/tonale, cerchio icona a sinistra,
- * titolo e freccia a destra). Eventi e Completa condividono le proporzioni compatte di Echo.
- */
-class ExploreBannerTile(
-    context: Context,
-    iconRes: Int,
-    title: String,
-    sub: String,
-    fillColor: Int,
-    badgeColor: Int,
-    textColor: Int,
-    subColor: Int,
-    iconColor: Int?,
-    chevronColor: Int,
-    showSubtitle: Boolean = true,
+    showSubtitle: Boolean = false,
+    tintIcon: Boolean = true,
     onTap: () -> Unit
 ) : PressTile(
     context,
-    fillColor,
+    context.tileColor(MR.attr.colorSurfaceContainerHigh),
     uniform(context, 20),
-    veilColor = if (isNight(context)) Color.WHITE else Color.BLACK,
+    veilColor = context.tileColor(MR.attr.colorOnSurface),
     veilStrength = if (isNight(context)) 0.14f else 0.08f,
+    focusedTileColor = ColorUtils.blendARGB(context.tileColor(MR.attr.colorSurfaceContainerHigh),
+        context.tileColor(MR.attr.colorOnSurface), 0.18f),
     onTap = onTap
 ) {
     init {
         contentDescription = if (!showSubtitle && sub.isNotBlank()) "$title, $sub" else title
         minimumHeight = (72 * d).toInt()
         val badgeSize = (44 * d).toInt()
-        val iconSize = ((if (iconColor == null) 32 else 24) * d).toInt()
+        val iconSize = ((if (tintIcon) 24 else 32) * d).toInt()
         val chevronSize = (24 * d).toInt()
 
         val badge = FrameLayout(context).apply {
             background = GradientDrawable().apply {
-                cornerRadius = 16 * d
-                setColor(badgeColor)
+                cornerRadius = 18 * d
+                setColor(context.tileColor(MR.attr.colorPrimaryContainer))
             }
             addView(ImageView(context).apply {
                 setImageResource(iconRes)
-                imageTintList = iconColor?.let { ColorStateList.valueOf(it) }
+                if (tintIcon) imageTintList = ColorStateList.valueOf(context.tileColor(MR.attr.colorOnPrimaryContainer))
             }, LayoutParams(iconSize, iconSize, Gravity.CENTER))
         }
 
@@ -366,7 +296,7 @@ class ExploreBannerTile(
             addView(TextView(context).apply {
                 text = title
                 textSize = 14f
-                setTextColor(textColor)
+                setTextColor(context.tileColor(MR.attr.colorOnSurface))
                 typeface = mediumFont()
                 maxLines = 1
                 ellipsize = TextUtils.TruncateAt.END
@@ -374,7 +304,7 @@ class ExploreBannerTile(
             if (showSubtitle && sub.isNotBlank()) addView(TextView(context).apply {
                 text = sub
                 textSize = 12.5f
-                setTextColor(subColor)
+                setTextColor(context.tileColor(MR.attr.colorOnSurfaceVariant))
                 maxLines = 1
                 ellipsize = TextUtils.TruncateAt.END
                 layoutParams = LinearLayout.LayoutParams(
@@ -387,7 +317,8 @@ class ExploreBannerTile(
         val chevron = ImageView(context).apply {
             setImageResource(R.drawable.ic_chevron_left)
             rotation = 180f
-            imageTintList = ColorStateList.valueOf(chevronColor)
+            imageTintList = ColorStateList.valueOf(context.tileColor(MR.attr.colorOnSurfaceVariant))
+            alpha = 0.72f
         }
 
         val row = LinearLayout(context).apply {

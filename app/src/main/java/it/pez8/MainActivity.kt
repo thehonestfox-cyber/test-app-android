@@ -792,10 +792,10 @@ class MainActivity : AppCompatActivity() {
         return card
     }
 
-    // Un rettangolo per riga a tutta larghezza (colore unico, pez_tile), con l'animazione alla pressione
+    // Un rettangolo per riga a tutta larghezza (palette della categoria), con l'animazione alla pressione
     // anche quando si entra; distanza tra i rettangoli 8dp (griglia M3)
     private fun homeCard(icon: Int, title: String, sub: String, onClick: () -> Unit): View =
-        HomeTile(this, icon, title, sub, ContextCompat.getColor(this, R.color.pez_tile), onClick).apply {
+        CategoryTile(this, icon, title, sub, onTap = onClick).apply {
             layoutParams = LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(8) }
         }
 
@@ -1072,41 +1072,8 @@ class MainActivity : AppCompatActivity() {
 
     private fun populateCompletaHub(sources: List<CompletaSource>, loadingServers: Boolean = false) {
         completaHubList.removeAllViews()
-        val night = nightNow() == Configuration.UI_MODE_NIGHT_YES
-        val palette = if (night) listOf(
-            Color.rgb(62, 41, 59) to Color.rgb(143, 99, 137),
-            Color.rgb(37, 51, 73) to Color.rgb(81, 109, 157),
-            Color.rgb(39, 58, 36) to Color.rgb(85, 124, 78),
-            Color.rgb(49, 41, 71) to Color.rgb(110, 94, 159),
-            Color.rgb(68, 42, 48) to Color.rgb(143, 84, 97),
-            Color.rgb(32, 58, 55) to Color.rgb(65, 122, 115)
-        ) else listOf(
-            Color.rgb(227, 193, 220) to Color.rgb(91, 109, 154),
-            Color.rgb(189, 203, 234) to Color.rgb(75, 99, 150),
-            Color.rgb(205, 229, 185) to Color.rgb(79, 116, 68),
-            Color.rgb(204, 187, 233) to Color.rgb(98, 81, 148),
-            Color.rgb(229, 191, 197) to Color.rgb(139, 78, 90),
-            Color.rgb(188, 229, 223) to Color.rgb(59, 116, 109)
-        )
-        val textCol = if (night) Color.rgb(243, 237, 247) else Color.rgb(28, 27, 31)
-        val subCol = if (night) Color.rgb(202, 196, 208) else Color.rgb(73, 69, 79)
-        val iconCol = Color.WHITE
-        val chevronCol = if (night) Color.rgb(203, 196, 208) else Color.rgb(58, 56, 64)
-
         sources.forEachIndexed { idx, src ->
-            val (fill, badge) = palette[idx % palette.size]
-            val btn = ExploreBannerTile(
-                this,
-                iconRes = src.iconRes,
-                title = src.name,
-                sub = src.subtitle,
-                fillColor = fill,
-                badgeColor = badge,
-                textColor = textCol,
-                subColor = subCol,
-                iconColor = iconCol,
-                chevronColor = chevronCol
-            ) {
+            val btn = CategoryTile(this, src.iconRes, src.name, src.subtitle, showSubtitle = true) {
                 showUser(null, source = src, fromHub = true, dir = NavDir.FORWARD)
             }
             completaHubList.addView(
@@ -1147,17 +1114,11 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun buildEventsHub() {
-        val on = c(MR.attr.colorOnSurface)
-        val sub = c(MR.attr.colorOnSurfaceVariant)
         val page = buildHubPage("Eventi", R.drawable.ic_sec_library)
         page.findViewById<LinearLayout>(R.id.settingsList).apply {
             EventCountry.entries.forEachIndexed { index, country ->
-                val tile = ExploreBannerTile(
-                    this@MainActivity, country.flagRes, country.label, country.subtitle,
-                    fillColor = getColor(R.color.echo_settings_row),
-                    badgeColor = getColor(R.color.echo_settings_surface),
-                    textColor = on, subColor = sub, iconColor = null, chevronColor = sub,
-                    showSubtitle = false
+                val tile = CategoryTile(
+                    this@MainActivity, country.flagRes, country.label, country.subtitle, tintIcon = false
                 ) { showUser(eventsSectionId, country = country) }
                 addView(tile, LinearLayout.LayoutParams(MATCH, WRAP).apply {
                     if (index > 0) topMargin = dp(8)
