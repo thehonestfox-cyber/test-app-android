@@ -168,6 +168,14 @@
         <item name="pezSettingsSurface">?attr/colorSurfaceContainerLowest</item>
     </style>
 
+    <!-- Solo switch di base: i selettori Material mantengono spento/disabilitato neutri.
+         Da acceso: primary = pista, onPrimary = cursore, primaryContainer = cursore premuto. -->
+    <style name="PezHomeSwitch" parent="">
+        <item name="colorPrimary">@color/pez_switch_track</item>
+        <item name="colorOnPrimary">@color/pez_switch_thumb</item>
+        <item name="colorPrimaryContainer">@color/pez_switch_thumb_pressed</item>
+    </style>
+
     <!-- Accenti personalizzati per "Aspetto e stile" -> Colore Tema Personalizzato -->
     <style name="PezAccentBase" parent="">
         <item name="colorPrimary">@color/pez_custom_primary</item>

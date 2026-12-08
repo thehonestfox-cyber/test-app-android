@@ -324,6 +324,7 @@ class MainActivity : AppCompatActivity() {
         AppCompatDelegate.setDefaultNightMode(themeMode())
         super.onCreate(savedInstanceState)
         nightApplied = nightNow()
+        migrateHomeAccent()
         applyColorOverlays()
         window.setBackgroundDrawable(ColorDrawable(c(android.R.attr.colorBackground)))
         Logos.init(this)
@@ -613,7 +614,7 @@ class MainActivity : AppCompatActivity() {
         "custom" -> prefs.getInt("custom_accent_color", Color.BLACK)
         "pearl" -> getColor(R.color.pez_custom_pearl)
         "black" -> Color.BLACK
-        else -> getColor(R.color.pez_home_glow)
+        else -> getColor(R.color.pez_echo_seed)
     }
 
     private fun applyColorOverlays() {
@@ -626,7 +627,7 @@ class MainActivity : AppCompatActivity() {
                 "custom" -> R.style.PezAccentCustom
                 "pearl" -> R.style.PezAccentPearl
                 "black" -> R.style.PezAccentBlack
-                else -> null // Il giallo della Home è già nel tema base.
+                else -> null // La palette Echo è già nel tema base.
             }
             style?.let { theme.applyStyle(it, true) }
         }
@@ -5459,7 +5460,11 @@ class MainActivity : AppCompatActivity() {
         enabled: Boolean = true,
         onChange: (Boolean) -> Unit
     ): View {
-        val sw = MaterialSwitch(this).apply {
+        val useHomeSwitch = !customAccentOn() || prefs.getString("accent_key", null) !in setOf("custom", "black", "pearl", "echo")
+        val switchContext = if (useHomeSwitch) androidx.appcompat.view.ContextThemeWrapper(this, R.style.PezHomeSwitch) else this
+        val sw = MaterialSwitch(switchContext).apply {
+            // La riga riceve il tocco: propaga la pressione anche al selettore del cursore.
+            isDuplicateParentStateEnabled = true
             isEnabled = enabled
             isChecked = checked
             isClickable = false
@@ -5530,13 +5535,13 @@ class MainActivity : AppCompatActivity() {
             item.setOnClickListener {
                 if (!active) {
                     prefs.edit().putString("custom_accent_colors", savedAccentColors().joinToString(","))
-                        .putString("accent_key", if (color == getColor(R.color.pez_home_glow)) "home" else "custom")
+                        .putString("accent_key", if (color == getColor(R.color.pez_echo_seed)) "echo" else "custom")
                         .putInt("custom_accent_color", color)
                         .putInt("custom_accent_on_color", contrastingInk(color)).apply()
                     refreshAccentTheme()
                 }
             }
-            if (enabled && !active && color != getColor(R.color.pez_home_glow)) item.setOnLongClickListener {
+            if (enabled && !active) item.setOnLongClickListener {
                 saveAccentColors(savedAccentColors() - color)
                 refreshAdmin()
                 true
@@ -5563,11 +5568,27 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    // La #429 inseriva il giallo anche nelle raccolte salvate. Sostituisce il vecchio
+    // predefinito una sola volta, senza sovrascrivere la scelta personale attiva.
+    private fun migrateHomeAccent() {
+        if (prefs.getBoolean("migrated_echo_seed", false)) return
+        val key = prefs.getString("accent_key", null)
+        val edit = prefs.edit()
+        if (key == "home") edit.putString("accent_key", "echo")
+        prefs.getString("custom_accent_colors", null)?.let { csv ->
+            val oldSeed = getColor(R.color.pez_home_glow)
+            val keepYellow = key == "custom" && selectedAccentColor() == oldSeed
+            val colors = csv.split(',').mapNotNull { it.toIntOrNull() }.filter { it != oldSeed || keepYellow }
+            edit.putString("custom_accent_colors", (colors + getColor(R.color.pez_echo_seed)).distinct().joinToString(","))
+        }
+        edit.putBoolean("migrated_echo_seed", true).apply()
+    }
+
     private fun savedAccentColors(): List<Int> {
         val stored = prefs.getString("custom_accent_colors", null)
         val colors = stored?.split(',')?.mapNotNull { it.toIntOrNull() }
-            ?: listOf(Color.BLACK, getColor(R.color.pez_custom_pearl))
-        return (listOf(selectedAccentColor(), getColor(R.color.pez_home_glow)) + colors).distinct()
+            ?: listOf(getColor(R.color.pez_echo_seed), Color.BLACK, getColor(R.color.pez_custom_pearl))
+        return (listOf(selectedAccentColor()) + colors).distinct()
     }
 
     private fun saveAccentColors(colors: List<Int>) {

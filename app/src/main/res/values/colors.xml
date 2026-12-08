@@ -1,7 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Colore del marchio: sfumatura della Home e seme della palette predefinita. -->
+    <!-- Giallo delle sfumature; gli switch usano tonalità derivate, non il giallo pieno. -->
     <color name="pez_home_glow">#F6FF00</color>
+    <color name="pez_switch_track">#5F6300</color>
+    <color name="pez_switch_thumb">#FCFFA6</color>
+    <color name="pez_switch_thumb_pressed">#E3EC00</color>
     <color name="pez_background">#FFFFFF</color>
     <color name="pez_surface">#FFFFFF</color>
     <color name="pez_toolbar">#F2F4F5</color>            <!-- barra del titolo -->
@@ -10,19 +13,20 @@
     <color name="pez_tile">#3B474E</color>               <!-- rettangoli della home (colore unico) -->
     <color name="pez_text">#000000</color>
     <color name="pez_text_secondary">#4A555C</color>
-    <!-- Su sfondi chiari, la tonalità scura mantiene leggibili titoli e icone. -->
-    <color name="pez_accent">#606400</color>
-    <color name="pez_on_accent">@android:color/white</color>
-    <color name="pez_primary_container">@color/pez_home_glow</color>
-    <color name="pez_on_primary_container">@android:color/black</color>
-    <color name="pez_secondary">@color/pez_accent</color>
-    <color name="pez_on_secondary">@color/pez_on_accent</color>
-    <color name="pez_secondary_container">@color/pez_primary_container</color>
-    <color name="pez_on_secondary_container">@color/pez_on_primary_container</color>
-    <color name="pez_tertiary">@color/pez_accent</color>
-    <color name="pez_on_tertiary">@color/pez_on_accent</color>
-    <color name="pez_tertiary_container">@color/pez_primary_container</color>
-    <color name="pez_on_tertiary_container">@color/pez_on_primary_container</color>
+    <color name="pez_echo_seed">#22BBFF</color>
+    <!-- SchemeContent dal seme app_color di Echo Expressive 854, per dispositivi senza colori dinamici. -->
+    <color name="pez_accent">#00658D</color>
+    <color name="pez_on_accent">#FFFFFF</color>
+    <color name="pez_primary_container">@color/pez_echo_seed</color>
+    <color name="pez_on_primary_container">#004866</color>
+    <color name="pez_secondary">#39637D</color>
+    <color name="pez_on_secondary">#FFFFFF</color>
+    <color name="pez_secondary_container">#B5DFFE</color>
+    <color name="pez_on_secondary_container">#3A647D</color>
+    <color name="pez_tertiary">#8242A3</color>
+    <color name="pez_on_tertiary">#FFFFFF</color>
+    <color name="pez_tertiary_container">#DA94FC</color>
+    <color name="pez_on_tertiary_container">#632385</color>
     <color name="pez_error">#BA1A1A</color>
     <color name="pez_on_error">#FFFFFF</color>
     <color name="pez_outline">#6B777F</color>
