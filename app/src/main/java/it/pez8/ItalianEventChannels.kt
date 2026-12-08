@@ -76,6 +76,7 @@ internal object ItalianEventChannels {
     fun skyKey(s: String): String? {
         val raw = FixtureParsers.fold(s)
         if (!raw.contains("sky") || shifted.containsMatchIn(raw)) return null
+        if (tokens(raw).filterNot { it in itTag }.joinToString("") == "skysport4k") return "sky sport 4k"
         val words = tokens(raw).dropWhile { it in itTag }.dropLastWhile { it in itTag }
             .filterNot { it in streamTags }.map { if (it == "uno") "1" else it }
         val compact = words.joinToString("")
@@ -90,14 +91,40 @@ internal object ItalianEventChannels {
         return null
     }
 
+    // Le numerazioni «Prime Events» sono locali alla playlist, non numeri di palinsesto Sky.
+    private val primeLabel = Regex("""^(?:amazon\s+prime(?:\s+video)?|prime\s+video|prime(?=\s+events?\b))(?:\s+events?\s*#?\s*\[?(\d+)\]?)?\s*$""")
+    private val primeSlotTitle = Regex("""^((?:amazon\s+)?prime(?:\s+video)?\s+events?\s*#?\s*\[?\d+\]?)[\s:|–—-]+(.+)$""")
+    private val primeCountryPrefix = Regex("""^(?:it|ita)\s*[|:-]\s*""")
+    private fun primeText(name: String) = FixtureParsers.fold(name).trimStart { !it.isLetterOrDigit() }
+        .replaceFirst(primeCountryPrefix, "").trim()
+    private fun primeId(name: String): String? {
+        val clean = primeText(name).split(' ').filterNot { it in streamTags }.joinToString(" ").trim()
+        val digits = primeLabel.matchEntire(clean)?.groupValues?.get(1) ?: return null
+        return if (digits.isEmpty()) "" else digits.trimStart('0').ifEmpty { "0" }
+    }
+
+    fun cupGuide(names: List<String>): List<String> = sortGuide(names.filter {
+        skyKey(it) != null || it.trim().equals("Sky", true) || primeId(it) != null
+    }).sortedBy { if (primeId(it) == null) 0 else 1 }
+
     class Index(playlist: List<Channel>, private val priority: Comparator<Channel>) {
         private val fixtures = HashMap<Pair<String, String>, MutableList<Channel>>()
         private val homes = HashMap<String, MutableList<Channel>>()
         private val sky = HashMap<String, MutableList<Channel>>()
 
+        private val prime = HashMap<String, MutableList<Channel>>()
+        private val primeFixtures = HashMap<Pair<String, String>, MutableList<Channel>>()
+
         init {
             for (ch in playlist) {
                 if (ch.url.isBlank() || nonLive.containsMatchIn(FixtureParsers.fold(ch.rawName))) continue
+                val raw = ch.rawName.ifBlank { ch.name }
+                if (raw.contains("prime", ignoreCase = true)) {
+                    primeId(raw)?.let { prime.getOrPut(it) { ArrayList() }.add(ch) }
+                    primeSlotTitle.matchEntire(primeText(raw))?.let { slot ->
+                        for (pair in pairs(slot.groupValues[2])) primeFixtures.getOrPut(pair) { ArrayList() }.add(ch)
+                    }
+                }
                 val home = team(ch.name)
                 if (home.isNotBlank()) homes.getOrPut(home) { ArrayList() }.add(ch)
                 val skyName = skyKey(ch.rawName.ifBlank { ch.name })
@@ -107,20 +134,14 @@ internal object ItalianEventChannels {
             }
         }
 
-        /** Il calendario UEFA fornisce un titolo unico, anche senza spazi intorno al trattino. */
-        fun cupCandidates(title: String, guide: List<String>, exactBroadcaster: (String) -> List<Channel>): List<Channel> {
-            val teams = pairs(title).toList()
-            val eventFeeds = teams.flatMap { fixtures[it].orEmpty() }.distinct().sortedWith(priority)
-            val broadcasters = sortGuide(guide).flatMap { name ->
-                when {
-                    name.isBlank() || name.trim().equals("Sky", true) -> emptyList()
-                    skyKey(name) != null -> fromGuide(listOf(name))
-                    else -> exactBroadcaster(name).filter { it.url.isNotBlank() }
-                }
-            }
-            // Con un trattino interno al nome del club, non scegliere una squadra ambigua.
-            val homeFeed = teams.singleOrNull()?.let { homes[it.first].orEmpty().sortedWith(priority) }.orEmpty()
-            return (eventFeeds + broadcasters + homeFeed).distinct()
+        fun cupCandidates(title: String, guide: List<String>): List<Channel> {
+            val channels = cupGuide(guide)
+            val skyFeeds = fromGuide(channels)
+            val primeIds = channels.mapNotNull(::primeId)
+            if (primeIds.isEmpty()) return skyFeeds.distinct()
+            val named = pairs(title).flatMap { primeFixtures[it].orEmpty().asSequence() }.toList().sortedWith(priority)
+            val exact = primeIds.flatMap { prime[it].orEmpty().sortedWith(priority) }
+            return (skyFeeds + named + exact).distinct()
         }
 
         fun event(f: Fixture): List<Channel> = fixtures[team(f.home) to team(f.away)].orEmpty().sortedWith(priority)

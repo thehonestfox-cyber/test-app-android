@@ -4587,6 +4587,8 @@ class MainActivity : AppCompatActivity() {
         stillCurrent: () -> Boolean,
         onComplete: (Boolean) -> Unit
     ): Boolean {
+        // La coda UEFA contiene già tutte le fonti Sky/Prime ammesse: non cercare per titolo.
+        if (UefaCup.fromLabel(currentChannel?.category.orEmpty()) != null) return false
         // Non passare a un omonimo italiano quando si sta guardando un server specifico.
         if (completaSource is CompletaSource.VegetaServer) return false
         val autoOn = mandraAutoOn()
