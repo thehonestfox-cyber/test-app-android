@@ -1622,6 +1622,66 @@
     "h": "Palermo",
     "a": "Cremonese",
     "s": 1796842800000
+   },
+   {
+    "r": 17,
+    "h": "Juve Stabia",
+    "a": "Padova",
+    "s": 1797084000000
+   },
+   {
+    "r": 17,
+    "h": "Mantova",
+    "a": "Benevento",
+    "s": 1797084000000
+   },
+   {
+    "r": 17,
+    "h": "Pisa",
+    "a": "Ascoli",
+    "s": 1797084000000
+   },
+   {
+    "r": 17,
+    "h": "Cesena",
+    "a": "Palermo",
+    "s": 1797092100000
+   },
+   {
+    "r": 17,
+    "h": "Sampdoria",
+    "a": "L.R. Vicenza",
+    "s": 1797100200000
+   },
+   {
+    "r": 17,
+    "h": "Cremonese",
+    "a": "Carrarese",
+    "s": 1797170400000
+   },
+   {
+    "r": 17,
+    "h": "Südtirol",
+    "a": "Hellas Verona",
+    "s": 1797170400000
+   },
+   {
+    "r": 17,
+    "h": "Virtus Entella",
+    "a": "Arezzo",
+    "s": 1797170400000
+   },
+   {
+    "r": 17,
+    "h": "Avellino",
+    "a": "Empoli",
+    "s": 1797178500000
+   },
+   {
+    "r": 17,
+    "h": "Modena",
+    "a": "Catanzaro",
+    "s": 1797186600000
    }
   ],
   "C": [
@@ -4335,130 +4395,9 @@
  ],
  "sky_at": 1796684400000,
  "sport": {
-  "aggiornato": "2026-12-07T15:48:31+01:00",
+  "aggiornato": "2026-12-08T05:03:04+01:00",
   "stato": "ok",
   "eventi": [
-   {
-    "t": "Serie A1: Schio-Venezia",
-    "c": "Basket",
-    "s": "Serie A1 femminile",
-    "i": 1796661000000,
-    "d": 150,
-    "tv": [
-     "Rai Sport"
-    ]
-   },
-   {
-    "t": "Serie B: Pisa vs Sampdoria",
-    "c": "Calcio",
-    "s": "Serie B",
-    "i": 1796662800000,
-    "d": 150,
-    "tv": [
-     "LAB Channel",
-     "DAZN Italia"
-    ]
-   },
-   {
-    "t": "Serie A: Venezia vs Sassuolo",
-    "c": "Calcio",
-    "s": "Serie A",
-    "i": 1796664600000,
-    "d": 150,
-    "tv": [
-     "DAZN",
-     "DAZN Italia",
-     "DAZN1"
-    ]
-   },
-   {
-    "t": "Serie B: Padova vs Lr Vicenza",
-    "c": "Calcio",
-    "s": "Serie B",
-    "i": 1796670000000,
-    "d": 150,
-    "tv": [
-     "Fox Soccer Plus",
-     "fuboTV",
-     "FOX One"
-    ]
-   },
-   {
-    "t": "Serie A: Fiorentina vs Cagliari",
-    "c": "Calcio",
-    "s": "Serie A",
-    "i": 1796672700000,
-    "d": 150,
-    "tv": [
-     "Sky Sport 251",
-     "Sky Sport Calcio",
-     "DAZN",
-     "DAZN Italia",
-     "SKY Go Italia",
-     "NOW TV"
-    ]
-   },
-   {
-    "t": "Serie C: Monopoli vs Giugliano",
-    "c": "Calcio",
-    "s": "Serie C",
-    "i": 1796672700000,
-    "d": 150,
-    "tv": [
-     "Sky Sport 252",
-     "Sky Sport Uno",
-     "Sky Sport 1",
-     "Rai Sport",
-     "SKY Go Italia",
-     "NOW TV"
-    ]
-   },
-   {
-    "t": "Serie A: Venezia vs Sassuolo",
-    "c": "Calcio",
-    "s": "Serie A",
-    "i": 1796675400000,
-    "d": 150,
-    "tv": [
-     "DAZN Italia",
-     "DAZN1"
-    ]
-   },
-   {
-    "t": "Serie B: Verona vs Palermo",
-    "c": "Calcio",
-    "s": "Serie B",
-    "i": 1796677200000,
-    "d": 150,
-    "tv": [
-     "LAB Channel",
-     "DAZN Italia"
-    ]
-   },
-   {
-    "t": "Serie A: Fiorentina vs Cagliari",
-    "c": "Calcio",
-    "s": "Serie A",
-    "i": 1796682600000,
-    "d": 150,
-    "tv": [
-     "Sky Sport 251",
-     "Sky Sport Calcio",
-     "DAZN Italia",
-     "SKY Go Italia",
-     "NOW TV"
-    ]
-   },
-   {
-    "t": "NBA: Indiana Pacers-Miami Heat",
-    "c": "Basket",
-    "s": "NBA",
-    "i": 1796688000000,
-    "d": 150,
-    "tv": [
-     "Sky Sport Basket"
-    ]
-   },
    {
     "t": "Serie B: Benevento vs Calcio Padova",
     "c": "Calcio",
@@ -4722,8 +4661,9 @@
     "i": 1796781600000,
     "d": 150,
     "tv": [
-     "LAB Channel",
-     "DAZN Italia"
+     "Fox Soccer Plus",
+     "fuboTV",
+     "FOX One"
     ]
    },
    {
@@ -4876,9 +4816,9 @@
     "i": 1796846400000,
     "d": 150,
     "tv": [
+     "TV8",
      "Sky",
-     "Sky Sport Calcio",
-     "TV8"
+     "Sky Sport Calcio"
     ]
    },
    {
@@ -4948,9 +4888,8 @@
     "i": 1796853600000,
     "d": 150,
     "tv": [
-     "Fox Soccer Plus",
-     "fuboTV",
-     "FOX One"
+     "LAB Channel",
+     "DAZN Italia"
     ]
    },
    {
@@ -5423,6 +5362,17 @@
     ]
    },
    {
+    "t": "Serie C: Forlì vs Perugia",
+    "c": "Calcio",
+    "s": "Serie C",
+    "i": 1797082200000,
+    "d": 150,
+    "tv": [
+     "SKY Go Italia",
+     "NOW TV"
+    ]
+   },
+   {
     "t": "Primavera 1: Bologna-Genoa",
     "c": "Calcio",
     "s": "Primavera 1",
@@ -5580,16 +5530,19 @@
     ]
    },
    {
-    "t": "Serie A: Como-Bologna",
+    "t": "Serie A: Como vs Bologna",
     "c": "Calcio",
     "s": "Serie A",
     "i": 1797104700000,
     "d": 150,
     "tv": [
-     "Sky",
+     "Sky Sport 251",
      "DAZN",
      "Sky Sport 1",
-     "Sky Sport Calcio"
+     "Sky Sport Calcio",
+     "DAZN Italia",
+     "SKY Go Italia",
+     "NOW TV"
     ]
    },
    {
@@ -5648,13 +5601,15 @@
     ]
    },
    {
-    "t": "Serie A: Lazio-Roma",
+    "t": "Serie A: Lazio vs Roma",
     "c": "Calcio",
     "s": "Serie A",
     "i": 1797161400000,
     "d": 150,
     "tv": [
-     "DAZN"
+     "DAZN",
+     "DAZN Italia",
+     "DAZN1"
     ]
    },
    {
@@ -5729,16 +5684,6 @@
    },
    {
     "t": "Serie B: Cremonese-Carrarese",
-    "c": "Calcio",
-    "s": "Serie B",
-    "i": 1797170400000,
-    "d": 150,
-    "tv": [
-     "DAZN"
-    ]
-   },
-   {
-    "t": "Serie B: Sudtirol-Hellas Verona",
     "c": "Calcio",
     "s": "Serie B",
     "i": 1797170400000,
@@ -5881,6 +5826,61 @@
     "d": 150,
     "tv": [
      "DAZN"
+    ]
+   },
+   {
+    "t": "Serie B: Cesena vs Palermo",
+    "c": "Calcio",
+    "s": "Serie B",
+    "i": 1797192000000,
+    "d": 150,
+    "tv": [
+     "LAB Channel",
+     "DAZN Italia"
+    ]
+   },
+   {
+    "t": "Serie B: Südtirol vs Verona",
+    "c": "Calcio",
+    "s": "Serie B",
+    "i": 1797199200000,
+    "d": 150,
+    "tv": [
+     "LAB Channel",
+     "DAZN",
+     "DAZN Italia"
+    ]
+   },
+   {
+    "t": "NBA: Orlando Magic-Philadelphia 76ers",
+    "c": "Basket",
+    "s": "NBA",
+    "i": 1797206400000,
+    "d": 150,
+    "tv": [
+     "Sky Sport Basket"
+    ]
+   },
+   {
+    "t": "Serie A: Atalanta-Genoa",
+    "c": "Calcio",
+    "s": "Serie A",
+    "i": 1797269400000,
+    "d": 150,
+    "tv": [
+     "DAZN"
+    ]
+   },
+   {
+    "t": "Serie A: Juventus-Monza",
+    "c": "Calcio",
+    "s": "Serie A",
+    "i": 1797277500000,
+    "d": 150,
+    "tv": [
+     "Sky",
+     "DAZN",
+     "Sky Sport 1"
     ]
    }
   ]
