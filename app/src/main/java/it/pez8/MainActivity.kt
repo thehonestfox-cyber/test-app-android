@@ -2,6 +2,7 @@ package it.pez8
 
 import android.app.PictureInPictureParams
 import android.content.ClipData
+import androidx.appcompat.app.AlertDialog
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.DialogInterface
@@ -10,11 +11,15 @@ import android.content.pm.PackageManager
 import android.content.Intent
 import android.content.res.ColorStateList
 import android.content.res.Configuration
+import android.content.res.Resources
+import android.content.ContextWrapper
 import android.net.Uri
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Paint
 import android.graphics.Rect
+import android.graphics.SweepGradient
 import android.graphics.Typeface
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.Drawable
@@ -32,6 +37,7 @@ import android.util.TypedValue
 import android.view.GestureDetector
 import android.view.Gravity
 import android.view.KeyEvent
+import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
@@ -43,6 +49,7 @@ import android.widget.HorizontalScrollView
 import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.PopupMenu
+import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -138,6 +145,8 @@ import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 import java.util.Locale
 import com.google.android.material.R as MR
+import com.madrapps.pikolo.HSLColorPicker
+import com.madrapps.pikolo.listeners.OnColorSelectionListener
 
 /** Punti di focus di una riga dell'admin, da sinistra a destra (serve per navigare bene col telecomando). */
 private class FocusRow(val items: List<View>)
@@ -173,8 +182,6 @@ class MainActivity : AppCompatActivity() {
             CompletaSource("auto:all", "Tutti i canali italiani", "Unione di tutte le playlist e tutti i server", R.drawable.ic_tv)
         class UserPlaylist(val entry: PlaylistEntry, sub: String) :
             CompletaSource("pl:${entry.url}", entry.name, sub, R.drawable.ic_sec_library)
-        class Vegeta(sub: String) :
-            CompletaSource("auto:vegeta", "Vegeta TV (tutti i server)", sub, R.drawable.ic_sec_library)
         class Mandra(sub: String) :
             CompletaSource("auto:mandra", "MandraKodi", sub, R.drawable.ic_tv)
         class VegetaServer(val server: VegetaPlaylists.ServerInfo, sub: String) :
@@ -205,9 +212,14 @@ class MainActivity : AppCompatActivity() {
     private lateinit var homeCards: LinearLayout
     private var lastSystemInsets: androidx.core.graphics.Insets = androidx.core.graphics.Insets.NONE
     private val eventsSectionId = "mvv6mq10" // ID della sezione Eventi condivisa (Serie A/B/C)
-    private enum class EventCountry(val label: String, val subtitle: String) {
-        ITALY("Italia", "Serie A · Serie B · Serie C"),
-        SPAIN("Spagna", LiveFixtures.LALIGA_TITLE)
+    private enum class EventCountry(
+        val label: String,
+        val subtitle: String,
+        val flagRes: Int,
+        val gradientRes: Int = flagRes
+    ) {
+        ITALY("Italia", "Serie A · Serie B · Serie C", R.drawable.ic_flag_italy),
+        SPAIN("Spagna", LiveFixtures.LALIGA_TITLE, R.drawable.ic_flag_spain, R.drawable.bg_flag_spain_bands)
     }
     private lateinit var eventsHubView: View
     private var eventCountry: EventCountry? = null
@@ -232,6 +244,11 @@ class MainActivity : AppCompatActivity() {
     private lateinit var errorText: TextView
     private lateinit var nowLogo: ImageView
     private lateinit var listStatus: TextView
+    private lateinit var serverDivider: View
+    private lateinit var serverActions: LinearLayout
+    private lateinit var serverPlay: MaterialButton
+    private lateinit var serverSearch: ImageButton
+    private lateinit var serverGroups: ImageButton
     private lateinit var chipBar: FrameLayout
     private lateinit var chipScroll: HorizontalScrollView
     private lateinit var chipGroup: com.google.android.material.button.MaterialButtonGroup
@@ -240,11 +257,20 @@ class MainActivity : AppCompatActivity() {
     private var chipsKey: List<String>? = null
     private lateinit var channelList: RecyclerView
     private lateinit var liveScroll: ScrollView
+    private lateinit var liveContent: LinearLayout
+    private lateinit var countryLivePage: View
+    private lateinit var countryLiveList: LinearLayout
+    private lateinit var countryLiveScroll: SettingsScrollView
+    private lateinit var countryLiveAppBar: AppBarLayout
+    private lateinit var countryLiveTitle: CollapsingToolbarLayout
+    private lateinit var countryLiveFlag: ImageView
+    private val countryBackdrops = mutableMapOf<EventCountry, Drawable>()
     private lateinit var liveBar: MaterialToolbar
     private lateinit var liveOutline: View
     private lateinit var liveStatus: TextView
     private lateinit var liveBackdrop: Drawable
     private lateinit var channelBackdrop: Drawable
+    private lateinit var serverBackdrop: Drawable
     private lateinit var liveBox: LinearLayout
     private val liveCards = mutableListOf<Pair<MaterialCardView, String>>()
     private lateinit var searchField: TextInputLayout
@@ -281,6 +307,17 @@ class MainActivity : AppCompatActivity() {
     private var lastLand: Boolean? = null
 
     // ---------- Avvio ----------
+
+    override fun attachBaseContext(newBase: Context) {
+        val basePrefs = newBase.getSharedPreferences("iptv", Context.MODE_PRIVATE)
+        if (basePrefs.getBoolean("custom_accent", false) && basePrefs.getString("accent_key", null) == "custom") {
+            val color = basePrefs.getInt("custom_accent_color", Color.BLACK)
+            val ink = basePrefs.getInt("custom_accent_on_color", Color.WHITE)
+            super.attachBaseContext(AccentContextWrapper(newBase, color, ink))
+        } else {
+            super.attachBaseContext(newBase)
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         AppCompatDelegate.setDefaultNightMode(themeMode())
@@ -335,7 +372,9 @@ class MainActivity : AppCompatActivity() {
                     fullscreen -> setFullscreen(false)
                     eventDetailView != null && currentView === eventDetailView -> closeEventDetail()
                     ::adminView.isInitialized && currentView === adminView -> adminBack()
-                    ::userView.isInitialized && currentView === userView -> leaveUser()
+                    ::userView.isInitialized && currentView === userView -> {
+                        if (isServerScreen() && searchField.visibility == View.VISIBLE) hideServerSearch() else leaveUser()
+                    }
                     ::homeView.isInitialized && currentView !== homeView -> goHome()
                     else -> finish()
                 }
@@ -345,6 +384,7 @@ class MainActivity : AppCompatActivity() {
         SportsDb.init(applicationContext)
         LiveFixtures.init(applicationContext)
         setupPlayer()
+        if (pipSupported()) runCatching { setPictureInPictureParams(pipParams()) }
         buildHome()
         buildCompletaHub()
         buildEventsHub()
@@ -406,8 +446,10 @@ class MainActivity : AppCompatActivity() {
 
     private fun fadedNavBarOn() = prefs.getBoolean("faded_nav_bar", true)
     private fun bgGradientOn() = prefs.getBoolean("bg_gradient", true)
-    private fun customAccentOn() = prefs.getBoolean("custom_accent", false)
-    private fun customAccentKey(): String = prefs.getString("accent_key", "blue") ?: "blue"
+    private fun isCurrentHub(): Boolean = !fullscreen && (
+        (::eventsHubView.isInitialized && currentView === eventsHubView) ||
+            (::completaHubView.isInitialized && currentView === completaHubView)
+    )
 
     // Allinea gli inset di sistema: nella Home lo sfondo con sfumatura arriva fino in cima dietro l'orologio/status bar
     // (esattamente come in Echo Expressive), mentre il contenuto interno rispetta status bar e navigation bar.
@@ -415,7 +457,7 @@ class MainActivity : AppCompatActivity() {
         if (!::root.isInitialized) return
         val b = lastSystemInsets
         val onHome = !fullscreen && ::homeView.isInitialized && currentView === homeView
-        val onEventsHub = !fullscreen && ::eventsHubView.isInitialized && currentView === eventsHubView
+        val onHub = isCurrentHub()
         val onEventDetail = !fullscreen && eventDetailView != null && currentView === eventDetailView
         val onUser = !fullscreen && ::userView.isInitialized && currentView === userView
         when {
@@ -431,9 +473,9 @@ class MainActivity : AppCompatActivity() {
                     updateHomeContentPadding(homeContent)
                 }
             }
-            onEventsHub -> {
+            onHub -> {
                 root.setPadding(0, 0, 0, 0)
-                eventsHubView.setPadding(b.left, b.top, b.right, b.bottom)
+                currentView?.setPadding(b.left, b.top, b.right, b.bottom)
             }
             onEventDetail -> {
                 root.setPadding(0, 0, 0, 0)
@@ -458,26 +500,20 @@ class MainActivity : AppCompatActivity() {
         val night = nightNow() == Configuration.UI_MODE_NIGHT_YES
         val bg = if (fullscreen) Color.BLACK else c(android.R.attr.colorBackground)
         val onHome = !fullscreen && ::homeView.isInitialized && currentView === homeView
-        val onEventsHub = !fullscreen && ::eventsHubView.isInitialized && currentView === eventsHubView
+        val onHub = isCurrentHub()
         val onEventDetail = !fullscreen && eventDetailView != null && currentView === eventDetailView
         val onUser = !fullscreen && ::userView.isInitialized && currentView === userView
         val statusBg = when {
             fullscreen -> Color.BLACK
-            onHome || onEventsHub || onEventDetail || onUser -> Color.TRANSPARENT
+            onHome || onHub || onEventDetail || onUser -> Color.TRANSPARENT
             ::adminView.isInitialized && currentView === adminView -> bg
             else -> c(MR.attr.colorSurfaceContainerLowest)
         }
         window.setBackgroundDrawable(ColorDrawable(bg))
         if (::root.isInitialized) root.setBackgroundColor(bg)
-        if (::userView.isInitialized) {
-            userView.background = if (!fullscreen && bgGradientOn()) {
-                EchoHomeGradient.create(this@MainActivity, bg, getColor(R.color.pez_home_glow))
-            } else {
-                ColorDrawable(bg)
-            }
-        }
+        if (onUser || (fullscreen && ::userView.isInitialized)) updateUserBackdrop()
         window.statusBarColor = statusBg
-        window.navigationBarColor = if (!fullscreen && (onHome || onEventsHub || onEventDetail || onUser || fadedNavBarOn())) Color.TRANSPARENT else bg
+        window.navigationBarColor = if (!fullscreen && (onHome || onHub || onEventDetail || onUser || fadedNavBarOn())) Color.TRANSPARENT else bg
         applyCurrentInsets()
         if (Build.VERSION.SDK_INT >= 29) {
             window.isStatusBarContrastEnforced = false
@@ -563,18 +599,15 @@ class MainActivity : AppCompatActivity() {
     // Nero AMOLED (nel tema scuro)
     private fun pitchBlackOn() = prefs.getBoolean("pitch_black", false)
 
+    private fun customAccentOn() = prefs.getBoolean("custom_accent", false)
+
+    private fun customAccent(): CustomAccent {
+        val key = prefs.getString("accent_key", null)
+        return CustomAccent.entries.firstOrNull { it.key == key } ?: CustomAccent.PEARL
+    }
+
     private fun applyColorOverlays() {
-        if (customAccentOn()) {
-            val styleRes = when (customAccentKey()) {
-                "lavender" -> R.style.PezAccentLavender
-                "emerald" -> R.style.PezAccentEmerald
-                "amber" -> R.style.PezAccentAmber
-                "rose" -> R.style.PezAccentRose
-                "teal" -> R.style.PezAccentTeal
-                else -> R.style.PezAccentBlue
-            }
-            theme.applyStyle(styleRes, true)
-        }
+        if (customAccentOn()) theme.applyStyle(R.style.PezAccentCustom, true)
         if (pitchBlackOn() && nightNow() == Configuration.UI_MODE_NIGHT_YES) {
             theme.applyStyle(R.style.PezPitchBlack, true)
         }
@@ -645,7 +678,6 @@ class MainActivity : AppCompatActivity() {
     private fun show(v: View, dir: NavDir = NavDir.NONE) {
         val outgoing = currentView
         currentView = v
-        updatePip()
         syncSystemBarsChrome()
         val animateUserSurface = dir != NavDir.NONE && (outgoing === userView || (v === userView && currentChannel == null))
         screenTransition.transition(
@@ -759,7 +791,8 @@ class MainActivity : AppCompatActivity() {
         val headerGap = resources.getDimensionPixelSize(R.dimen.echo_home_header_gap)
         val header = layoutInflater.inflate(R.layout.item_main_header, null)
         header.findViewById<MaterialCardView>(R.id.homeSettingsCard).apply {
-            useGrayCardFocus()
+            // Echo usa il ripple nativo della card; l’ingranaggio è un vettore statico.
+            useGrayCardFocus(keepNativeRipple = true)
             setOnClickListener { showMenu() }
         }
 
@@ -777,7 +810,11 @@ class MainActivity : AppCompatActivity() {
             addView(header, LinearLayout.LayoutParams(MATCH, WRAP).apply {
                 setMargins(-gutter, 0, -gutter, headerGap)
             })
-            addView(cards, LinearLayout.LayoutParams(MATCH, WRAP, 1f))
+            addView(cards, LinearLayout.LayoutParams(MATCH, WRAP, 1f).apply {
+                val extraGutter = dp(24) - gutter
+                marginStart = extraGutter
+                marginEnd = extraGutter
+            })
         }
         homeContent = content
 
@@ -971,21 +1008,11 @@ class MainActivity : AppCompatActivity() {
             out.add(CompletaSource.UserPlaylist(entry, sub))
         }
         if (vegetaOn) {
-            val vServers = VegetaPlaylists.cachedServers(cacheDir)
-            val vChCount = VegetaPlaylists.cached(cacheDir).size
-            val activeCount = vServers.count { it.working }
-            val vSub = if (vServers.isNotEmpty() && vChCount > 0) {
-                "$activeCount/${vServers.size} server · $vChCount canali italiani"
-            } else {
-                "Tutti i server Vegeta TV · solo canali italiani"
-            }
-            out.add(CompletaSource.Vegeta(vSub))
-            // Aggiunge anche ogni singolo server di Vegeta TV come voce sfogliabile
-            vServers.forEach { srv ->
-                val flagLabel = srv.flags.ifBlank { "\uD83C\uDDEE\uD83C\uDDF9" }
-                val countLabel = if (srv.channelCount > 0) " · ${srv.channelCount} canali IT" else ""
+            // L'elenco pubblico contiene anche i server non italiani; aprirne uno carica i suoi gruppi originali.
+            VegetaPlaylists.cachedServers(cacheDir).forEach { srv ->
+                val flags = srv.flags.ifBlank { "Gruppi della playlist" }
                 val connLabel = formatConnBadge(srv.activeCons, srv.maxCons)
-                out.add(CompletaSource.VegetaServer(srv, "$flagLabel$countLabel$connLabel"))
+                out.add(CompletaSource.VegetaServer(srv, "$flags$connLabel"))
             }
         }
         if (mandraOn) {
@@ -997,66 +1024,30 @@ class MainActivity : AppCompatActivity() {
     private fun openCompleta() {
         val sources = activeCompletaSources()
         when {
-            sources.size >= 2 -> showCompletaHub()
+            sources.size >= 2 || vegetaAutoOn() -> showCompletaHub()
             sources.size == 1 -> showUser(null, source = sources[0], fromHub = false)
             else -> showUser(null, source = null, fromHub = false)
         }
     }
 
-    private fun buildCompletaHub() {
-        val bar = MaterialToolbar(this).apply {
-            title = "Completa"
-            setBackgroundColor(Color.TRANSPARENT)
-            setNavigationIcon(R.drawable.echo_ic_back)
-            setNavigationIconTint(c(MR.attr.colorOnSurface))
-            setTitleTextColor(c(MR.attr.colorOnSurface))
-            setNavigationOnClickListener { goHome() }
-            useEchoBackFeedback()
+    private fun buildHubPage(title: String, iconRes: Int): View {
+        val page = layoutInflater.inflate(R.layout.view_settings_page, null, false)
+        val hero = page.findViewById<ImageView>(R.id.settingsHeroIcon).apply {
+            setImageResource(iconRes)
         }
-
-        val list = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-        }
-        completaHubList = list
-
-        val heading = tv("Le tue playlist", 20f, c(MR.attr.colorOnSurface), true).apply {
-            setPadding(dp(4), 0, dp(4), dp(14))
-        }
-
-        // Riquadro arrotondato che racchiude l'intestazione e i pulsanti grandi (1 per riga)
-        val containerCard = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            background = GradientDrawable().apply {
-                cornerRadius = dp(28).toFloat()
-                setColor(c(MR.attr.colorSurfaceContainer))
-            }
-            clipToOutline = true
-            setPadding(dp(16), dp(20), dp(16), dp(20))
-            addView(heading, LinearLayout.LayoutParams(MATCH, WRAP))
-            addView(list, LinearLayout.LayoutParams(MATCH, WRAP))
-        }
-
-        val pageContent = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(16), dp(8), dp(16), dp(24))
-            addView(containerCard, LinearLayout.LayoutParams(MATCH, WRAP))
-        }
-
-        val scroll = ScrollView(this).apply {
-            scrollbar()
-            isFillViewport = true
-            addView(pageContent)
-        }
-
-        completaHubView = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setBackgroundColor(c(android.R.attr.colorBackground))
-            addView(bar, LinearLayout.LayoutParams(MATCH, WRAP))
-            addView(scroll, lp(0, 1f))
-        }
+        page.findViewById<CollapsingToolbarLayout>(R.id.settingsCollapsingToolbar).title = title
+        bindCollapsingHeader(page, hero) { goHome() }
+        page.background = EchoHomeGradient.create(this, c(android.R.attr.colorBackground), getColor(R.color.pez_home_glow))
+        page.findViewById<LinearLayout>(R.id.settingsList).setPadding(dp(24), dp(24), dp(24), dp(24))
+        return page
     }
 
-    private fun populateCompletaHub(sources: List<CompletaSource>) {
+    private fun buildCompletaHub() {
+        completaHubView = buildHubPage("Completa", R.drawable.ic_tv)
+        completaHubList = completaHubView.findViewById(R.id.settingsList)
+    }
+
+    private fun populateCompletaHub(sources: List<CompletaSource>, loadingServers: Boolean = false) {
         completaHubList.removeAllViews()
         val night = nightNow() == Configuration.UI_MODE_NIGHT_YES
         val palette = if (night) listOf(
@@ -1098,22 +1089,29 @@ class MainActivity : AppCompatActivity() {
             completaHubList.addView(
                 btn,
                 LinearLayout.LayoutParams(MATCH, WRAP).apply {
-                    if (idx > 0) topMargin = dp(12)
+                    if (idx > 0) topMargin = dp(8)
                 }
             )
+        }
+        if (vegetaAutoOn() && sources.none { it is CompletaSource.VegetaServer }) {
+            completaHubList.addView(tv(
+                if (loadingServers) "Caricamento dei server Vegeta TV…" else "Elenco server Vegeta TV non disponibile.",
+                14f, c(MR.attr.colorOnSurfaceVariant)
+            ).apply { setPadding(dp(4), dp(12), dp(4), dp(4)) })
         }
     }
 
     private fun showCompletaHub(dir: NavDir = NavDir.FORWARD) {
         val sources = activeCompletaSources()
-        if (sources.size < 2) {
+        if (sources.size < 2 && !vegetaAutoOn()) {
             if (sources.size == 1) showUser(null, source = sources[0], fromHub = false, dir = dir)
             else showUser(null, source = null, fromHub = false, dir = dir)
             return
         }
-        populateCompletaHub(sources)
+        val refreshServers = vegetaAutoOn() && !VegetaPlaylists.isFresh()
+        populateCompletaHub(sources, loadingServers = refreshServers)
         show(completaHubView, dir)
-        if (vegetaAutoOn() && VegetaPlaylists.cachedServers(cacheDir).isEmpty() && !VegetaPlaylists.isFresh()) {
+        if (refreshServers) {
             bg {
                 try { VegetaPlaylists.refresh(cacheDir) } catch (_: Exception) {}
                 uiSafe {
@@ -1126,42 +1124,24 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun buildEventsHub() {
-        val bg = c(android.R.attr.colorBackground)
         val on = c(MR.attr.colorOnSurface)
         val sub = c(MR.attr.colorOnSurfaceVariant)
-        val bar = MaterialToolbar(this).apply {
-            title = "Eventi"
-            setBackgroundColor(Color.TRANSPARENT)
-            setNavigationIcon(R.drawable.echo_ic_back)
-            setNavigationIconTint(on)
-            setTitleTextColor(on)
-            setNavigationOnClickListener { goHome() }
-            useEchoBackFeedback()
-        }
-        val rows = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(16), dp(8), dp(16), dp(24))
+        val page = buildHubPage("Eventi", R.drawable.ic_sec_library)
+        page.findViewById<LinearLayout>(R.id.settingsList).apply {
             EventCountry.entries.forEachIndexed { index, country ->
                 val tile = ExploreBannerTile(
-                    this@MainActivity, R.drawable.ic_sec_globe, country.label, country.subtitle,
-                    getColor(R.color.echo_settings_row), getColor(R.color.echo_settings_surface), on, sub, on, sub
+                    this@MainActivity, country.flagRes, country.label, country.subtitle,
+                    fillColor = getColor(R.color.echo_settings_row),
+                    badgeColor = getColor(R.color.echo_settings_surface),
+                    textColor = on, subColor = sub, iconColor = null, chevronColor = sub,
+                    showSubtitle = false
                 ) { showUser(eventsSectionId, country = country) }
                 addView(tile, LinearLayout.LayoutParams(MATCH, WRAP).apply {
-                    if (index > 0) topMargin = dp(12)
+                    if (index > 0) topMargin = dp(8)
                 })
             }
         }
-        val scroll = ScrollView(this).apply {
-            scrollbar()
-            isFillViewport = true
-            addView(rows)
-        }
-        eventsHubView = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            background = EchoHomeGradient.create(this@MainActivity, bg, getColor(R.color.pez_home_glow))
-            addView(bar, LinearLayout.LayoutParams(MATCH, WRAP))
-            addView(scroll, lp(0, 1f))
-        }
+        eventsHubView = page
     }
 
     // ---------- Menu (pulsante in alto a destra della home) ----------
@@ -1330,7 +1310,7 @@ class MainActivity : AppCompatActivity() {
             stopUserSession()
             eventCountry = null
             show(eventsHubView, NavDir.BACK)
-        } else if (userSection == null && fromCompletaHub && activeCompletaSources().size >= 2) {
+        } else if (userSection == null && fromCompletaHub && (vegetaAutoOn() || activeCompletaSources().size >= 2)) {
             stopUserSession()
             completaSource = null
             fromCompletaHub = false
@@ -2117,7 +2097,6 @@ class MainActivity : AppCompatActivity() {
         // mostra Pausa solo se l'utente ha davvero messo in pausa o lo stream è fermo!
         val showAsPlaying = isPlaying || (currentUrl.isNotEmpty() && isActivePlayWanted() && isActiveBuffering())
         setPlayIcon(showAsPlaying)
-        updatePip()
         if (isPlaying) {
             ui.removeCallbacks(bufferingWatchdog)
             ui.removeCallbacks(stutterMarkRun)
@@ -2316,7 +2295,9 @@ class MainActivity : AppCompatActivity() {
         playBtn = iconBtn(R.drawable.ic_play, white, dp(14), 0x80000000.toInt()) { togglePlay() }
         playShown = null
         fsBtn = iconBtn(R.drawable.ic_fullscreen, white, dp(8), null) { setFullscreen(!fullscreen) }
-        pipBtn = iconBtn(R.drawable.ic_pip, white, dp(8), null) { enterPip() }
+        pipBtn = iconBtn(R.drawable.ic_pip, white, dp(8), null) { enterPip(fromButton = true) }.apply {
+            contentDescription = "Picture in picture"
+        }
         if (!pipSupported()) pipBtn.visibility = View.GONE
         fun pillBtn(label: String, onClick: () -> Unit): TextView = tv(label, 11f, white, true).apply {
             includeFontPadding = false
@@ -3059,42 +3040,34 @@ class MainActivity : AppCompatActivity() {
 
     private fun pipSupported() = packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)
 
-    private fun pipParams(): PictureInPictureParams {
-        val b = PictureInPictureParams.Builder().setAspectRatio(Rational(16, 9))
-        // Android 12+: usa playWhenReady (non isPlaying!) così un micro-buffering non aggiorna
-        // continuamente setPictureInPictureParams in loop facendo lampeggiare il tasto Play/Pause in PiP!
-        if (Build.VERSION.SDK_INT >= 31) {
-            b.setAutoEnterEnabled(pipSupported() && ::userView.isInitialized && currentView === userView && currentUrl.isNotEmpty() && isActivePlayWanted())
-        }
-        return b.build()
+    private fun pipParams(): PictureInPictureParams = PictureInPictureParams.Builder().apply {
+        setAspectRatio(Rational(16, 9))
+        // Non lasciare la Activity armata per una transizione di sistema da una pagina di navigazione.
+        if (Build.VERSION.SDK_INT >= 31) setAutoEnterEnabled(false)
+    }.build()
+
+    private fun enterPip(fromButton: Boolean) {
+        if (!pipSupported() || inPip || isInPictureInPictureMode || isFinishing || isDestroyed) return
+        val playerVisible = ::userView.isInitialized && currentView === userView &&
+            ::playerView.isInitialized && playerView.isAttachedToWindow && playerView.isShown &&
+            playerView.width > 0 && playerView.height > 0
+        if (!PipEntryPolicy.allowsEntry(
+                fromButton = fromButton,
+                playerVisible = playerVisible,
+                hasStream = currentChannel != null && currentUrl.isNotBlank(),
+                playbackState = player.playbackState,
+                isPlaying = isActivePlaying(),
+                playWhenReady = isActivePlayWanted(),
+                hasPlayedCurrentStream = wasPlayingCurrentUrl
+            )) return
+        val entered = runCatching { enterPictureInPictureMode(pipParams()) }.getOrDefault(false)
+        if (fromButton && !entered) toast("Picture in picture non disponibile")
     }
 
-    private var lastPipAutoEnter: Boolean? = null
-
-    private fun updatePip() {
-        if (!pipSupported()) return
-        val wantAuto = ::userView.isInitialized && currentView === userView && currentUrl.isNotEmpty() && isActivePlayWanted()
-        if (inPip || lastPipAutoEnter == wantAuto) return
-        lastPipAutoEnter = wantAuto
-        try {
-            setPictureInPictureParams(pipParams())
-        } catch (_: Exception) {
-        }
-    }
-
-    private fun enterPip() {
-        if (!pipSupported() || currentView !== userView) return
-        try {
-            enterPictureInPictureMode(pipParams())
-        } catch (_: Exception) {
-            toast("Picture in picture non disponibile")
-        }
-    }
-
-    // Android 8-11: si entra in PiP quando l'utente esce dall'app (tasto home)
+    // Android lo invoca quando l'utente lascia l'Activity, non durante le navigazioni interne a PEZ8.
     override fun onUserLeaveHint() {
         super.onUserLeaveHint()
-        if (Build.VERSION.SDK_INT < 31 && currentView === userView && isActivePlaying()) enterPip()
+        enterPip(fromButton = false)
     }
 
     override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: Configuration) {
@@ -3128,6 +3101,105 @@ class MainActivity : AppCompatActivity() {
         scaleType = ImageView.ScaleType.FIT_CENTER
         setPadding(dp(6), dp(4), dp(6), dp(4))
         background = logoBackground(this@MainActivity, 8)
+    }
+
+    private fun isServerScreen(): Boolean = completaSource is CompletaSource.VegetaServer
+
+    private fun buildServerActions(): LinearLayout {
+        val on = c(MR.attr.colorOnSurface)
+        val onAccent = c(MR.attr.colorOnPrimary)
+        serverPlay = MaterialButton(this).apply {
+            text = "Riproduci"
+            setAllCaps(false)
+            textSize = 14f
+            setTextColor(onAccent)
+            setIconResource(R.drawable.ic_play)
+            iconTint = ColorStateList.valueOf(onAccent)
+            iconPadding = dp(8)
+            iconGravity = MaterialButton.ICON_GRAVITY_TEXT_START
+            cornerRadius = dp(24)
+            backgroundTintList = ColorStateList.valueOf(c(androidx.appcompat.R.attr.colorPrimary))
+            setInsetTop(0)
+            setInsetBottom(0)
+            useMenuFocus()
+            setOnClickListener { channelAdapter.firstChannel()?.let(::onChannelTap) }
+        }
+        serverSearch = iconBtn(R.drawable.ic_search, on, dp(10), c(MR.attr.colorSurfaceContainerHigh)) {
+            if (searchField.visibility == View.VISIBLE) hideServerSearch()
+            else {
+                searchField.visibility = View.VISIBLE
+                searchField.editText?.let { input ->
+                    input.requestFocus()
+                    input.post { WindowInsetsControllerCompat(window, root).show(WindowInsetsCompat.Type.ime()) }
+                }
+            }
+        }.apply { contentDescription = "Cerca canale" }
+        serverGroups = iconBtn(R.drawable.ic_filter_groups, on, dp(10), null) { showServerGroups() }.apply {
+            contentDescription = "Gruppi del server"
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setStroke(dp(1), c(MR.attr.colorOutline))
+                setColor(c(android.R.attr.colorBackground))
+            }
+        }
+        return LinearLayout(this).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(24), dp(8), dp(24), dp(12))
+            addView(serverPlay, LinearLayout.LayoutParams(WRAP, dp(44)))
+            addView(View(context), LinearLayout.LayoutParams(0, 0, 1f))
+            addView(serverSearch, LinearLayout.LayoutParams(dp(40), dp(40)))
+            addView(serverGroups, LinearLayout.LayoutParams(dp(40), dp(40)).apply { marginStart = dp(8) })
+            visibility = View.GONE
+        }
+    }
+
+    private fun hideServerSearch() {
+        WindowInsetsControllerCompat(window, root).hide(WindowInsetsCompat.Type.ime())
+        searchField.editText?.setText("")
+        searchField.visibility = View.GONE
+        serverSearch.requestFocus()
+    }
+
+    private fun showServerGroups() {
+        val groups = listOf<String?>(null) + categories
+        val labels = groups.map { it ?: "Tutti i gruppi" }.toTypedArray()
+        MaterialAlertDialogBuilder(this)
+            .setTitle("Gruppi del server")
+            .setSingleChoiceItems(labels, groups.indexOf(selectedCategory)) { dialog, index ->
+                selectCategory(groups[index])
+                channelList.scrollToPosition(0)
+                dialog.dismiss()
+            }
+            .setNegativeButton("Annulla", null)
+            .show()
+    }
+
+    private fun showServerChannelActions(ch: Channel) {
+        MaterialAlertDialogBuilder(this)
+            .setTitle(ch.name)
+            .setItems(arrayOf("Riproduci", "Riproduci a schermo intero")) { _, selected ->
+                if (selected == 0) onChannelTap(ch)
+                else {
+                    if (currentChannel?.url != ch.url) playChannel(ch)
+                    setFullscreen(true)
+                }
+            }
+            .setNegativeButton("Annulla", null)
+            .show()
+    }
+
+    private fun configureServerPresentation(server: Boolean) {
+        serverDivider.visibility = if (server) View.VISIBLE else View.GONE
+        serverActions.visibility = if (server) View.VISIBLE else View.GONE
+        serverPlay.isEnabled = false
+        serverSearch.isEnabled = false
+        serverGroups.isEnabled = false
+        listStatus.textSize = if (server) 14f else 13f
+        listStatus.setPadding(dp(if (server) 24 else 16), dp(if (server) 16 else 8), dp(if (server) 24 else 16), dp(4))
+        searchField.setPadding(dp(if (server) 24 else 16), dp(4), dp(if (server) 24 else 16), 0)
+        val listGutter = if (server) 0 else dp(16)
+        channelList.setPadding(listGutter, 0, listGutter, dp(16))
+        channelAdapter.setServerRows(if (server) ::showServerChannelActions else null)
     }
 
     private fun buildUser() {
@@ -3213,21 +3285,20 @@ class MainActivity : AppCompatActivity() {
             accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
             visibility = View.GONE
         }
+        liveContent = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(liveStatus, LinearLayout.LayoutParams(MATCH, WRAP))
+            addView(liveBox, LinearLayout.LayoutParams(MATCH, WRAP))
+        }
         liveScroll = ScrollView(this).apply {
             scrollbar()
             isFillViewport = true
-            background = GradientDrawable().apply {
-                cornerRadius = dp(16).toFloat()
-                setColor(getColor(R.color.echo_events_panel))
-            }
+            background = livePanelBackground()
             clipToOutline = true
             visibility = View.GONE
-            addView(LinearLayout(context).apply {
-                orientation = LinearLayout.VERTICAL
-                addView(liveStatus, LinearLayout.LayoutParams(MATCH, WRAP))
-                addView(liveBox, LinearLayout.LayoutParams(MATCH, WRAP))
-            })
+            addView(liveContent, FrameLayout.LayoutParams(MATCH, WRAP))
         }
+        buildCountryLivePage()
         // Solo Indietro e il nome della sezione: nessun menu Cerca o Filtra.
         val liveBarBg = ColorDrawable(getColor(R.color.echo_events_panel)).apply { alpha = 0 }
         liveBar = MaterialToolbar(this).apply {
@@ -3253,6 +3324,12 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
+        serverDivider = View(this).apply {
+            setBackgroundColor(getColor(R.color.pez_menu_divider))
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            visibility = View.GONE
+        }
+        serverActions = buildServerActions()
         // Pannello con la lista dei canali (a sinistra in orizzontale, sotto in verticale)
         listPanel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -3260,11 +3337,14 @@ class MainActivity : AppCompatActivity() {
                 setMargins(dp(8), 0, dp(8), 0)
             })
             addView(liveOutline, lp(dp(1)))
+            addView(serverDivider, lp(dp(1)))
             addView(listStatus)
+            addView(serverActions, LinearLayout.LayoutParams(MATCH, WRAP))
             addView(chipBar, LinearLayout.LayoutParams(MATCH, WRAP))
             addView(searchField, LinearLayout.LayoutParams(MATCH, WRAP))
             addView(channelList, lp(0, 1f))
             addView(liveScroll, lp(0, 1f).apply { setMargins(dp(16), dp(12), dp(16), dp(4)) })
+            addView(countryLivePage, lp(0, 1f))
         }
         // Player + info sul canale (a destra in orizzontale, sopra in verticale)
         rightColumn = LinearLayout(this).apply {
@@ -3291,7 +3371,9 @@ class MainActivity : AppCompatActivity() {
         } else {
             ColorDrawable(bgColor)
         }
+        countryBackdrops.clear()
         channelBackdrop = userBackdrop(getColor(R.color.pez_home_glow))
+        serverBackdrop = userBackdrop(c(MR.attr.colorSecondary))
         liveBackdrop = userBackdrop(getColor(R.color.echo_events_glow))
         userView = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -3304,6 +3386,80 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun livePanelBackground() = GradientDrawable().apply {
+        cornerRadius = dp(16).toFloat()
+        setColor(getColor(R.color.echo_events_panel))
+    }
+
+    // Riusa il layout di Lettore per avere la stessa icona a scomparsa e lo stesso collasso del titolo.
+    private fun buildCountryLivePage() {
+        val page = layoutInflater.inflate(R.layout.view_settings_page, null, false)
+        page.background = null
+        page.visibility = View.GONE
+        countryLivePage = page
+        countryLiveAppBar = page.findViewById(R.id.settingsAppBar)
+        countryLiveTitle = page.findViewById(R.id.settingsCollapsingToolbar)
+        countryLiveFlag = page.findViewById<ImageView>(R.id.settingsHeroIcon).apply {
+            imageTintList = null
+            scaleType = ImageView.ScaleType.FIT_CENTER
+        }
+        countryLiveScroll = page.findViewById<SettingsScrollView>(R.id.settingsScroll).apply {
+            background = livePanelBackground()
+        }
+        countryLiveList = page.findViewById<LinearLayout>(R.id.settingsList).apply { setPadding(0, 0, 0, 0) }
+        bindCollapsingHeader(page, countryLiveFlag) { leaveUser() }
+    }
+
+    private fun bindCollapsingHeader(page: View, hero: ImageView, onBack: () -> Unit) {
+        page.findViewById<MaterialToolbar>(R.id.settingsToolbar).apply {
+            setNavigationOnClickListener { onBack() }
+            useEchoBackFeedback()
+        }
+        val outline = page.findViewById<View>(R.id.settingsAppBarOutline)
+        page.findViewById<AppBarLayout>(R.id.settingsAppBar).apply {
+            background = null
+            addOnOffsetChangedListener(AppBarLayout.OnOffsetChangedListener { bar, offset ->
+                val progress = (-offset.toFloat() / bar.totalScrollRange.coerceAtLeast(1)).coerceIn(0f, 1f)
+                hero.alpha = 1f - progress
+                outline.alpha = progress
+            })
+        }
+    }
+
+    private fun activeLiveScroll(): ViewGroup = if (eventCountry != null) countryLiveScroll else liveScroll
+
+    private fun showLiveLayout(live: Boolean, country: EventCountry?) {
+        liveScroll.visibility = if (live && country == null) View.VISIBLE else View.GONE
+        liveBar.visibility = liveScroll.visibility
+        liveOutline.visibility = liveBar.visibility
+        countryLivePage.visibility = if (country != null) View.VISIBLE else View.GONE
+        val parent = if (country != null) countryLiveList else liveScroll
+        if (liveContent.parent !== parent) {
+            (liveContent.parent as? ViewGroup)?.removeView(liveContent)
+            parent.addView(liveContent)
+        }
+        activeLiveScroll().scrollTo(0, 0)
+        if (country != null) {
+            countryLiveTitle.title = country.label
+            countryLiveFlag.setImageResource(country.flagRes)
+            countryLiveAppBar.setExpanded(true, false)
+        }
+    }
+
+    private fun updateUserBackdrop() {
+        val country = eventCountry
+        val bg = c(android.R.attr.colorBackground)
+        userView.background = when {
+            fullscreen -> ColorDrawable(Color.BLACK)
+            country != null && bgGradientOn() -> countryBackdrops.getOrPut(country) {
+                EchoHomeGradient.createFlag(this, bg, country.gradientRes)
+            }
+            userLive -> liveBackdrop
+            isServerScreen() -> serverBackdrop
+            else -> channelBackdrop
+        }
+    }
+
     /** Verticale: player sopra e canali sotto. Orizzontale: canali a sinistra e player a destra. */
     private fun applyUserLayout() {
         val land = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
@@ -3312,8 +3468,9 @@ class MainActivity : AppCompatActivity() {
             if (!playerOnly && !userLive && userSection == null) View.VISIBLE else View.GONE
         listPanel.visibility = if (playerOnly) View.GONE else View.VISIBLE
         infoRow.visibility = if (playerOnly || userLive) View.GONE else View.VISIBLE
-        // Sezione live: il player compare solo a schermo intero (o in PiP)
-        rightColumn.visibility = if (userLive && !playerOnly) View.GONE else View.VISIBLE
+        // Eventi: player solo a schermo intero. Nei server compare dopo la scelta di un canale.
+        val showPlayer = playerOnly || (!userLive && (!isServerScreen() || currentChannel != null))
+        rightColumn.visibility = if (showPlayer) View.VISIBLE else View.GONE
         playerBox.ratio = !playerOnly
         playerBox.maxH = if (land) (resources.displayMetrics.heightPixels * 0.7f).toInt() else Int.MAX_VALUE
         playerBox.layoutParams = LinearLayout.LayoutParams(MATCH, if (playerOnly) MATCH else WRAP)
@@ -3331,9 +3488,7 @@ class MainActivity : AppCompatActivity() {
 
     // Primo tocco: seleziona e riproduce. Per gli eventi terminati apre la copertina con il titolo.
     private fun onChannelTap(ch: Channel) {
-        val spainDetails = eventCountry == EventCountry.SPAIN &&
-            (ch.url.isEmpty() || ch.start > System.currentTimeMillis())
-        if (userLive && (spainDetails || isEventFinished(ch))) {
+        if (userLive && EventPlayback.opensDetails(ch, eventCountry == EventCountry.SPAIN)) {
             showEventDetail(ch, NavDir.FORWARD)
             return
         }
@@ -3378,16 +3533,15 @@ class MainActivity : AppCompatActivity() {
         loadGen++
         currentChannel = keepPlaying
         nowTitle.text = if (live) "Scegli un evento" else "Scegli un canale"
-        chipBar.visibility = if (live) View.GONE else View.VISIBLE
-        searchField.visibility = if (live) View.GONE else View.VISIBLE
+        val server = isServerScreen()
+        configureServerPresentation(server)
+        chipBar.visibility = if (live || server) View.GONE else View.VISIBLE
+        searchField.visibility = if (live || server) View.GONE else View.VISIBLE
         channelList.visibility = if (live) View.GONE else View.VISIBLE
-        liveScroll.visibility = if (live) View.VISIBLE else View.GONE
-        liveBar.visibility = if (live) View.VISIBLE else View.GONE
-        liveOutline.visibility = liveBar.visibility
+        showLiveLayout(live, country)
         listStatus.visibility = if (live) View.GONE else View.VISIBLE
-        userView.background = if (live) liveBackdrop else channelBackdrop
+        updateUserBackdrop()
         setLiveStatus(null)
-        liveScroll.scrollTo(0, 0)
         liveBar.title = country?.label ?: sectionInfo?.name.orEmpty()
         userTopBar.title = source?.name ?: "Completa"
         liveBuildGen++   // ferma le card ancora in costruzione della sezione precedente
@@ -3398,6 +3552,7 @@ class MainActivity : AppCompatActivity() {
         setError("")
         nowLogo.visibility = View.GONE
         channelList.stopScroll()
+        if (server) channelList.scrollToPosition(0)
         setChannels(emptyList())   // via subito i canali dell'altra sezione
         channelAdapter.select(null)
         listStatus.text = ""
@@ -3521,7 +3676,7 @@ class MainActivity : AppCompatActivity() {
                 render()
             }
         }
-        loadPlaylistChannels { channels, _, _ ->
+        loadPlaylistChannels(includeForeign = true) { channels, _, _ ->
             if (gen == loadGen) {
                 playlist = channels
                 render()
@@ -3576,17 +3731,10 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    // Durata stimata di un evento sportivo per distinguere "LIVE" da "Terminato"
-    private fun eventEndMs(ch: Channel): Long =
-        if (ch.end > ch.start) ch.end else ch.start + 3 * 3_600_000L
-
-    private fun isEventFinished(ch: Channel, now: Long = System.currentTimeMillis()): Boolean =
-        ch.start > 0L && now >= eventEndMs(ch)
-
     // Tag in alto a sinistra: l’orario resta visibile anche quando l’evento è in corso.
     private fun paintTag(t: TextView, ch: Channel) {
         val start = ch.start
-        val end = eventEndMs(ch)
+        val end = EventPlayback.endMs(ch)
         val now = System.currentTimeMillis()
         val zone = ZoneId.systemDefault()
         val live = start <= 0L || (now >= start && now < end)
@@ -3794,6 +3942,7 @@ class MainActivity : AppCompatActivity() {
         val guideName = ch.tv.trim()
         return when {
             ch.url.isNotBlank() && channelName.isNotEmpty() && (channelName != ch.name || guideName.isEmpty()) -> channelName
+            guideName.isNotEmpty() && ch.url.isBlank() && LiveFixtures.leagueOf(ch.category) == "C" -> "$guideName · flusso non disponibile"
             guideName.isNotEmpty() -> guideName
             ch.url.isNotBlank() -> ch.name
             else -> "Canale non trovato"
@@ -3887,11 +4036,12 @@ class MainActivity : AppCompatActivity() {
     // Lo ScrollView standard rende visibile la scheda con focus, ma il titolo è una vista separata.
     private fun revealLiveHeading(heading: View, firstCategory: Boolean): Boolean {
         if (!heading.isLaidOut) return false
+        val scroll = activeLiveScroll()
         val bounds = Rect(0, 0, heading.width, heading.height)
-        liveScroll.offsetDescendantRectToMyCoords(heading, bounds)
-        if (bounds.top >= liveScroll.scrollY) return false
+        scroll.offsetDescendantRectToMyCoords(heading, bounds)
+        if (bounds.top >= scroll.scrollY) return false
         val target = if (firstCategory) 0 else (bounds.top - dp(12)).coerceAtLeast(0)
-        liveScroll.scrollTo(0, target)
+        scroll.scrollTo(0, target)
         return true
     }
 
@@ -3986,7 +4136,9 @@ class MainActivity : AppCompatActivity() {
         return r
     }
 
-    private fun loadPlaylistChannels(cb: (List<Channel>, Int, Boolean) -> Unit) {
+    private fun loadPlaylistChannels(includeForeign: Boolean = false, cb: (List<Channel>, Int, Boolean) -> Unit) {
+        // Non fondere omonimi di paesi diversi durante la ricerca delle partite.
+        fun combine(lists: List<List<Channel>>) = if (includeForeign) lists.flatten() else sortedAll(lists)
         val urls = loadPlaylists()
         val autoOn = mandraAutoOn()
         val vegetaOn = vegetaAutoOn()
@@ -3997,7 +4149,7 @@ class MainActivity : AppCompatActivity() {
         bg {
             val vegetaCached = if (vegetaOn) VegetaPlaylists.cached(cacheDir) else null
             val mandraCached = if (autoOn) MandraStreams.cached(cacheDir) else null
-            val cached = urls.map { cachedPlaylist(it) }
+            val cached = urls.map { cachedPlaylist(it, includeForeign) }
             val now = System.currentTimeMillis()
             // se scaricata/salvata su disco da meno di 30 minuti non serve riscaricare liste enormi a ogni apertura
             val fresh = urls.mapIndexed { i, u -> cached[i] != null && (fetchedAt[u] ?: 0L) + 30 * 60_000L > now }
@@ -4010,7 +4162,7 @@ class MainActivity : AppCompatActivity() {
                 cached.filterNotNullTo(fastLists)
                 if (!vegetaCached.isNullOrEmpty()) fastLists.add(vegetaCached)
                 if (!mandraCached.isNullOrEmpty()) fastLists.add(mandraCached)
-                val ready = sortedAll(fastLists)
+                val ready = combine(fastLists)
                 uiSafe { cb(ready, 0, true) }
                 return@bg
             }
@@ -4019,7 +4171,7 @@ class MainActivity : AppCompatActivity() {
                 cached.filterNotNullTo(firstLists)
                 if (!vegetaCached.isNullOrEmpty()) firstLists.add(vegetaCached)
                 if (!mandraCached.isNullOrEmpty()) firstLists.add(mandraCached)
-                val first = sortedAll(firstLists)
+                val first = combine(firstLists)
                 uiSafe { cb(first, 0, false) }
             }
             val tasks = (if (!mandraFresh) 1 else 0) + (if (!vegetaFresh) 1 else 0) + fresh.count { !it }
@@ -4031,7 +4183,7 @@ class MainActivity : AppCompatActivity() {
                 pool.submit(Callable<List<Channel>?> { MandraStreams.refresh(cacheDir) })
             } else null
             val futures = urls.mapIndexed { i, u ->
-                pool.submit(Callable<List<Channel>?> { if (fresh[i]) cached[i] else (downloadPlaylist(u) ?: cached[i]) })
+                pool.submit(Callable<List<Channel>?> { if (fresh[i]) cached[i] else (downloadPlaylist(u, includeForeign) ?: cached[i]) })
             }
             val vegetaList = if (vegetaFresh) vegetaCached else try { vegetaFuture?.get() } catch (_: Exception) { vegetaCached }
             val mandraList = if (mandraFresh) mandraCached else try { mandraFuture?.get() } catch (_: Exception) { mandraCached }
@@ -4046,7 +4198,7 @@ class MainActivity : AppCompatActivity() {
             lists.filterNotNullTo(finalLists)
             if (!vegetaList.isNullOrEmpty()) finalLists.add(vegetaList)
             if (!mandraList.isNullOrEmpty()) finalLists.add(mandraList)
-            val all = sortedAll(finalLists)
+            val all = combine(finalLists)
             uiSafe { cb(all, errors, true) }
         }
     }
@@ -4106,34 +4258,6 @@ class MainActivity : AppCompatActivity() {
                         }
                     }
                 }
-                is CompletaSource.Vegeta -> {
-                    val cached = VegetaPlaylists.cached(cacheDir)
-                    if (VegetaPlaylists.isFresh() && cached.isNotEmpty()) {
-                        val ready = MandraStreams.mergeChannels(cached)
-                        uiSafe {
-                            if (gen != loadGen) return@uiSafe
-                            setChannels(ready)
-                            listStatus.text = "Vegeta TV · ${ready.size} canali"
-                        }
-                        return@bg
-                    }
-                    if (cached.isNotEmpty()) {
-                        val first = MandraStreams.mergeChannels(cached)
-                        uiSafe {
-                            if (gen != loadGen) return@uiSafe
-                            setChannels(first)
-                            listStatus.text = "Vegeta TV · ${first.size} canali · aggiornamento…"
-                        }
-                    }
-                    val fresh = try { VegetaPlaylists.refresh(cacheDir) } catch (_: Exception) { null }
-                    val list = fresh?.takeIf { it.isNotEmpty() } ?: cached
-                    val ready = MandraStreams.mergeChannels(list)
-                    uiSafe {
-                        if (gen != loadGen) return@uiSafe
-                        setChannels(ready)
-                        listStatus.text = if (ready.isEmpty()) "Nessun canale disponibile da Vegeta TV." else "Vegeta TV · ${ready.size} canali"
-                    }
-                }
                 is CompletaSource.Mandra -> {
                     val cached = MandraStreams.cached(cacheDir)
                     if (MandraStreams.isFresh() && cached.isNotEmpty()) {
@@ -4164,15 +4288,18 @@ class MainActivity : AppCompatActivity() {
                 }
                 is CompletaSource.VegetaServer -> {
                     val srv = source.server
-                    val list = VegetaPlaylists.loadSingleServerItalian(cacheDir, srv)
-                    val ready = MandraStreams.mergeChannels(list)
+                    val ready = VegetaPlaylists.loadServerGroups(srv)
+                    val meta = buildList {
+                        add("Playlist live · ${ready.size} canali")
+                        if (srv.flags.isNotBlank()) add(srv.flags)
+                    }.joinToString("\n")
                     uiSafe {
                         if (gen != loadGen) return@uiSafe
-                        setChannels(ready)
+                        setChannels(ready, keepGroupOrder = true)
                         listStatus.text = if (ready.isEmpty()) {
-                            "Nessun canale italiano su ${srv.name}."
+                            "Nessun canale live disponibile su ${srv.name}."
                         } else {
-                            "${srv.name} · ${ready.size} canali italiani"
+                            meta
                         }
                     }
                 }
@@ -4210,7 +4337,9 @@ class MainActivity : AppCompatActivity() {
     private var setChannelsGen = 0
 
     // Costruisce righe + indice URL -> posizione in una sola passata (O(1) su select/positionOf)
-    private fun rowsAndIndex(list: List<Channel>, order: List<String>): Pair<List<ChannelAdapter.Row>, Map<String, Int>> {
+    private fun rowsAndIndex(
+        list: List<Channel>, order: List<String>, numberChannels: Boolean = false
+    ): Pair<List<ChannelAdapter.Row>, Map<String, Int>> {
         val grouped = LinkedHashMap<String, ArrayList<Channel>>()
         for (ch in list) {
             var bucket = grouped[ch.category]
@@ -4220,25 +4349,27 @@ class MainActivity : AppCompatActivity() {
             }
             bucket.add(ch)
         }
-        return rowsAndIndexFromBuckets(grouped, order, list.size)
+        return rowsAndIndexFromBuckets(grouped, order, list.size, numberChannels)
     }
 
     private fun rowsAndIndexFromBuckets(
         buckets: Map<String, List<Channel>>,
         order: List<String>,
-        approxSize: Int
+        approxSize: Int,
+        numberChannels: Boolean
     ): Pair<List<ChannelAdapter.Row>, Map<String, Int>> {
         val rows = ArrayList<ChannelAdapter.Row>(approxSize + buckets.size)
         val idx = HashMap<String, Int>(approxSize.coerceAtLeast(16))
         val pos = HashMap<String, Int>(order.size * 2)
         order.forEachIndexed { i, n -> pos[n] = i }
         val entries = buckets.entries.sortedBy { pos[it.key] ?: Int.MAX_VALUE }
+        var channelNumber = 0
         for ((cat, l) in entries) {
             if (l.isEmpty()) continue
             rows.add(ChannelAdapter.Row.Header(cat, l.size))
             for (ch in l) {
                 val p = rows.size
-                rows.add(ChannelAdapter.Row.Item(ch))
+                rows.add(ChannelAdapter.Row.Item(ch, if (numberChannels) ++channelNumber else 0))
                 if (!idx.containsKey(ch.url)) idx[ch.url] = p
             }
         }
@@ -4271,6 +4402,10 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun rebuildChips(chips: List<CategoryChipAdapter.ChipItem>) {
+        if (isServerScreen()) {
+            chipBar.visibility = View.GONE
+            return
+        }
         if (chips.isEmpty()) {
             chipBar.visibility = View.INVISIBLE
             chipAdapter.submit(emptyList(), null)
@@ -4326,7 +4461,7 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun setChannels(list: List<Channel>, order: List<String>? = null) {
+    private fun setChannels(list: List<Channel>, order: List<String>? = null, keepGroupOrder: Boolean = false) {
         val mySetGen = ++setChannelsGen
         val myFilterGen = ++filterGen
         allChannels = list
@@ -4343,6 +4478,7 @@ class MainActivity : AppCompatActivity() {
             channelAdapter.submit(emptyList(), emptyMap())
             return
         }
+        val numberChannels = isServerScreen()
         fun buildIndex(): Triple<List<String>, Map<String, List<Channel>>, Pair<List<ChannelAdapter.Row>, Map<String, Int>>> {
             val buckets = LinkedHashMap<String, ArrayList<Channel>>()
             for (ch in list) {
@@ -4353,8 +4489,8 @@ class MainActivity : AppCompatActivity() {
                 }
                 b.add(ch)
             }
-            val cats = order ?: Categorizer.sortCategories(buckets.keys)
-            val rowsPair = rowsAndIndexFromBuckets(buckets, cats, list.size)
+            val cats = order ?: if (keepGroupOrder) buckets.keys.toList() else Categorizer.sortCategories(buckets.keys)
+            val rowsPair = rowsAndIndexFromBuckets(buckets, cats, list.size, numberChannels)
             return Triple(cats, buckets, rowsPair)
         }
         fun applyBuilt(built: Triple<List<String>, Map<String, List<Channel>>, Pair<List<ChannelAdapter.Row>, Map<String, Int>>>) {
@@ -4363,13 +4499,19 @@ class MainActivity : AppCompatActivity() {
             channelsByCat = buckets
             defaultRows = rowsPair.first
             defaultUrlIndex = rowsPair.second
-            val chips = ArrayList<CategoryChipAdapter.ChipItem>(cats.size + 1)
-            chips.add(CategoryChipAdapter.ChipItem("Tutti (${list.size})", null))
-            for (cat in cats) {
-                val cnt = buckets[cat]?.size ?: 0
-                if (cnt > 0) chips.add(CategoryChipAdapter.ChipItem("$cat ($cnt)", cat))
+            if (isServerScreen()) {
+                serverPlay.isEnabled = true
+                serverSearch.isEnabled = true
+                serverGroups.isEnabled = cats.isNotEmpty()
+            } else {
+                val chips = ArrayList<CategoryChipAdapter.ChipItem>(cats.size + 1)
+                chips.add(CategoryChipAdapter.ChipItem("Tutti (${list.size})", null))
+                for (cat in cats) {
+                    val cnt = buckets[cat]?.size ?: 0
+                    if (cnt > 0) chips.add(CategoryChipAdapter.ChipItem("$cat ($cnt)", cat))
+                }
+                rebuildChips(chips)
             }
-            rebuildChips(chips)
             if (selectedCategory == null && query.isEmpty()) {
                 channelAdapter.submit(defaultRows, defaultUrlIndex)
             } else {
@@ -4428,6 +4570,7 @@ class MainActivity : AppCompatActivity() {
         }
         val source = if (cat != null) (channelsByCat[cat] ?: emptyList()) else allChannels
         val order = categories
+        val numberChannels = isServerScreen()
         fun work(): Pair<List<ChannelAdapter.Row>, Map<String, Int>>? {
             if (q.isEmpty()) {
                 return if (cat != null) {
@@ -4435,14 +4578,14 @@ class MainActivity : AppCompatActivity() {
                     val idx = HashMap<String, Int>(source.size.coerceAtLeast(16))
                     if (source.isNotEmpty()) {
                         rows.add(ChannelAdapter.Row.Header(cat, source.size))
-                        for (ch in source) {
+                        for ((i, ch) in source.withIndex()) {
                             val p = rows.size
-                            rows.add(ChannelAdapter.Row.Item(ch))
+                            rows.add(ChannelAdapter.Row.Item(ch, if (numberChannels) i + 1 else 0))
                             if (!idx.containsKey(ch.url)) idx[ch.url] = p
                         }
                     }
                     rows to idx
-                } else rowsAndIndex(source, order)
+                } else rowsAndIndex(source, order, numberChannels)
             }
             val filtered = ArrayList<Channel>()
             for (i in source.indices) {
@@ -4451,7 +4594,7 @@ class MainActivity : AppCompatActivity() {
                 if (ch.name.contains(q, ignoreCase = true)) filtered.add(ch)
             }
             if (gen != filterGen) return null
-            return rowsAndIndex(filtered, order)
+            return rowsAndIndex(filtered, order, numberChannels)
         }
         if (source.size <= 300) {
             val res = work() ?: return
@@ -4479,7 +4622,7 @@ class MainActivity : AppCompatActivity() {
         titleView.text = ch.name
         setError("")
         nowLogo.visibility = View.VISIBLE
-        loadChannelLogo(nowLogo, ch)
+        loadChannelLogo(nowLogo, ch, usePlaylistLogo = isServerScreen())
         channelAdapter.select(ch.url)
     }
 
@@ -4518,6 +4661,8 @@ class MainActivity : AppCompatActivity() {
         stillCurrent: () -> Boolean,
         onComplete: (Boolean) -> Unit
     ): Boolean {
+        // Non passare a un omonimo italiano quando si sta guardando un server specifico.
+        if (completaSource is CompletaSource.VegetaServer) return false
         val autoOn = mandraAutoOn()
         val vegetaOn = vegetaAutoOn()
         if (mandraRescueDone || name.isEmpty() || (!autoOn && !vegetaOn)) return false
@@ -4617,6 +4762,7 @@ class MainActivity : AppCompatActivity() {
         nextResolution = null
         videoBlackout.visibility = View.VISIBLE
         currentChannel = ch
+        if (isServerScreen()) applyUserLayout()
         currentUrl = ""
         wasPlayingCurrentUrl = false
         currentUrlPlayingSince = 0L
@@ -4831,10 +4977,6 @@ class MainActivity : AppCompatActivity() {
         adminHeroIcon = page.findViewById(R.id.settingsHeroIcon)
         adminScroll = page.findViewById(R.id.settingsScroll)
         adminList = page.findViewById(R.id.settingsList)
-        adminScroll.background = GradientDrawable().apply {
-            cornerRadius = dp(16).toFloat()
-            setColor(getColor(R.color.pez_settings_card))
-        }
         page.findViewById<MaterialToolbar>(R.id.settingsToolbar).apply {
             setNavigationOnClickListener { adminBack() }
             useEchoBackFeedback()
@@ -5224,16 +5366,14 @@ class MainActivity : AppCompatActivity() {
 
     // --- Categorie impostazioni Expressive (Lettore / Aspetto e stile / Altro / Informazioni) ---
 
+    private enum class CustomAccent(val key: String, val label: String, val color: Int, val ink: Int, val style: Int) {
+        PEARL("pearl", "Bianco perla", R.color.pez_custom_pearl, R.color.pez_custom_pearl, R.style.PezAccentPearl),
+        BLACK("black", "Nero", R.color.pez_custom_black, R.color.pez_custom_black, R.style.PezAccentBlack),
+        CUSTOM("custom", "Personalizzato", R.color.pez_custom_primary, R.color.pez_custom_on_primary, R.style.PezAccentCustom)
+    }
+
     private val themeKeys = listOf("light", "dark", "system")
     private val themeLabels = arrayOf("Chiaro", "Scuro", "Sistema")
-    private val accentSwatches = listOf(
-        Triple("blue", "Blu cielo", 0xFFAFC6FF.toInt()),
-        Triple("lavender", "Lavanda", 0xFFD7BAFB.toInt()),
-        Triple("emerald", "Smeraldo", 0xFF92D5AB.toInt()),
-        Triple("amber", "Ambra", 0xFFF8BD48.toInt()),
-        Triple("rose", "Rosa", 0xFFFFB1C0.toInt()),
-        Triple("teal", "Turchese", 0xFF80D4DC.toInt())
-    )
     private val bufferKeys = listOf("low", "balanced", "high")
     private val bufferLabels = arrayOf(
         "Basso (minima latenza · ~10s)",
@@ -5250,7 +5390,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun expressiveSectionHeader(title: String): TextView {
         val accentCol = if (customAccentOn()) c(androidx.appcompat.R.attr.colorPrimary)
-            else getColor(R.color.pez_custom_blue_primary)
+            else getColor(R.color.pez_preference_heading)
         return tv(title, 14f, accentCol).apply {
             setTypeface(typeface, Typeface.BOLD)
             setPadding(dp(24), dp(24), dp(24), dp(24))
@@ -5323,21 +5463,24 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    // Selettore circolare colori tema (+, spunta predefinito, e cerchi colore scorrevoli)
+
+
+    // Selettore colore a ruota identico a Echo Expressive 4.1.2 (Pikolo HSLColorPicker):
+    // 3 archi concentrici: Hue (esterno, 360 colori), Saturazione (medio), Luminosità (interno)
     private fun expressiveColorPickerRow(): View {
+        val ctx = this@MainActivity
         val onC = c(MR.attr.colorOnSurface)
         val outlineC = c(MR.attr.colorOutline)
         val isCustom = customAccentOn()
-        val curKey = customAccentKey()
 
-        val row = LinearLayout(this).apply {
+        val row = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(24), dp(20), dp(24), dp(20))
         }
 
-        // Cerchio "+" per scegliere rapidamente da elenco colori
-        val plusBtn = FrameLayout(this).apply {
+        // Cerchio "+" per aprire il color picker
+        val plusBtn = FrameLayout(ctx).apply {
             background = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
                 setColor(c(MR.attr.colorSurfaceContainerHigh))
@@ -5347,20 +5490,19 @@ class MainActivity : AppCompatActivity() {
             isFocusable = true
             grayFocus(0, oval = true)
             contentDescription = "Scegli colore tema"
-            setOnClickListener { accentPickerDialog() }
-            addView(ImageView(context).apply {
+            setOnClickListener { colorPickerDialog() }
+            addView(ImageView(ctx).apply {
                 setImageResource(R.drawable.ic_add)
                 imageTintList = ColorStateList.valueOf(onC)
             }, FrameLayout.LayoutParams(dp(24), dp(24), Gravity.CENTER))
         }
         row.addView(plusBtn, LinearLayout.LayoutParams(dp(48), dp(48)).apply { marginEnd = dp(16) })
 
-        // Cerchio "predefinito di sistema" (mostra la spunta quando Colore Tema Personalizzato è spento)
-        val defaultCircle = FrameLayout(this).apply {
+        // Cerchio "predefinito di sistema" (spunta quando custom_accent è spento)
+        val defaultCircle = FrameLayout(ctx).apply {
             background = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
                 setColor(if (isCustom) Color.TRANSPARENT else c(MR.attr.colorSurfaceContainerHigh))
-                if (isCustom) setStroke(dp(1), outlineC)
             }
             isClickable = true
             isFocusable = true
@@ -5369,79 +5511,164 @@ class MainActivity : AppCompatActivity() {
             setOnClickListener {
                 if (customAccentOn()) {
                     prefs.edit().putBoolean("custom_accent", false).apply()
-                    ui.post { applyThemeInPlace() }
+                    recreate()
                 }
             }
             if (!isCustom) {
-                addView(ImageView(context).apply {
+                addView(ImageView(ctx).apply {
                     setImageResource(R.drawable.ic_check)
                     imageTintList = ColorStateList.valueOf(onC)
-                }, FrameLayout.LayoutParams(dp(24), dp(24), Gravity.CENTER))
+                }, FrameLayout.LayoutParams(dp(20), dp(20), Gravity.CENTER))
             }
         }
         row.addView(defaultCircle, LinearLayout.LayoutParams(dp(48), dp(48)).apply { marginEnd = dp(16) })
 
-        // Cerchi dei colori personalizzati
-        accentSwatches.forEachIndexed { idx, (key, label, swatchColor) ->
-            val selected = isCustom && curKey == key
-            val swatch = FrameLayout(this).apply {
+        // Colori salvati dall'utente (come Echo ColorListPreference - click per selezionare, click lungo per rimuovere)
+        val savedColors = getSavedAccentColors()
+        savedColors.forEach { savedColor ->
+            val isSelected = isCustom && prefs.getInt("custom_accent_color", Color.BLACK) == savedColor
+            val swatch = FrameLayout(ctx).apply {
                 background = GradientDrawable().apply {
                     shape = GradientDrawable.OVAL
-                    setColor(swatchColor)
-                    if (selected) setStroke(dp(3), onC)
+                    setColor(savedColor)
+                    setStroke(dp(1), outlineC)
                 }
                 isClickable = true
                 isFocusable = true
                 grayFocus(0, oval = true)
-                contentDescription = label
+                contentDescription = "Colore salvato"
                 setOnClickListener {
+                    val ink = contrastColor(savedColor)
                     prefs.edit()
                         .putBoolean("custom_accent", true)
-                        .putString("accent_key", key)
+                        .putString("accent_key", "custom")
+                        .putInt("custom_accent_color", savedColor)
+                        .putInt("custom_accent_on_color", ink)
                         .apply()
-                    ui.post { applyThemeInPlace() }
+                    recreate()
                 }
-                if (selected) {
-                    addView(ImageView(context).apply {
+                setOnLongClickListener {
+                    removeAccentColor(savedColor)
+                    recreate()
+                    true
+                }
+                if (isSelected) {
+                    addView(ImageView(ctx).apply {
                         setImageResource(R.drawable.ic_check)
-                        imageTintList = ColorStateList.valueOf(Color.rgb(20, 24, 32))
-                    }, FrameLayout.LayoutParams(dp(24), dp(24), Gravity.CENTER))
+                        imageTintList = ColorStateList.valueOf(contrastColor(savedColor))
+                    }, FrameLayout.LayoutParams(dp(20), dp(20), Gravity.CENTER))
                 }
             }
-            row.addView(swatch, LinearLayout.LayoutParams(dp(48), dp(48)).apply {
-                if (idx < accentSwatches.lastIndex) marginEnd = dp(16)
-            })
+            row.addView(swatch, LinearLayout.LayoutParams(dp(48), dp(48)).apply { marginEnd = dp(16) })
         }
 
-        return HorizontalScrollView(this).apply {
+        return HorizontalScrollView(ctx).apply {
             isHorizontalScrollBarEnabled = false
             addView(row)
         }
     }
 
-    private fun accentPickerDialog() {
-        val labels = accentSwatches.map { it.second }.toTypedArray()
-        val cur = if (customAccentOn()) accentSwatches.indexOfFirst { it.first == customAccentKey() }.coerceAtLeast(0) else -1
-        MaterialAlertDialogBuilder(this)
-            .setTitle("Colore Tema Personalizzato")
-            .setSingleChoiceItems(labels, cur) { d, which ->
-                d.dismiss()
-                val picked = accentSwatches[which].first
-                prefs.edit()
-                    .putBoolean("custom_accent", true)
-                    .putString("accent_key", picked)
-                    .apply()
-                ui.post { applyThemeInPlace() }
-            }
-            .setNeutralButton("Predefinito") { _, _ ->
-                prefs.edit().putBoolean("custom_accent", false).apply()
-                ui.post { applyThemeInPlace() }
-            }
-            .setNegativeButton("Annulla", null)
-            .show()
+    private fun setCustomAccent(accent: CustomAccent) {
+        prefs.edit().putBoolean("custom_accent", true).putString("accent_key", accent.key).apply()
+        recreate()
     }
 
-    // 1) Aspetto e stile: proporzioni di Echo, preferenze effettivamente supportate da PEZ8.
+    // Contrasto tra sfondo e testo per l'inchiostro del colore personalizzato
+    private fun contrastColor(color: Int): Int {
+        val y = (0.299 * Color.red(color) + 0.587 * Color.green(color) + 0.114 * Color.blue(color)) / 255
+        return if (y > 0.5) Color.BLACK else Color.WHITE
+    }
+
+    // --- Colori personalizzati salvati (lista recente, come Echo ColorListPreference) ---
+
+    private val ACCENT_COLORS_KEY = "custom_accent_colors"
+
+    private fun getSavedAccentColors(): List<Int> {
+        val csv = prefs.getString(ACCENT_COLORS_KEY, "") ?: ""
+        return csv.split(",")
+            .filter { it.isNotEmpty() }
+            .mapNotNull { it.toIntOrNull() }
+    }
+
+    private fun saveAccentColor(color: Int) {
+        val list = getSavedAccentColors().toMutableList()
+        if (color !in list) {
+            list.add(color)
+            prefs.edit().putString(ACCENT_COLORS_KEY, list.joinToString(",")).apply()
+        }
+    }
+
+    private fun removeAccentColor(color: Int) {
+        val list = getSavedAccentColors().toMutableList()
+        list.removeAll { it == color }
+        prefs.edit().putString(ACCENT_COLORS_KEY, list.joinToString(",")).apply()
+    }
+
+    // Selettore colore a ruota identico a Echo Expressive 4.1.2
+    // Layout copiato al 100% da echo-nightly: app/src/main/res/layout/dialog_color_picker.xml
+    private fun colorPickerDialog() {
+        val initialColor = if (customAccentOn() && customAccent() == CustomAccent.CUSTOM) {
+            prefs.getInt("custom_accent_color", Color.BLACK)
+        } else {
+            Color.BLACK
+        }
+        val holder = arrayOf(initialColor)
+        val ctx = this
+
+        val inflater = ctx.getSystemService(Context.LAYOUT_INFLATER_SERVICE) as LayoutInflater
+        val dialogView = inflater.inflate(R.layout.dialog_color_picker, null)
+
+        val colorCard = dialogView.findViewById<MaterialCardView>(R.id.colorCard)
+        val colorPickerView = dialogView.findViewById<HSLColorPicker>(R.id.colorPickerView)
+        val randomColorButton = dialogView.findViewById<Button>(R.id.randomColorButton)
+        val addColorButton = dialogView.findViewById<Button>(R.id.addColorButton)
+
+        colorPickerView.setColorSelectionListener(object : OnColorSelectionListener {
+            override fun onColorSelected(color: Int) {
+                holder[0] = color
+                colorCard.setCardBackgroundColor(color)
+            }
+            override fun onColorSelectionEnd(color: Int) {}
+            override fun onColorSelectionStart(color: Int) {}
+        })
+
+        colorCard.setCardBackgroundColor(initialColor)
+        colorPickerView.setColor(initialColor)
+
+        randomColorButton.setOnClickListener {
+            val random = java.util.Random()
+            val randomColor = android.graphics.Color.HSVToColor(floatArrayOf(random.nextFloat() * 360f, 0.85f, 1f))
+            holder[0] = randomColor
+            colorCard.setCardBackgroundColor(randomColor)
+            colorPickerView.setColor(randomColor)
+        }
+
+        addColorButton.setOnClickListener {
+            val ink = contrastColor(holder[0])
+            prefs.edit()
+                .putBoolean("custom_accent", true)
+                .putString("accent_key", "custom")
+                .putInt("custom_accent_color", holder[0])
+                .putInt("custom_accent_on_color", ink)
+                .apply()
+            saveAccentColor(holder[0])
+            recreate()
+        }
+
+        val dialog = MaterialAlertDialogBuilder(ctx)
+            .setView(dialogView)
+            .setNegativeButton("Annulla", null)
+            .show()
+
+        dialog.setOnDismissListener {
+            // nessun cleanup necessario
+        }
+    }
+
+    // Ruota colore: HSLColorPicker di Pikolo (stessa libreria di Echo Expressive)
+    // 3 archi concentrici: Hue esterno, Saturazione medio, Luminosità interno
+
+// 1) Aspetto e stile: proporzioni di Echo, preferenze effettivamente supportate da PEZ8.
     private fun refreshAppearanceSettings() {
         val i = themeKeys.indexOf(prefs.getString("theme", "system")).coerceAtLeast(0)
         adminList.addView(preferenceGroup {
@@ -5456,7 +5683,10 @@ class MainActivity : AppCompatActivity() {
                 title = "Colore Tema Personalizzato",
                 subtitle = "Usa un colore del tema personalizzato anziché il tema di sistema.",
                 checked = customAccentOn()
-            ) { on -> setColorPref("custom_accent", on) })
+            ) { on ->
+                prefs.edit().putBoolean("custom_accent", on).apply()
+                recreate()
+            })
 
             addView(expressiveColorPickerRow())
 
@@ -5523,8 +5753,8 @@ class MainActivity : AppCompatActivity() {
         adminList.addView(preferenceGroup {
             addView(expressiveSectionHeader("Sorgenti automatiche"))
             addView(expressiveSwitchRow(
-                title = "Playlist italiane Vegeta TV",
-                subtitle = "Sincronizza automaticamente le playlist italiane di Vegeta TV",
+                title = "Playlist Vegeta TV",
+                subtitle = "Tutti i server in Completa; server italiani per gli eventi",
                 checked = vegetaAutoOn()
             ) { on ->
                 prefs.edit().putBoolean("vegeta_auto", on).apply()
@@ -5746,6 +5976,7 @@ class MainActivity : AppCompatActivity() {
                             val removed = x.removeAt(i)
                             cache.remove(removed.url)
                             fetchedAt.remove(removed.url)
+                            internationalCache.remove(removed.url)
                             userPlaylistConnInfo.remove(removed.url)
                         }
                         savePlaylistEntries(x)
@@ -5791,8 +6022,8 @@ class MainActivity : AppCompatActivity() {
                     )
                 } else {
                     vegetaServers.forEach { srv ->
-                        val flagLabel = srv.flags.ifBlank { "\uD83C\uDDEE\uD83C\uDDF9" }
-                        val countLabel = if (srv.channelCount > 0) " · ${srv.channelCount} canali" else ""
+                        val flagLabel = srv.flags.ifBlank { "Regione non indicata" }
+                        val countLabel = if (srv.channelCount > 0) " · ${srv.channelCount} canali IT" else ""
                         val connLabel = formatConnBadge(srv.activeCons, srv.maxCons)
                         val title = "${srv.name} · $flagLabel$countLabel$connLabel"
                         addView(
@@ -5904,6 +6135,7 @@ class MainActivity : AppCompatActivity() {
                 if (l[index].url != u) {
                     cache.remove(l[index].url)
                     fetchedAt.remove(l[index].url)
+                    internationalCache.remove(l[index].url)
                 }
                 l[index] = PlaylistEntry(name, u)
                 savePlaylistEntries(l)
@@ -6653,17 +6885,22 @@ class MainActivity : AppCompatActivity() {
 
     private fun playlistRank(url: String) = 1
 
-    // Dalla memoria o dal disco (nessuna rete). Da chiamare fuori dal thread UI.
-    private fun cachedPlaylist(url: String): List<Channel>? {
-        cache[url]?.let { return it }
+    private data class InternationalPlaylist(val stamp: Long, val channels: List<Channel>)
+    private val internationalCache = ConcurrentHashMap<String, InternationalPlaylist>()
+
+    // Stesso file M3U originale, due viste in memoria: Completa non eredita i canali esteri.
+    private fun cachedPlaylist(url: String, includeForeign: Boolean = false): List<Channel>? {
+        if (!includeForeign) cache[url]?.let { return it }
         return try {
             val f = cacheFile(url)
-            if (f.exists()) f.bufferedReader().use { M3U.parse(it, playlistRank(url)) }.also {
-                cache[url] = it
-                val lm = f.lastModified()
-                if (lm > 0L && !fetchedAt.containsKey(url)) fetchedAt[url] = lm
-            } else null
-        } catch (e: Exception) {
+            val lm = f.lastModified()
+            if (lm <= 0L) return null
+            if (includeForeign) internationalCache[url]?.takeIf { it.stamp == lm }?.let { return it.channels }
+            f.bufferedReader().use { M3U.parse(it, playlistRank(url), includeForeign) }.also {
+                if (includeForeign) internationalCache[url] = InternationalPlaylist(lm, it) else cache[url] = it
+                fetchedAt.putIfAbsent(url, lm)
+            }
+        } catch (_: Exception) {
             null
         }
     }
@@ -6673,8 +6910,11 @@ class MainActivity : AppCompatActivity() {
     @Volatile private var lastPlaylistError = ""
 
     // Scarica un indirizzo direttamente su file temporaneo e fa il parsing riga per riga (basso uso RAM su liste enormi)
-    private fun fetchPlaylistOnce(url: String, ua: String, rank: Int, dest: java.io.File): List<Channel>? {
-        val tmp = java.io.File(dest.parentFile, dest.name + ".tmp")
+    private fun fetchPlaylistOnce(url: String, ua: String, rank: Int, dest: java.io.File, includeForeign: Boolean): List<Channel>? {
+        val tmp = try { java.io.File.createTempFile(dest.name, ".tmp", dest.parentFile) } catch (_: java.io.IOException) {
+            lastPlaylistError = "cache della playlist non scrivibile"
+            return null
+        }
         var conn: HttpURLConnection? = null
         return try {
             conn = (URL(url).openConnection() as HttpURLConnection).apply {
@@ -6699,7 +6939,7 @@ class MainActivity : AppCompatActivity() {
                         inp.copyTo(out, 16 * 1024)
                     }
                 }
-                val list = tmp.bufferedReader().use { M3U.parse(it, rank) }
+                val list = tmp.bufferedReader().use { M3U.parse(it, rank, includeForeign) }
                 if (list.isEmpty()) {
                     tmp.delete()
                     lastPlaylistError = "il server ha risposto ma senza canali (credenziali errate, scadute o linea già in uso)"
@@ -6726,6 +6966,7 @@ class MainActivity : AppCompatActivity() {
             null
         } finally {
             conn?.disconnect()
+            tmp.delete()
         }
     }
 
@@ -6743,18 +6984,24 @@ class MainActivity : AppCompatActivity() {
         return out.toList()
     }
 
-    private fun downloadPlaylist(url: String): List<Channel>? {
+    private fun downloadPlaylist(url: String, includeForeign: Boolean = false): List<Channel>? {
         val rank = playlistRank(url)
         val dest = cacheFile(url)
         val uas = listOf("VLC/3.0.20 LibVLC/3.0.20", "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36")
         var denied = false
         for ((i, cand) in playlistCandidates(url).withIndex()) {
             // se il primo tentativo è "accesso negato" riprova con l'altro User-Agent, altrimenti uno solo per variante
-            val list = fetchPlaylistOnce(cand, uas[0], rank, dest)
-                ?: if (i == 0 && lastPlaylistError.contains("negato")) fetchPlaylistOnce(cand, uas[1], rank, dest) else null
+            val list = fetchPlaylistOnce(cand, uas[0], rank, dest, includeForeign)
+                ?: if (i == 0 && lastPlaylistError.contains("negato")) fetchPlaylistOnce(cand, uas[1], rank, dest, includeForeign) else null
             if (list != null) {
                 lastPlaylistError = ""
-                cache[url] = list
+                if (includeForeign) {
+                    internationalCache[url] = InternationalPlaylist(dest.lastModified(), list)
+                    cache.remove(url)
+                } else {
+                    cache[url] = list
+                    internationalCache.remove(url)
+                }
                 fetchedAt[url] = System.currentTimeMillis()
                 return list
             }
@@ -6805,5 +7052,51 @@ class MainActivity : AppCompatActivity() {
         playerCookies.clear()
         player.release()
         super.onDestroy()
+    }
+
+    // Wrapper risorse: sovrascrive pez_custom_primary / pez_custom_on_primary
+    // con il colore scelto dalla ruota, così il tema PezAccentCustom li usa
+    // dinamicamente per tutta l'interfaccia (toggle, pulsanti, testo, ecc.)
+    private class AccentResources(
+        res: Resources,
+        private var primaryColor: Int,
+        private var onPrimaryColor: Int
+    ) : Resources(res.assets, res.displayMetrics, res.configuration) {
+        override fun getColor(id: Int): Int {
+            return when (id) {
+                R.color.pez_custom_primary -> primaryColor
+                R.color.pez_custom_on_primary -> onPrimaryColor
+                else -> super.getColor(id)
+            }
+        }
+
+        override fun getColor(id: Int, theme: Resources.Theme?): Int {
+            return when (id) {
+                R.color.pez_custom_primary -> primaryColor
+                R.color.pez_custom_on_primary -> onPrimaryColor
+                else -> super.getColor(id, theme)
+            }
+        }
+    }
+
+    // Wrapper contesto che applica i colori personalizzati dinamicamente
+    private class AccentContextWrapper(
+        context: Context,
+        primaryColor: Int,
+        onPrimaryColor: Int
+    ) : ContextWrapper(context) {
+        private var resources: Resources? = null
+        private var primaryColor: Int = primaryColor
+        private var onPrimaryColor: Int = onPrimaryColor
+
+        override fun getResources(): Resources {
+            return resources ?: AccentResources(super.getResources(), primaryColor, onPrimaryColor).also { resources = it }
+        }
+
+        fun updateColors(primary: Int, onPrimary: Int) {
+            primaryColor = primary
+            onPrimaryColor = onPrimary
+            resources = null
+        }
     }
 }

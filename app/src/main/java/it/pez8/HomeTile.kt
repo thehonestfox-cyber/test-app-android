@@ -249,8 +249,7 @@ private fun uniform(c: Context, dp: Int): FloatArray {
 }
 
 /**
- * Rettangolo colorato della home (cerchio nero con icona, titolo, freccia), uno per riga a tutta larghezza.
- * M3: angoli "extra large" 28dp per il rettangolo, "large" 16dp per il quadrato dell'icona.
+ * Variante a tutta larghezza di «Browse all» per la Home, con la palette PEZ8.
  */
 class HomeTile(
     context: Context,
@@ -260,14 +259,14 @@ class HomeTile(
     tileColor: Int,
     onTap: () -> Unit
 ) : PressTile(
-    context, tileColor, uniform(context, 28),
+    context, tileColor, uniform(context, 20),
     focusedTileColor = Color.rgb(77, 78, 83), // Titolo bianco anche in tema chiaro.
     onTap = onTap
 ) {
 
     init {
-        contentDescription = title
-        minimumHeight = (80 * d).toInt()
+        contentDescription = if (sub.isBlank()) title else "$title, $sub"
+        minimumHeight = (72 * d).toInt()
 
         // tema chiaro: quadrato icona bianco con icona nera; tema scuro: quadrato nero con icona grigio chiaro
         val night = isNight(context)
@@ -287,23 +286,13 @@ class HomeTile(
             }, LayoutParams((24 * d).toInt(), (24 * d).toInt(), Gravity.CENTER))
         }
 
-        val texts = LinearLayout(context).apply {
-            orientation = LinearLayout.VERTICAL
-            addView(TextView(context).apply {
-                text = title
-                textSize = 16f
-                setTextColor(Color.WHITE)
-                typeface = mediumFont()
-                maxLines = 1
-                ellipsize = TextUtils.TruncateAt.END
-            })
-            if (sub.isNotBlank()) addView(TextView(context).apply {
-                text = sub
-                textSize = 13f
-                setTextColor(Color.argb(220, 255, 255, 255))
-                maxLines = 2
-                ellipsize = TextUtils.TruncateAt.END
-            })
+        val label = TextView(context).apply {
+            text = title
+            textSize = 14f
+            setTextColor(Color.WHITE)
+            typeface = mediumFont()
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
         }
 
         // la freccia è quella "indietro" ruotata
@@ -315,11 +304,13 @@ class HomeTile(
 
         val row = LinearLayout(context).apply {
             gravity = Gravity.CENTER_VERTICAL
-            setPadding((12 * d).toInt(), (12 * d).toInt(), (12 * d).toInt(), (12 * d).toInt())
-            addView(box, LinearLayout.LayoutParams((48 * d).toInt(), (48 * d).toInt()).apply {
-                rightMargin = (12 * d).toInt()
+            val inset = (10 * d).toInt()
+            val badgeSize = (44 * d).toInt()
+            setPaddingRelative(inset, inset, (7 * d).toInt(), inset)
+            addView(box, LinearLayout.LayoutParams(badgeSize, badgeSize).apply { marginEnd = inset })
+            addView(label, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                marginEnd = (12 * d).toInt()
             })
-            addView(texts, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
             addView(chevron, LinearLayout.LayoutParams((24 * d).toInt(), (24 * d).toInt()))
         }
         addView(row, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT, Gravity.CENTER_VERTICAL))
@@ -329,7 +320,7 @@ class HomeTile(
 /**
  * Pulsante grande a tutta larghezza (1 per riga) per le sezioni/playlist di "Completa",
  * modellato su "Explore all categories" (pillola morbida pastello/tonale, cerchio icona a sinistra,
- * titolo + sottotitolo al centro, freccia a destra).
+ * titolo e freccia a destra). Eventi e Completa condividono le proporzioni compatte di Echo.
  */
 class ExploreBannerTile(
     context: Context,
@@ -340,43 +331,47 @@ class ExploreBannerTile(
     badgeColor: Int,
     textColor: Int,
     subColor: Int,
-    iconColor: Int,
+    iconColor: Int?,
     chevronColor: Int,
+    showSubtitle: Boolean = true,
     onTap: () -> Unit
 ) : PressTile(
     context,
     fillColor,
-    uniform(context, 28),
+    uniform(context, 20),
     veilColor = if (isNight(context)) Color.WHITE else Color.BLACK,
     veilStrength = if (isNight(context)) 0.14f else 0.08f,
     onTap = onTap
 ) {
     init {
-        contentDescription = title
-        minimumHeight = (78 * d).toInt()
+        contentDescription = if (!showSubtitle && sub.isNotBlank()) "$title, $sub" else title
+        minimumHeight = (72 * d).toInt()
+        val badgeSize = (44 * d).toInt()
+        val iconSize = ((if (iconColor == null) 32 else 24) * d).toInt()
+        val chevronSize = (24 * d).toInt()
 
         val badge = FrameLayout(context).apply {
             background = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
+                cornerRadius = 16 * d
                 setColor(badgeColor)
             }
             addView(ImageView(context).apply {
                 setImageResource(iconRes)
-                imageTintList = ColorStateList.valueOf(iconColor)
-            }, LayoutParams((22 * d).toInt(), (22 * d).toInt(), Gravity.CENTER))
+                imageTintList = iconColor?.let { ColorStateList.valueOf(it) }
+            }, LayoutParams(iconSize, iconSize, Gravity.CENTER))
         }
 
         val texts = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             addView(TextView(context).apply {
                 text = title
-                textSize = 16.5f
+                textSize = 14f
                 setTextColor(textColor)
                 typeface = mediumFont()
                 maxLines = 1
                 ellipsize = TextUtils.TruncateAt.END
             })
-            if (sub.isNotBlank()) addView(TextView(context).apply {
+            if (showSubtitle && sub.isNotBlank()) addView(TextView(context).apply {
                 text = sub
                 textSize = 12.5f
                 setTextColor(subColor)
@@ -397,14 +392,15 @@ class ExploreBannerTile(
 
         val row = LinearLayout(context).apply {
             gravity = Gravity.CENTER_VERTICAL
-            setPadding((16 * d).toInt(), (14 * d).toInt(), (16 * d).toInt(), (14 * d).toInt())
-            addView(badge, LinearLayout.LayoutParams((48 * d).toInt(), (48 * d).toInt()).apply {
-                marginEnd = (16 * d).toInt()
+            val inset = (10 * d).toInt()
+            setPaddingRelative(inset, inset, (7 * d).toInt(), inset)
+            addView(badge, LinearLayout.LayoutParams(badgeSize, badgeSize).apply {
+                marginEnd = inset
             })
             addView(texts, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
                 marginEnd = (12 * d).toInt()
             })
-            addView(chevron, LinearLayout.LayoutParams((22 * d).toInt(), (22 * d).toInt()))
+            addView(chevron, LinearLayout.LayoutParams(chevronSize, chevronSize))
         }
         addView(row, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT, Gravity.CENTER_VERTICAL))
     }

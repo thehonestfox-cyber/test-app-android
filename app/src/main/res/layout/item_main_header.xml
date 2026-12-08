@@ -35,6 +35,7 @@
         android:layout_height="wrap_content"
         android:layout_margin="4dp"
         android:clickable="true"
+        android:contentDescription="Impostazioni"
         android:focusable="true"
         app:cardBackgroundColor="@color/pez_menu_sheet"
         app:cardCornerRadius="24dp"
@@ -47,7 +48,7 @@
             android:id="@+id/homeSettingsIcon"
             android:layout_width="32dp"
             android:layout_height="32dp"
-            android:contentDescription="Impostazioni"
+            android:importantForAccessibility="no"
             android:src="@drawable/ic_settings_outline_32dp"
             app:tint="?attr/colorControlNormal" />
     </com.google.android.material.card.MaterialCardView>

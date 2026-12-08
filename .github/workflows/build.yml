@@ -60,8 +60,9 @@ jobs:
         run: |
           set -euo pipefail
           tag="build-$BUILD_NUMBER"
-          subject=$(git log -1 --format=%s | cut -c1-180)
-          notes="APK universale ARM64/ARMv7, pacchetto it.pez8. [GitHub Actions]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID)."
+          subject=$(git log -1 --format=%s)
+          notes="**Modifiche:** $subject"$'\n\n'
+          notes+="APK universale ARM64/ARMv7, pacchetto it.pez8. [GitHub Actions]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID)."
           if [[ "$BUILD_NUMBER" == 337 ]]; then
             notes+=$'\n\nIl nuovo ID applicazione è distinto da quello delle vecchie build: Android non migra automaticamente impostazioni e playlist locali.'
           fi
@@ -73,4 +74,9 @@ jobs:
             target=(--target "$GITHUB_SHA")
           fi
           gh release create "$tag" pez8.apk "${target[@]}" --latest \
-            --title "Build #$BUILD_NUMBER — $subject" --notes "$notes"
+            --title "Build #$BUILD_NUMBER" --notes "$notes"
+
+      - name: Mantieni le ultime tre release APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/mantieni_release_apk.sh

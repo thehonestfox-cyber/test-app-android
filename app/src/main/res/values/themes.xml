@@ -168,52 +168,29 @@
     </style>
 
     <!-- Accenti personalizzati per "Aspetto e stile" -> Colore Tema Personalizzato -->
-    <style name="PezAccentBlue" parent="">
-        <item name="colorPrimary">@color/pez_custom_blue_primary</item>
-        <item name="colorOnPrimary">@color/pez_custom_blue_on_primary</item>
-        <item name="colorPrimaryContainer">@color/pez_custom_blue_container</item>
-        <item name="colorOnPrimaryContainer">@color/pez_custom_blue_on_container</item>
-        <item name="colorSecondaryContainer">@color/pez_custom_blue_container</item>
-        <item name="colorOnSecondaryContainer">@color/pez_custom_blue_on_container</item>
+    <style name="PezAccentBase" parent="">
+        <item name="colorPrimary">@color/pez_custom_primary</item>
+        <item name="colorOnPrimary">@color/pez_custom_on_primary</item>
     </style>
-    <style name="PezAccentLavender" parent="">
-        <item name="colorPrimary">@color/pez_custom_lavender_primary</item>
-        <item name="colorOnPrimary">@color/pez_custom_lavender_on_primary</item>
-        <item name="colorPrimaryContainer">@color/pez_custom_lavender_container</item>
-        <item name="colorOnPrimaryContainer">@color/pez_custom_lavender_on_container</item>
-        <item name="colorSecondaryContainer">@color/pez_custom_lavender_container</item>
-        <item name="colorOnSecondaryContainer">@color/pez_custom_lavender_on_container</item>
+
+    <style name="PezAccentPearl" parent="PezAccentBase">
+        <item name="colorPrimaryContainer">@color/pez_custom_pearl</item>
+        <item name="colorOnPrimaryContainer">@color/pez_custom_black</item>
+        <item name="colorSecondaryContainer">@color/pez_custom_pearl</item>
+        <item name="colorOnSecondaryContainer">@color/pez_custom_black</item>
     </style>
-    <style name="PezAccentEmerald" parent="">
-        <item name="colorPrimary">@color/pez_custom_emerald_primary</item>
-        <item name="colorOnPrimary">@color/pez_custom_emerald_on_primary</item>
-        <item name="colorPrimaryContainer">@color/pez_custom_emerald_container</item>
-        <item name="colorOnPrimaryContainer">@color/pez_custom_emerald_on_container</item>
-        <item name="colorSecondaryContainer">@color/pez_custom_emerald_container</item>
-        <item name="colorOnSecondaryContainer">@color/pez_custom_emerald_on_container</item>
+
+    <style name="PezAccentBlack" parent="PezAccentBase">
+        <item name="colorPrimaryContainer">@color/pez_custom_black</item>
+        <item name="colorOnPrimaryContainer">@color/pez_custom_pearl</item>
+        <item name="colorSecondaryContainer">@color/pez_custom_black</item>
+        <item name="colorOnSecondaryContainer">@color/pez_custom_pearl</item>
     </style>
-    <style name="PezAccentAmber" parent="">
-        <item name="colorPrimary">@color/pez_custom_amber_primary</item>
-        <item name="colorOnPrimary">@color/pez_custom_amber_on_primary</item>
-        <item name="colorPrimaryContainer">@color/pez_custom_amber_container</item>
-        <item name="colorOnPrimaryContainer">@color/pez_custom_amber_on_container</item>
-        <item name="colorSecondaryContainer">@color/pez_custom_amber_container</item>
-        <item name="colorOnSecondaryContainer">@color/pez_custom_amber_on_container</item>
-    </style>
-    <style name="PezAccentRose" parent="">
-        <item name="colorPrimary">@color/pez_custom_rose_primary</item>
-        <item name="colorOnPrimary">@color/pez_custom_rose_on_primary</item>
-        <item name="colorPrimaryContainer">@color/pez_custom_rose_container</item>
-        <item name="colorOnPrimaryContainer">@color/pez_custom_rose_on_container</item>
-        <item name="colorSecondaryContainer">@color/pez_custom_rose_container</item>
-        <item name="colorOnSecondaryContainer">@color/pez_custom_rose_on_container</item>
-    </style>
-    <style name="PezAccentTeal" parent="">
-        <item name="colorPrimary">@color/pez_custom_teal_primary</item>
-        <item name="colorOnPrimary">@color/pez_custom_teal_on_primary</item>
-        <item name="colorPrimaryContainer">@color/pez_custom_teal_container</item>
-        <item name="colorOnPrimaryContainer">@color/pez_custom_teal_on_container</item>
-        <item name="colorSecondaryContainer">@color/pez_custom_teal_container</item>
-        <item name="colorOnSecondaryContainer">@color/pez_custom_teal_on_container</item>
+
+    <style name="PezAccentCustom" parent="PezAccentBase">
+        <item name="colorPrimaryContainer">@color/pez_custom_primary</item>
+        <item name="colorOnPrimaryContainer">@color/pez_custom_on_primary</item>
+        <item name="colorSecondaryContainer">@color/pez_custom_primary</item>
+        <item name="colorOnSecondaryContainer">@color/pez_custom_on_primary</item>
     </style>
 </resources>
