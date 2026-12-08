@@ -6,8 +6,10 @@ import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.Typeface
+import android.graphics.drawable.Animatable
 import android.graphics.drawable.GradientDrawable
 import android.text.TextUtils
+import android.view.LayoutInflater
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -23,6 +25,7 @@ import androidx.recyclerview.widget.RecyclerView
 import coil.dispose
 import coil.load
 import java.util.concurrent.ConcurrentHashMap
+import com.google.android.material.button.MaterialButton
 import com.google.android.material.card.MaterialCardView
 import com.google.android.material.color.MaterialColors
 import com.google.android.material.R as MR
@@ -103,7 +106,7 @@ class ChannelAdapter(
 
     private class HeaderHolder(val tv: TextView) : RecyclerView.ViewHolder(tv)
     private class ItemHolder(
-        val card: MaterialCardView, val logo: ImageView, val badge: NowPlayingBadge,
+        val card: MaterialCardView, val logo: ImageView, val badge: MaterialButton,
         val name: TextView, val sub: TextView, val more: ImageView?
     ) : RecyclerView.ViewHolder(card)
 
@@ -129,7 +132,6 @@ class ChannelAdapter(
     private fun col(attr: Int) = MaterialColors.getColor(ctx, attr, Color.MAGENTA)
 
     // Colori letti una sola volta (risolvere gli attributi del tema a ogni riga rallenta molto le TV)
-    private val cBadgeSurface by lazy { col(MR.attr.colorSurfaceContainer) }
     private val cSurfVar by lazy { col(MR.attr.colorSurfaceVariant) }
     private val cOnSurf by lazy { col(MR.attr.colorOnSurface) }
     private val cOnSurfVar by lazy { col(MR.attr.colorOnSurfaceVariant) }
@@ -199,7 +201,23 @@ class ChannelAdapter(
     private fun bindPlayback(h: ItemHolder, position: Int) {
         val active = playing && position == selectedPos
         h.badge.visibility = if (active) View.VISIBLE else View.GONE
+        animateBadge(h, active && h.itemView.isAttachedToWindow)
         androidx.core.view.ViewCompat.setStateDescription(h.card, if (active) "In riproduzione" else null)
+    }
+
+    private fun animateBadge(h: ItemHolder, active: Boolean) {
+        val animation = h.badge.icon as Animatable
+        if (active && ValueAnimator.areAnimatorsEnabled()) {
+            if (!animation.isRunning) animation.start()
+        } else if (animation.isRunning) animation.stop()
+    }
+
+    override fun onViewAttachedToWindow(holder: RecyclerView.ViewHolder) {
+        if (holder is ItemHolder) animateBadge(holder, holder.badge.visibility == View.VISIBLE)
+    }
+
+    override fun onViewDetachedFromWindow(holder: RecyclerView.ViewHolder) {
+        if (holder is ItemHolder) animateBadge(holder, false)
     }
 
     override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int, payloads: MutableList<Any>) {
@@ -251,14 +269,9 @@ class ChannelAdapter(
             } else logoBackground(ctx, 8)
             if (server) clipToOutline = true
         }
-        val badge = NowPlayingBadge(ctx, cBadgeSurface, cOnSurf)
-        val cover = FrameLayout(ctx).apply {
-            addView(logo, FrameLayout.LayoutParams(MATCH, MATCH))
-            addView(badge, FrameLayout.LayoutParams(dp(20), dp(20), Gravity.BOTTOM or Gravity.END).apply {
-                marginEnd = dp(2)
-                bottomMargin = dp(2)
-            })
-        }
+        val cover = FrameLayout(ctx).apply { addView(logo, FrameLayout.LayoutParams(MATCH, MATCH)) }
+        val badge = LayoutInflater.from(ctx).inflate(R.layout.echo_channel_now_playing, cover, false) as MaterialButton
+        cover.addView(badge)
         val name = TextView(ctx).apply {
             textSize = 16f
             if (!server) setTypeface(typeface, Typeface.BOLD)
