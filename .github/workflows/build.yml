@@ -4,6 +4,10 @@ on:
     branches: [main]
   workflow_dispatch:
     inputs:
+      verified_run:
+        description: 'Facoltativo: pubblica l’APK già verificato da questa run di prova'
+        type: string
+        required: false
       compile_only:
         description: Compila e verifica l’APK senza pubblicare una release
         type: boolean
@@ -16,6 +20,7 @@ concurrency:
 
 permissions:
   contents: write
+  actions: read
 
 jobs:
   release:
@@ -40,7 +45,27 @@ jobs:
             awk '/^build-[1-9][0-9]*$/ { n = substr($0, 7) + 0; if (n > max) max = n } END { print max + 0 }')
           echo "BUILD_NUMBER=$((last + 1))" >> "$GITHUB_ENV"
 
+      - name: Recupera l’APK di prova verificato
+        if: inputs.verified_run != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ inputs.verified_run }}
+        run: |
+          set -euo pipefail
+          [[ "$RUN_ID" =~ ^[0-9]+$ ]]
+          run=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID")
+          sha=$(jq -er --arg repo "$GITHUB_REPOSITORY" --arg branch "$GITHUB_REF_NAME" '
+            select(.conclusion == "success" and .path == ".github/workflows/build.yml" and
+              .event == "workflow_dispatch" and .head_repository.full_name == $repo and .head_branch == $branch)
+            | .head_sha' <<< "$run")
+          git fetch --depth=1 origin "$sha"
+          git diff --exit-code "$sha" HEAD -- . ':!.github/workflows/build.yml'
+          gh run download "$RUN_ID" -n pez8-apk -D "$RUNNER_TEMP/verified"
+          cp "$RUNNER_TEMP/verified/pez8.apk" pez8.apk
+          echo "APK_SHA=$sha" >> "$GITHUB_ENV"
+
       - name: Compila APK release
+        if: inputs.verified_run == ''
         run: |
           set -o pipefail
           if ! gradle assembleRelease --no-daemon 2>&1 | tee "$RUNNER_TEMP/pez8-gradle.log"; then
@@ -52,7 +77,7 @@ jobs:
       - name: Verifica l’APK universale
         run: |
           set -euo pipefail
-          cp app/build/outputs/apk/release/app-release.apk pez8.apk
+          if [[ -z "${APK_SHA:-}" ]]; then cp app/build/outputs/apk/release/app-release.apk pez8.apk; fi
           aapt=$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -n 1)
           badging=$("$aapt" dump badging pez8.apk)
           grep -F "package: name='it.pez8' versionCode='$BUILD_NUMBER' versionName='1.0.$BUILD_NUMBER'" <<< "$badging"
@@ -75,7 +100,8 @@ jobs:
         run: |
           set -euo pipefail
           tag="build-$BUILD_NUMBER"
-          subject=$(git log -1 --format=%s)
+          source_sha=${APK_SHA:-$GITHUB_SHA}
+          subject=$(git log -1 --format=%s "$source_sha")
           notes="**Modifiche:** $subject"$'\n\n'
           notes+="APK universale ARM64/ARMv7, pacchetto it.pez8. [GitHub Actions]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID)."
           if [[ "$BUILD_NUMBER" == 337 ]]; then
@@ -83,10 +109,10 @@ jobs:
           fi
           if [[ -n $(git ls-remote --tags origin "refs/tags/$tag") ]]; then
             tag_sha=$(gh api "repos/$GITHUB_REPOSITORY/commits/$tag" --jq '.sha')
-            test "$tag_sha" = "$GITHUB_SHA"
+            test "$tag_sha" = "$source_sha"
             target=(--verify-tag)
           else
-            target=(--target "$GITHUB_SHA")
+            target=(--target "$source_sha")
           fi
           gh release create "$tag" pez8.apk "${target[@]}" --latest \
             --title "Build #$BUILD_NUMBER" --notes "$notes"
