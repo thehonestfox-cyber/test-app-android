@@ -15,4 +15,5 @@
     <color name="echo_events_highlight">#27282D</color>
     <color name="echo_focus_overlay">#38A5A5A5</color>
     <color name="echo_touch_ripple_tint">#33FFFFFF</color>
+    <color name="echo_playback_badge_surface">@android:color/black</color>
 </resources>

@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SmallNowPlayingButton, Echo Expressive 4.1.2 (854). La riga gestisce tocco e focus. -->
+<com.google.android.material.button.MaterialButton xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    style="@style/Widget.Material3.Button.IconButton"
+    android:layout_width="32dp"
+    android:layout_height="32dp"
+    android:layout_gravity="bottom|end"
+    android:insetLeft="0dp"
+    android:insetTop="0dp"
+    android:insetRight="0dp"
+    android:insetBottom="0dp"
+    android:padding="3dp"
+    android:alpha="0.66"
+    android:visibility="gone"
+    android:clickable="false"
+    android:focusable="false"
+    android:importantForAccessibility="no"
+    app:backgroundTint="@color/echo_playback_badge_surface"
+    app:icon="@drawable/anim_now_playing"
+    app:iconGravity="textStart"
+    app:iconSize="18dp"
+    app:iconTint="?attr/colorOnSurface" />

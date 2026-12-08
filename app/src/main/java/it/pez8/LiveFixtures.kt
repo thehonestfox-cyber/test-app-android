@@ -71,7 +71,7 @@ object LiveFixtures {
         }
     }
 
-    fun isAuto(categoryName: String) = leagueOf(categoryName) != null || MandraCalendar.isSport(categoryName)
+    fun isAuto(categoryName: String) = leagueOf(categoryName) != null || MandraCalendar.isSport(categoryName) || UefaCup.fromLabel(categoryName) != null
 
     // ---- categorie automatiche: campionati (Serie A/B/C) oppure sport del calendario MandraKodi ----
     // Chi usa queste funzioni non deve sapere quale dei due tipi e' una categoria: ci pensa leagueOf().
@@ -277,78 +277,9 @@ object LiveFixtures {
         return l
     }
 
-    // "Under 23" e "U23", "Next Gen" e "NextGen" sono la stessa cosa
-    private val underRe = Regex("""\bunder\s*(\d{2})\b""")
-    private val nextGenRe = Regex("""\bnext\s*gen(?:eration)?\b""")
-    private val youthTok = Regex("""u\d{2}|nextgen|primavera""")
-    private val numberedRe = Regex("""\d{3}$""")
-    private val nonAlnumRe = Regex("""[^a-z0-9]+""")
-    private val qualityTok = setOf("fhd", "hd", "sd", "uhd", "4k", "hevc", "h265", "it", "ita")
+    fun skyChannelNames(f: Fixture): List<String> = ItalianEventChannels.guideNames(f, skyStored())
 
-    private fun teamWords(s: String): Set<String> {
-        var t = FixtureParsers.fold(s)
-        t = underRe.replace(t) { "u" + it.groupValues[1] }
-        t = nextGenRe.replace(t, "nextgen")
-        return words(t).toSet()
-    }
-
-    /** Stessa squadra anche se scritta piu' corta o piu' lunga ("Ospitaletto" / "Ospitaletto Franciacorta"); le seconde squadre non si confondono con le prime. */
-    private fun sameTeam(a: String, b: String): Boolean {
-        val ta = teamWords(a)
-        val tb = teamWords(b)
-        if (ta.isEmpty() || tb.isEmpty()) return false
-        if (ta.any { youthTok.matches(it) } != tb.any { youthTok.matches(it) }) return false
-        if (!(ta.containsAll(tb) || tb.containsAll(ta))) return false
-        return (ta intersect tb).any { it.length >= 4 || youthTok.matches(it) }
-    }
-
-    /** I canali Sky indicati per la partita (nell'ordine di Sky), o vuoto se la guida non la elenca. */
-    fun skyChannelNames(f: Fixture): List<String> {
-        for (m in skyStored()) {
-            val t = m.teams
-            for (i in t.indices) {
-                if (t[i] != '-' && t[i] != '\u2013') continue
-                if (sameTeam(f.home, t.substring(0, i)) && sameTeam(f.away, t.substring(i + 1))) return m.channels
-            }
-        }
-        return emptyList()
-    }
-
-    private val skyCalcioNumRe = Regex("""\bsky\s+calcio\s+(25[1-9]|[1-9])\b""")
-
-    /** Nome del canale senza qualita'/lingua e con "Uno" = "1", per confrontare "Sky Sport 251" con "SKY SPORT 251 FHD". */
-    private fun skyKey(s: String): String {
-        val folded = skyCalcioNumRe.replace(FixtureParsers.fold(s)) { m ->
-            val n = m.groupValues[1]
-            "sky sport " + if (n.length == 1) "25$n" else n
-        }
-        return folded.replace(nonAlnumRe, " ").trim().split(' ')
-            .filter { it.isNotEmpty() && it !in qualityTok }
-            .map { if (it == "uno") "1" else it }
-            .joinToString(" ")
-    }
-
-    /** Canali Sky della playlist per nome, ordinati per priorità fonte e poi qualità. */
-    private fun skyIndex(playlist: List<Channel>): Map<String, List<Channel>> =
-        playlist.filter { FixtureParsers.fold(it.name).contains("sky") }
-            .groupBy { skyKey(it.name) }
-            .mapValues { e ->
-                e.value.sortedWith(compareBy<Channel>({ it.sourceRank }, { qualityRank(it.quality) }))
-            }
-
-    /** I canali Sky della partita presenti in catalogo: prima i numerati (251, 252... dedicati alla Serie C), poi gli altri. */
-    private fun skyChannels(f: Fixture, idx: Map<String, List<Channel>>): List<Channel> {
-        if (idx.isEmpty()) return emptyList()
-        val names = skyChannelNames(f)
-        if (names.isEmpty()) return emptyList()
-        val out = ArrayList<Channel>()
-        for (n in names.sortedBy { if (numberedRe.containsMatchIn(it)) 0 else 1 }) {
-            idx[skyKey(n)]?.let { out.addAll(it) }
-        }
-        return out
-    }
-
-    // ---- modifiche e rimozioni dell'admin sugli eventi automatici (per partita) ----
+    // ---- modifiche e rimozioni dell’admin sugli eventi automatici ----
 
     private fun memo(prefKey: String): JSONObject {
         val o = try { JSONObject(prefs?.getString(prefKey, null) ?: "{}") } catch (_: Exception) { JSONObject() }
@@ -469,23 +400,36 @@ object LiveFixtures {
      */
     /**
      * Gli eventi (come Channel) di una categoria automatica; chi non ha un canale ha url vuoto.
-     * Serie C: prima il canale Sky indicato da Sky per la partita, poi quello della squadra di casa.
+     * Feed con entrambe le squadre, poi guida Sky (Serie C), poi il canale della squadra di casa.
      * Le partite tolte dall'admin non ci sono; quelle modificate hanno il nome/canale scelto.
      */
     fun events(league: String, fixtures: Map<String, List<Fixture>>, playlist: List<Channel>, category: String): List<Channel> {
         val removed = memo("del_$league")
         val edits = memo("ovr_$league")
-        val skyIdx = if (league == "C") skyIndex(playlist) else emptyMap()
-        return (fixtures[league] ?: emptyList()).filter { !removed.has(key(it)) }.map { f ->
+        val matches = fixtures[league].orEmpty()
+        if (matches.isEmpty()) return emptyList()
+        val spainIndex = if (league == LALIGA) LaLigaChannels.Index(playlist) else null
+        val byPriority = compareBy<Channel>({ it.sourceRank }, { qualityRank(it.quality) })
+        val italyIndex = if (spainIndex == null) ItalianEventChannels.Index(playlist, byPriority) else null
+        val byLaLigaTeamPriority = compareBy<Channel> { it.category != Categorizer.DAZN_LALIGA }.then(byPriority)
+        return matches.filter { !removed.has(key(it)) }.map { f ->
             val candidates = ArrayList<Channel>()
-            if (league == "C") candidates.addAll(skyChannels(f, skyIdx))
-            candidates.addAll(findChannels(f.home, playlist, partial = league != "C"))
+            val guideNames = if (league == "C") skyChannelNames(f) else emptyList()
+            if (spainIndex != null) {
+                val (event, team) = spainIndex.candidates(f.home, f.away)
+                candidates.addAll(event.sortedWith(byPriority))
+                candidates.addAll(team.sortedWith(byLaLigaTeamPriority))
+            } else if (italyIndex != null) {
+                candidates.addAll(italyIndex.event(f))
+                candidates.addAll(italyIndex.fromGuide(guideNames))
+                val home = italyIndex.home(f)
+                candidates.addAll(home.ifEmpty { findChannels(f.home, playlist, partial = league != "C") })
+            }
             val allUrls = candidates.flatMap { listOf(it.url) + it.fallbacks }.filter { it.isNotEmpty() }.distinct()
             val ch = candidates.firstOrNull()
             // nomi ESATTAMENTE come nel repo degli stemmi (pez8-images); se la squadra non c'e' resta il nome della fonte
-            val isSpain = league == LALIGA
-            val home = if (isSpain) f.home else SportsDb.canonicalName(f.home, league) ?: f.home
-            val away = if (isSpain) f.away else SportsDb.canonicalName(f.away, league) ?: f.away
+            val home = if (spainIndex != null) LaLigaChannels.displayName(f.home) else SportsDb.canonicalName(f.home, league) ?: f.home
+            val away = if (spainIndex != null) LaLigaChannels.displayName(f.away) else SportsDb.canonicalName(f.away, league) ?: f.away
             val name = "$home - $away"
             val base = Channel(
                 name = name,
@@ -497,6 +441,7 @@ object LiveFixtures {
                 start = f.start,
                 end = f.start + FixtureParsers.FINISH_MS,
                 evKey = key(f),
+                tv = guideNames.joinToString(" · "),
                 fallbacks = allUrls.drop(1)
             )
             applyOverride(base, edits.optJSONObject(key(f)))

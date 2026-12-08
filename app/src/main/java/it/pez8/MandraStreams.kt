@@ -385,8 +385,9 @@ object MandraStreams {
     private fun mergeByChannel(list: List<Channel>): List<Channel> {
         val groups = LinkedHashMap<String, MutableList<Channel>>(list.size)
         for (ch in list) {
-            val k = mergeKey(ch.name)
-            if (k.isEmpty()) continue
+            val nameKey = mergeKey(ch.name)
+            if (nameKey.isEmpty()) continue
+            val k = if (ch.category == Categorizer.DAZN_LALIGA) "laliga:$nameKey" else nameKey
             var bucket = groups[k]
             if (bucket == null) {
                 bucket = ArrayList(1)
