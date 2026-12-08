@@ -612,7 +612,8 @@ class MainActivity : AppCompatActivity() {
     private fun selectedAccentColor() = when (prefs.getString("accent_key", null)) {
         "custom" -> prefs.getInt("custom_accent_color", Color.BLACK)
         "pearl" -> getColor(R.color.pez_custom_pearl)
-        else -> Color.BLACK
+        "black" -> Color.BLACK
+        else -> getColor(R.color.pez_home_glow)
     }
 
     private fun applyColorOverlays() {
@@ -624,9 +625,10 @@ class MainActivity : AppCompatActivity() {
             val style = when (prefs.getString("accent_key", null)) {
                 "custom" -> R.style.PezAccentCustom
                 "pearl" -> R.style.PezAccentPearl
-                else -> R.style.PezAccentBlack
+                "black" -> R.style.PezAccentBlack
+                else -> null // Il giallo della Home è già nel tema base.
             }
-            theme.applyStyle(style, true)
+            style?.let { theme.applyStyle(it, true) }
         }
         if (pitchBlackOn() && nightNow() == Configuration.UI_MODE_NIGHT_YES) {
             theme.applyStyle(R.style.PezPitchBlack, true)
@@ -5528,12 +5530,13 @@ class MainActivity : AppCompatActivity() {
             item.setOnClickListener {
                 if (!active) {
                     prefs.edit().putString("custom_accent_colors", savedAccentColors().joinToString(","))
-                        .putString("accent_key", "custom").putInt("custom_accent_color", color)
+                        .putString("accent_key", if (color == getColor(R.color.pez_home_glow)) "home" else "custom")
+                        .putInt("custom_accent_color", color)
                         .putInt("custom_accent_on_color", contrastingInk(color)).apply()
                     refreshAccentTheme()
                 }
             }
-            if (enabled && !active) item.setOnLongClickListener {
+            if (enabled && !active && color != getColor(R.color.pez_home_glow)) item.setOnLongClickListener {
                 saveAccentColors(savedAccentColors() - color)
                 refreshAdmin()
                 true
@@ -5564,7 +5567,7 @@ class MainActivity : AppCompatActivity() {
         val stored = prefs.getString("custom_accent_colors", null)
         val colors = stored?.split(',')?.mapNotNull { it.toIntOrNull() }
             ?: listOf(Color.BLACK, getColor(R.color.pez_custom_pearl))
-        return (listOf(selectedAccentColor()) + colors).distinct()
+        return (listOf(selectedAccentColor(), getColor(R.color.pez_home_glow)) + colors).distinct()
     }
 
     private fun saveAccentColors(colors: List<Int>) {

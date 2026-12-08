@@ -9,18 +9,10 @@
     <color name="pez_tile">#2A3640</color>               <!-- rettangoli della home (colore unico) -->
     <color name="pez_text">#FFFFFF</color>
     <color name="pez_text_secondary">#C4CBD0</color>
-    <color name="pez_accent">#1D4ED8</color>             <!-- Primary: Material 3 blue -->
-    <color name="pez_on_accent">#FFFFFF</color>
-    <color name="pez_primary_container">#1D4ED8</color>
-    <color name="pez_on_primary_container">#FFFFFF</color>
-    <color name="pez_secondary">#1D4ED8</color>
-    <color name="pez_on_secondary">#FFFFFF</color>
-    <color name="pez_secondary_container">#1D4ED8</color>
-    <color name="pez_on_secondary_container">#FFFFFF</color>
-    <color name="pez_tertiary">#1D4ED8</color>
-    <color name="pez_on_tertiary">#FFFFFF</color>
-    <color name="pez_tertiary_container">#1D4ED8</color>
-    <color name="pez_on_tertiary_container">#FFFFFF</color>
+    <color name="pez_accent">@color/pez_home_glow</color>
+    <color name="pez_on_accent">@android:color/black</color>
+    <color name="pez_primary_container">@color/pez_home_glow</color>
+    <color name="pez_on_primary_container">@android:color/black</color>
     <color name="pez_error">#FFB4AB</color>
     <color name="pez_on_error">#690005</color>
     <color name="pez_outline">#6B777F</color>
@@ -29,7 +21,6 @@
     <color name="pez_menu_divider">#1AFFFFFF</color> <!-- linea AppBarOutline di Echo Expressive -->
     <color name="pez_settings_card">#0D0E13</color> <!-- contenitore arrotondato impostazioni -->
 
-    <color name="pez_preference_heading">#AFC6FF</color>
     <color name="pez_custom_primary">@color/pez_custom_pearl</color>
     <color name="pez_custom_on_primary">@color/pez_custom_black</color>
 </resources>

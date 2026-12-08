@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Il giallo è riservato alla sfumatura della Home. -->
+    <!-- Colore del marchio: sfumatura della Home e seme della palette predefinita. -->
     <color name="pez_home_glow">#F6FF00</color>
     <color name="pez_background">#FFFFFF</color>
     <color name="pez_surface">#FFFFFF</color>
@@ -10,18 +10,19 @@
     <color name="pez_tile">#3B474E</color>               <!-- rettangoli della home (colore unico) -->
     <color name="pez_text">#000000</color>
     <color name="pez_text_secondary">#4A555C</color>
-    <color name="pez_accent">#1D4ED8</color>             <!-- Primary: Material 3 blue, pulsanti e titoli di sezione -->
-    <color name="pez_on_accent">#FFFFFF</color>
-    <color name="pez_primary_container">#1D4ED8</color>
-    <color name="pez_on_primary_container">#FFFFFF</color>
-    <color name="pez_secondary">#1D4ED8</color>
-    <color name="pez_on_secondary">#FFFFFF</color>
-    <color name="pez_secondary_container">#1D4ED8</color>
-    <color name="pez_on_secondary_container">#FFFFFF</color>
-    <color name="pez_tertiary">#1D4ED8</color>
-    <color name="pez_on_tertiary">#FFFFFF</color>
-    <color name="pez_tertiary_container">#1D4ED8</color>
-    <color name="pez_on_tertiary_container">#FFFFFF</color>
+    <!-- Su sfondi chiari, la tonalità scura mantiene leggibili titoli e icone. -->
+    <color name="pez_accent">#606400</color>
+    <color name="pez_on_accent">@android:color/white</color>
+    <color name="pez_primary_container">@color/pez_home_glow</color>
+    <color name="pez_on_primary_container">@android:color/black</color>
+    <color name="pez_secondary">@color/pez_accent</color>
+    <color name="pez_on_secondary">@color/pez_on_accent</color>
+    <color name="pez_secondary_container">@color/pez_primary_container</color>
+    <color name="pez_on_secondary_container">@color/pez_on_primary_container</color>
+    <color name="pez_tertiary">@color/pez_accent</color>
+    <color name="pez_on_tertiary">@color/pez_on_accent</color>
+    <color name="pez_tertiary_container">@color/pez_primary_container</color>
+    <color name="pez_on_tertiary_container">@color/pez_on_primary_container</color>
     <color name="pez_error">#BA1A1A</color>
     <color name="pez_on_error">#FFFFFF</color>
     <color name="pez_outline">#6B777F</color>
@@ -30,7 +31,6 @@
     <color name="pez_menu_divider">#14000000</color> <!-- linea AppBarOutline di Echo Expressive -->
     <color name="pez_settings_card">#F2F3F7</color> <!-- contenitore arrotondato impostazioni -->
 
-    <color name="pez_preference_heading">#3B5BA9</color>
 
     <!-- ARGB decimale: -395009 e -16777216. -->
     <color name="pez_custom_pearl">#FFF9F8FF</color>
