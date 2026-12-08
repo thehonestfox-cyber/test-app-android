@@ -91,3 +91,9 @@ Verifica manuale in **Impostazioni → Aspetto e stile**:
 2. Ripetere e premere **Aggiungi**: compare il campione, ma la spunta resta sul colore precedente. Toccare il nuovo campione: passa al primo posto con la spunta e il tema cambia.
 3. Tenere premuto un campione non selezionato: viene rimosso, senza modificare la selezione. Riavviare l’app e verificare che la raccolta e la selezione siano conservate, anche aggiornando dalla #421.
 4. Spegnere l’interruttore: **+** e campioni sono disabilitati. Sui dispositivi compatibili si torna ai colori di sistema; riaccendendolo si ritrova la selezione. Ripetere in tema chiaro e scuro, con e senza AMOLED.
+
+### Confronto con la release Expressive 854
+
+Riferimento preciso: [TheWinner02/echo-nightly, Echo 4.1.2 Expressive](https://github.com/TheWinner02/echo-nightly/releases/tag/v4.1.2.854_6267687%28854%29), sorgenti al commit `f210820680cd5e7bdcb383e3daab3fa2c06b71e0` ([licenza](https://github.com/TheWinner02/echo-nightly/blob/f210820680cd5e7bdcb383e3daab3fa2c06b71e0/LICENSE.md)). Nel layout compilato `fragment_generic_collapsable` il pannello usa `navBackground`: `colorSurfaceContainer` normalmente, `colorSurfaceContainerLowest` in AMOLED. I vettori `ic_add_20dp` e `ic_check_20dp` e il layout adattato `echo_accent_swatch` provengono da questa versione. La maschera `colorSurfaceContainer` al 60% riguarda solo la visualizzazione del campione attivo: non modifica il colore salvato né quello passato a Material. Il titolo di categoria e lo switch usano i ruoli del tema, non il bianco o il verde campionati dalla foto.
+
+Per confrontare su dispositivo, usare la stessa modalità chiara/scura, lo stesso colore, lo stesso contrasto di sistema e gli stessi stati di AMOLED e barra sfumata. Selezionare un secondo campione: il primo deve tornare a colore pieno. Il numero dei campioni dipende dalla raccolta dell’utente e non viene forzato per riprodurre lo screenshot.

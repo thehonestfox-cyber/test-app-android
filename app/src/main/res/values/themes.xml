@@ -70,6 +70,7 @@
 
         <item name="bottomSheetDialogTheme">@style/EchoBottomSheetDialog</item>
 
+        <item name="pezSettingsSurface">?attr/colorSurfaceContainer</item>
         <item name="pezSelection">?attr/colorSecondaryContainer</item>
     </style>
 
@@ -164,7 +165,7 @@
     <style name="PezPitchBlack" parent="">
         <item name="android:colorBackground">@android:color/black</item>
         <item name="colorSurface">@android:color/black</item>
-        <item name="colorSurfaceContainerLowest">@android:color/black</item>
+        <item name="pezSettingsSurface">?attr/colorSurfaceContainerLowest</item>
     </style>
 
     <!-- Accenti personalizzati per "Aspetto e stile" -> Colore Tema Personalizzato -->

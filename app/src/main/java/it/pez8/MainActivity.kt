@@ -478,6 +478,11 @@ class MainActivity : AppCompatActivity() {
                 root.setPadding(0, 0, 0, 0)
                 currentView?.setPadding(b.left, b.top, b.right, b.bottom)
             }
+            ::adminView.isInitialized && currentView === adminView && fadedNavBarOn() -> {
+                // Come Echo: il pannello prosegue dietro la barra gestuale; l'ultima riga resta raggiungibile.
+                root.setPadding(b.left, b.top, b.right, 0)
+                adminList.setPadding(0, 0, 0, dp(24) + b.bottom)
+            }
             onEventDetail -> {
                 root.setPadding(0, 0, 0, 0)
                 applyEventDetailInsets()
@@ -488,6 +493,7 @@ class MainActivity : AppCompatActivity() {
             }
             else -> {
                 root.setPadding(b.left, b.top, b.right, b.bottom)
+                if (::adminView.isInitialized && currentView === adminView) adminList.setPadding(0, 0, 0, dp(24))
             }
         }
     }
@@ -5381,7 +5387,7 @@ class MainActivity : AppCompatActivity() {
     // --- Categorie impostazioni Expressive (Lettore / Aspetto e stile / Altro / Informazioni) ---
 
     private val themeKeys = listOf("light", "dark", "system")
-    private val themeLabels = arrayOf("Chiaro", "Scuro", "Sistema")
+    private val themeLabels = arrayOf("Light", "Dark", "System")
     private val bufferKeys = listOf("low", "balanced", "high")
     private val bufferLabels = arrayOf(
         "Basso (minima latenza · ~10s)",
@@ -5397,8 +5403,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun expressiveSectionHeader(title: String): TextView {
-        val accentCol = if (customAccentOn()) c(androidx.appcompat.R.attr.colorPrimary)
-            else getColor(R.color.pez_preference_heading)
+        val accentCol = c(androidx.appcompat.R.attr.colorPrimary)
         return tv(title, 14f, accentCol).apply {
             setTypeface(typeface, Typeface.BOLD)
             setPadding(dp(24), dp(24), dp(24), dp(24))
@@ -5481,35 +5486,35 @@ class MainActivity : AppCompatActivity() {
             setPadding(dp(24), dp(20), dp(24), dp(20))
             alpha = if (enabled) 1f else 0.66f
         }
-        fun chip(fill: Int, label: String, icon: Int?, tint: Int, click: () -> Unit) = FrameLayout(this).apply {
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                setColor(fill)
-                setStroke(dp(1), c(MR.attr.colorOutlineVariant))
-            }
-            contentDescription = label
-            setOnClickListener { click() }
+        fun chipParams() = LinearLayout.LayoutParams(dp(48), dp(48)).apply { marginEnd = dp(16) }
+        val add = MaterialCardView(this).apply {
+            radius = dp(24).toFloat()
+            setCardBackgroundColor(c(MR.attr.colorSurfaceContainer))
+            contentDescription = "Aggiungi un colore"
+            setOnClickListener { colorPickerDialog() }
             isEnabled = enabled
             isFocusable = enabled
-            grayFocus(0, oval = true)
-            if (icon != null) addView(ImageView(context).apply {
-                setImageResource(icon)
-                imageTintList = ColorStateList.valueOf(tint)
+            useGrayCardFocus(keepNativeRipple = true)
+            addView(ImageView(context).apply {
+                setImageResource(R.drawable.ic_add_20dp)
+                scaleType = ImageView.ScaleType.FIT_CENTER
+                imageTintList = ColorStateList.valueOf(c(MR.attr.colorOnSurface))
             }, FrameLayout.LayoutParams(dp(24), dp(24), Gravity.CENTER))
         }
-        fun chipParams() = LinearLayout.LayoutParams(dp(48), dp(48)).apply { marginEnd = dp(16) }
-        row.addView(chip(c(MR.attr.colorSurfaceContainerHigh), "Aggiungi un colore", R.drawable.ic_add,
-            c(MR.attr.colorOnSurface)) {
-            colorPickerDialog()
-        }, chipParams())
+        row.addView(add, chipParams())
         val samples = LinearLayout(this)
         val selected = selectedAccentColor()
         savedAccentColors().forEach { color ->
             val active = selected == color
             val name = "#%06X".format(color and 0xffffff)
-            val item = chip(color, if (active) "$name, selezionato" else name,
-                if (active) R.drawable.ic_check else null,
-                contrastingInk(color)) {
+            val item = layoutInflater.inflate(R.layout.echo_accent_swatch, samples, false) as MaterialCardView
+            item.setCardBackgroundColor(color)
+            item.findViewById<View>(R.id.accentSelected).visibility = if (active) View.VISIBLE else View.GONE
+            item.contentDescription = if (active) "$name, selezionato" else name
+            item.isEnabled = enabled
+            item.isFocusable = enabled
+            item.useGrayCardFocus(keepNativeRipple = true)
+            item.setOnClickListener {
                 if (!active) {
                     prefs.edit().putString("custom_accent_colors", savedAccentColors().joinToString(","))
                         .putString("accent_key", "custom").putInt("custom_accent_color", color)
@@ -5587,7 +5592,7 @@ class MainActivity : AppCompatActivity() {
             addView(expressiveClickRow(
                 title = "Tema",
                 subtitle = "Valore : ${themeLabels[i]}",
-                note = "Scegli il tema chiaro, scuro o di sistema."
+                note = "Vuoi accecarti?"
             ) { themeDialog() })
 
             addView(expressiveSwitchRow(
