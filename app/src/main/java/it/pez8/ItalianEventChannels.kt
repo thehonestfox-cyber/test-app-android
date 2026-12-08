@@ -21,7 +21,7 @@ internal object ItalianEventChannels {
     private val skyNames = setOf("arena", "calcio", "max", "mix", "1", "uno")
     private val shifted = Regex("""\+\s*\d+\b""")
     private val versus = Regex("""\s*[-–—−]\s*|\s+v(?:s\.?)?\s+""", RegexOption.IGNORE_CASE)
-    private val label = Regex("""^(?:(?:it|ita|italia|italy)\s*[|:/-]+\s*|(?:lega\s*pro|serie\s*[abc](?:\s+bkt)?|sky\s+sport(?:\s+\w+)?)\s*[:|]\s*)+""")
+    private val label = Regex("""^(?:(?:it|ita|italia|italy)\s*[|:/-]+\s*|(?:lega\s*pro|(?:uefa\s+)?(?:champions|europa(?:\s+conference)?|conference)\s+league|serie\s*[abc](?:\s+bkt)?|sky\s+sport(?:\s+\w+)?)\s*[:|]\s*)+""")
     private val nonLive = Regex("""\b(highlights?|sintesi|replica|replay|differita)\b""")
 
     private fun tokens(s: String) = nonAlnum.replace(s, " ").trim().split(' ').filter { it.isNotEmpty() }
@@ -105,6 +105,22 @@ internal object ItalianEventChannels {
                 val keys = (pairs(ch.rawName) + (if (ch.name == ch.rawName) emptySequence() else pairs(ch.name))).distinct()
                 for (key in keys) fixtures.getOrPut(key) { ArrayList() }.add(ch)
             }
+        }
+
+        /** Il calendario UEFA fornisce un titolo unico, anche senza spazi intorno al trattino. */
+        fun cupCandidates(title: String, guide: List<String>, exactBroadcaster: (String) -> List<Channel>): List<Channel> {
+            val teams = pairs(title).toList()
+            val eventFeeds = teams.flatMap { fixtures[it].orEmpty() }.distinct().sortedWith(priority)
+            val broadcasters = sortGuide(guide).flatMap { name ->
+                when {
+                    name.isBlank() || name.trim().equals("Sky", true) -> emptyList()
+                    skyKey(name) != null -> fromGuide(listOf(name))
+                    else -> exactBroadcaster(name).filter { it.url.isNotBlank() }
+                }
+            }
+            // Con un trattino interno al nome del club, non scegliere una squadra ambigua.
+            val homeFeed = teams.singleOrNull()?.let { homes[it.first].orEmpty().sortedWith(priority) }.orEmpty()
+            return (eventFeeds + broadcasters + homeFeed).distinct()
         }
 
         fun event(f: Fixture): List<Channel> = fixtures[team(f.home) to team(f.away)].orEmpty().sortedWith(priority)

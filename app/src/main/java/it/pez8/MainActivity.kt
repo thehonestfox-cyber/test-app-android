@@ -3939,12 +3939,12 @@ class MainActivity : AppCompatActivity() {
 
     // Nome originale del canale abbinato; se manca la fonte usa i nomi della guida TV.
     private fun liveSub(ch: Channel): String {
-        if (UefaCup.fromLabel(ch.category) != null && ch.tv.isNotBlank()) return ch.tv
+        val cup = UefaCup.fromLabel(ch.category) != null
         val channelName = ch.rawName.trim()
         val guideName = ch.tv.trim()
         return when {
-            ch.url.isNotBlank() && channelName.isNotEmpty() && (channelName != ch.name || guideName.isEmpty()) -> channelName
-            guideName.isNotEmpty() && ch.url.isBlank() && LiveFixtures.leagueOf(ch.category) == "C" -> "$guideName · flusso non disponibile"
+            ch.url.isNotBlank() && channelName.isNotEmpty() && (cup || channelName != ch.name || guideName.isEmpty()) -> channelName
+            guideName.isNotEmpty() && ch.url.isBlank() && (cup || LiveFixtures.leagueOf(ch.category) == "C") -> "$guideName · flusso non disponibile"
             guideName.isNotEmpty() -> guideName
             ch.url.isNotBlank() -> ch.name
             else -> "Canale non trovato"

@@ -428,13 +428,13 @@ object MandraCalendar {
         val removed = memo(DEL)
         val edits = memo(OVR)
         val idx = index(playlist)
+        val cupIndex = cup?.let { ItalianEventChannels.Index(playlist, chanComparator) }
         return current().filter { it.sport == sport && (cup == null || cup.includes(it)) && !removed.has(key(it)) }.map { e ->
-            // Per le coppe non indovinare il canale da una piattaforma generica (es. «Sky»).
-            val matches = if (cup == null) findChannels(e, idx, playlist) else e.tv.flatMap { broadcaster ->
-                val tokens = chanKey(broadcaster)
-                idx.exact[tokens.joinToString(" ")].orEmpty() + idx.joined[tokens.joinToString("")].orEmpty()
-            }
             val title = cup?.matchName(e.title) ?: e.title
+            val matches = cupIndex?.cupCandidates(title, e.tv) { broadcaster ->
+                val tokens = chanKey(broadcaster)
+                idx.joined[tokens.joinToString("")].orEmpty()
+            } ?: findChannels(e, idx, playlist)
             val allUrls = matches.flatMap { listOf(it.url) + it.fallbacks }.filter { it.isNotEmpty() }.distinct()
             val ch = matches.firstOrNull()
             val base = Channel(

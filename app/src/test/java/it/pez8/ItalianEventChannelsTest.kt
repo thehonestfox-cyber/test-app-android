@@ -62,6 +62,27 @@ class ItalianEventChannelsTest {
         assertEquals(listOf(catalog.last()), index.home(match))
     }
 
+    @Test fun cupLooksUpTheFixtureThenBroadcasterThenHomeInThePlaylist() {
+        val named = stream("IT | UEFA Champions League: Napoli vs. Bruges FHD", "event")
+        val tv = stream("IT: Sky Calcio 2 HD", "252")
+        val home = stream("Napoli", "home")
+        val index = ItalianEventChannels.Index(listOf(home, tv, named,
+            stream("Napoli-Bruges Replay", "replay"), stream("Napoli-Bruges U19", "youth"),
+            stream("Bruges-Napoli", "reversed")), compareBy { it.sourceRank })
+        assertEquals(listOf(named, tv, home), index.cupCandidates("Napoli-Bruges", listOf("Sky", "Sky Sport 252")) { error(it) })
+        assertEquals(listOf(named, home), index.cupCandidates("Napoli-Bruges", emptyList()) { error(it) })
+        assertTrue(index.cupCandidates("Roma-PSG", listOf("Sky")) { error(it) }.isEmpty())
+    }
+
+    @Test fun cupRetainsNonSkyBroadcastersAndHyphenatedClubNames() {
+        val prime = stream("Amazon Prime Video HD", "prime")
+        val named = stream("Paris Saint-Germain vs Inter", "event")
+        val index = ItalianEventChannels.Index(listOf(named, prime), compareBy { it.sourceRank })
+        assertEquals(listOf(named, prime), index.cupCandidates("Paris Saint-Germain-Inter", listOf("Amazon Prime Video")) {
+            if (it == "Amazon Prime Video") listOf(prime) else emptyList()
+        })
+    }
+
     @Test fun mixedManualPlaylistKeepsCompactItalianSkyAliases() {
         val playlist = """
             #EXTM3U
