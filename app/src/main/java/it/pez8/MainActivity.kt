@@ -1359,6 +1359,7 @@ class MainActivity : AppCompatActivity() {
     // - Mappa solo sullo STESSO segmento esatto (mai hlsLatestSegmentUrl su un altro segmento, che
     //   causava scatti/lag di PTS e crash MediaCodec dopo qualche minuto).
     @Volatile private var hlsRootUrl: String = ""
+    @Volatile private var nativeHlsVariants = false
     @Volatile private var hlsInitialRedirectUrl: String = ""
     @Volatile private var hlsActiveRedirectUrl: String = ""
     @Volatile private var hlsInitialBasePrefix: String = ""
@@ -1372,22 +1373,7 @@ class MainActivity : AppCompatActivity() {
     @Volatile private var hlsPendingDiscontinuitySeq: Long = -1L
     private val hlsRenewLock = Any()
     private val hlsSegBySeq = ConcurrentHashMap<Long, String>()
-    private val hlsSegByName = ConcurrentHashMap<String, String>()
     private val hlsSeqByUrl = ConcurrentHashMap<String, Long>()
-    private val hlsDeliveredSegNames: MutableSet<String> =
-        Collections.synchronizedSet(object : LinkedHashSet<String>() {
-            override fun add(element: String): Boolean {
-                val added = super.add(element)
-                while (size > 96) {
-                    val it = iterator()
-                    if (it.hasNext()) {
-                        it.next()
-                        it.remove()
-                    } else break
-                }
-                return added
-            }
-        })
 
     // Diagnostica flusso in tempo reale ("Statistiche flusso" in Impostazioni › Generali)
     @Volatile private var statsRebufCount: Int = 0
@@ -1400,19 +1386,12 @@ class MainActivity : AppCompatActivity() {
 
     private val m3u8UriAttrRe = Regex("""URI="([^"]+)"""")
     private val m3u8MediaSeqRe = Regex("""#EXT-X-MEDIA-SEQUENCE:(\d+)""")
-    private val trailingDigitsRe = Regex("""(\d+)(?=\.[A-Za-z0-9]+$)""")
 
     private fun dirPrefix(u: HttpUrl): String {
         val s = u.newBuilder().query(null).fragment(null).build().toString()
         val slash = s.lastIndexOf('/')
         return if (slash > 8) s.substring(0, slash + 1) else "$s/"
     }
-
-    private fun segFileName(urlStr: String): String =
-        urlStr.substringBefore('?').substringBefore('#').substringAfterLast('/')
-
-    private fun segTailNumber(urlStr: String): Long? =
-        trailingDigitsRe.find(segFileName(urlStr))?.groupValues?.get(1)?.toLongOrNull()
 
     private fun readM3u8Text(resp: Response): String {
         val bytes = resp.body?.bytes() ?: return ""
@@ -1447,8 +1426,7 @@ class MainActivity : AppCompatActivity() {
     private fun absolutizeAndIndexM3u8(
         body: String,
         baseUrl: HttpUrl,
-        switchedEdgeNode: Boolean = false,
-        afterTokenRenew: Boolean = false
+        switchedEdgeNode: Boolean = false
     ): String {
         val mediaSeqMatch = m3u8MediaSeqRe.find(body)
         val baseMediaSeq = mediaSeqMatch?.groupValues?.get(1)?.toLongOrNull() ?: 0L
@@ -1478,7 +1456,7 @@ class MainActivity : AppCompatActivity() {
             return sb.toString()
         }
 
-        class SegEntry(val seq: Long, val metaLines: List<String>, val absUrl: String, val fileName: String)
+        class SegEntry(val seq: Long, val metaLines: List<String>, val absUrl: String)
 
         val headerLines = ArrayList<String>()
         val footerLines = ArrayList<String>()
@@ -1507,28 +1485,12 @@ class MainActivity : AppCompatActivity() {
                 }
             } else {
                 val abs = baseUrl.resolve(t)?.toString() ?: t
-                val fn = segFileName(abs)
-                entries.add(SegEntry(curSeq, ArrayList(pendingMeta), abs, fn))
+                entries.add(SegEntry(curSeq, ArrayList(pendingMeta), abs))
                 pendingMeta.clear()
                 curSeq++
             }
         }
         footerLines.addAll(pendingMeta)
-
-        // Indicizza sempre tutti i segmenti del nuovo token (serve anche a resolveRenewedSegmentUrl)
-        for (e in entries) {
-            hlsSegBySeq[e.seq] = e.absUrl
-            hlsSeqByUrl[e.absUrl] = e.seq
-            if (e.fileName.isNotEmpty()) hlsSegByName[e.fileName] = e.absUrl
-        }
-        if (hlsSegBySeq.size > 120) {
-            val cutoff = curSeq - 60L
-            val itSeq = hlsSegBySeq.keys.iterator()
-            while (itSeq.hasNext()) if (itSeq.next() < cutoff) itSeq.remove()
-            val itUrl = hlsSeqByUrl.entries.iterator()
-            while (itUrl.hasNext()) if (itUrl.next().value < cutoff) itUrl.remove()
-            if (hlsSegByName.size > 160) hlsSegByName.clear()
-        }
 
         if (entries.isEmpty()) return body
 
@@ -1541,9 +1503,21 @@ class MainActivity : AppCompatActivity() {
         val lastEntrySeq = entries.last().seq
         val smallBackwardStep = prevMaxSeq >= 0L && lastEntrySeq < prevMaxSeq && (prevMaxSeq - lastEntrySeq) <= 10L
         val allBehindDelivered = maxDelivSeq >= 0L && lastEntrySeq <= maxDelivSeq && (maxDelivSeq - lastEntrySeq) <= 10L
-        val allAlreadyDelivered = entries.all { it.fileName.isNotEmpty() && it.fileName in hlsDeliveredSegNames }
-        if ((smallBackwardStep || allBehindDelivered || allAlreadyDelivered) && hlsLastValidM3u8.isNotEmpty()) {
+        if ((smallBackwardStep || allBehindDelivered) && hlsLastValidM3u8.isNotEmpty()) {
             return hlsLastValidM3u8
+        }
+
+        // Solo una finestra accettata può aggiornare gli URL di recupero.
+        for (e in entries) {
+            hlsSegBySeq[e.seq] = e.absUrl
+            hlsSeqByUrl[e.absUrl] = e.seq
+        }
+        if (hlsSegBySeq.size > 120) {
+            val cutoff = curSeq - 60L
+            val itSeq = hlsSegBySeq.keys.iterator()
+            while (itSeq.hasNext()) if (itSeq.next() < cutoff) itSeq.remove()
+            val itUrl = hlsSeqByUrl.entries.iterator()
+            while (itUrl.hasNext()) if (itUrl.next().value < cutoff) itUrl.remove()
         }
 
         // 2) Taglia dalla testa i segmenti già scaricati SOLO se c'è un vero cambio di nodo edge
@@ -1553,8 +1527,7 @@ class MainActivity : AppCompatActivity() {
         if (switchedEdgeNode) {
             while (startIdx < entries.size - 1) {
                 val e = entries[startIdx]
-                val alreadySeen = (e.fileName.isNotEmpty() && e.fileName in hlsDeliveredSegNames) ||
-                    (maxDelivSeq >= 0L && e.seq <= maxDelivSeq && (maxDelivSeq - e.seq) <= 10L)
+                val alreadySeen = (maxDelivSeq >= 0L && e.seq <= maxDelivSeq && (maxDelivSeq - e.seq) <= 10L)
                 if (alreadySeen) startIdx++ else break
             }
             hlsPendingDiscontinuitySeq = entries[startIdx].seq
@@ -1645,40 +1618,7 @@ class MainActivity : AppCompatActivity() {
                     return null
                 }
                 val freshUrl = r.request.url
-                // Se riautenticando su root siamo su una master playlist, seguiamo anche la prima variante
-                val lines = text.lineSequence().map { it.trim() }.filter { it.isNotEmpty() && !it.startsWith("#") }.toList()
-                if (lines.isNotEmpty() && lines.first().substringBefore('?').lowercase(Locale.ROOT).endsWith(".m3u8")) {
-                    val variantHttpUrl = freshUrl.resolve(lines.first())
-                    if (variantHttpUrl != null && hlsRootUrl == root) {
-                        val vr = try {
-                            rawPlayerOkHttp.newCall(reqRoot.newBuilder().url(variantHttpUrl).build()).execute()
-                        } catch (_: IOException) {
-                            null
-                        }
-                        vr?.use { vResp ->
-                            if (hlsRootUrl != root) return null
-                            if (vResp.isSuccessful) {
-                                val vText = readM3u8Text(vResp)
-                                if (vText.contains("#EXTM3U")) {
-                                    val vFinal = vResp.request.url
-                                    val newEdge = edgeAuthority(vFinal)
-                                    val prevEdge = hlsActiveEdgeAuthority
-                                    val switched = prevEdge.isNotEmpty() && prevEdge != newEdge
-                                    hlsActiveEdgeAuthority = newEdge
-                                    hlsActiveRedirectUrl = vFinal.toString()
-                                    hlsActiveBasePrefix = dirPrefix(vFinal)
-                                    val out = absolutizeAndIndexM3u8(
-                                        vText, vFinal, switchedEdgeNode = switched, afterTokenRenew = true
-                                    )
-                                    hlsLastValidM3u8At = SystemClock.elapsedRealtime()
-                                    statsTokenRenews++
-                                    statsLastEvent = triggerReason + (if (switched) " [nodo]" else "")
-                                    return out
-                                }
-                            }
-                        }
-                    }
-                }
+                if (HlsContinuity.isMultivariant(text)) return null
                 val newEdge = edgeAuthority(freshUrl)
                 val prevEdge = hlsActiveEdgeAuthority
                 val switched = prevEdge.isNotEmpty() && prevEdge != newEdge
@@ -1686,7 +1626,7 @@ class MainActivity : AppCompatActivity() {
                 hlsActiveRedirectUrl = freshUrl.toString()
                 hlsActiveBasePrefix = dirPrefix(freshUrl)
                 val out = absolutizeAndIndexM3u8(
-                    text, freshUrl, switchedEdgeNode = switched, afterTokenRenew = true
+                    text, freshUrl, switchedEdgeNode = switched
                 )
                 hlsLastValidM3u8At = SystemClock.elapsedRealtime()
                 statsTokenRenews++
@@ -1697,8 +1637,6 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun markSegmentDelivered(segUrl: String, originalReqUrl: String = "") {
-        val fn = segFileName(segUrl)
-        if (fn.isNotEmpty()) hlsDeliveredSegNames.add(fn)
         val seq = hlsSeqByUrl[segUrl]
             ?: (if (originalReqUrl.isNotEmpty()) hlsSeqByUrl[originalReqUrl] else null)
         if (seq != null && seq > hlsMaxDeliveredMediaSeq) {
@@ -1706,37 +1644,15 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun resolveRenewedSegmentUrl(failedUrl: String): String? {
-        val knownSeq = hlsSeqByUrl[failedUrl]
-        if (knownSeq != null) {
-            hlsSegBySeq[knownSeq]?.let { if (it != failedUrl) return it }
-        }
-        val fn = segFileName(failedUrl)
-        if (fn.isNotEmpty()) {
-            hlsSegByName[fn]?.let { if (it != failedUrl) return it }
-        }
-        val num = segTailNumber(failedUrl)
-        if (num != null) {
-            hlsSegBySeq[num]?.let { if (it != failedUrl) return it }
-            for ((k, v) in hlsSegByName) {
-                if (segTailNumber(k) == num && v != failedUrl) return v
-            }
-        }
-        val oldPref = hlsInitialBasePrefix
-        val newPref = hlsActiveBasePrefix
-        if (oldPref.isNotEmpty() && newPref.isNotEmpty() && oldPref != newPref && failedUrl.startsWith(oldPref)) {
-            return newPref + failedUrl.removePrefix(oldPref)
-        }
-        // Mai restituire un segmento diverso (es. l'ultimo della playlist): causerebbe salti PTS e scatti/crash!
-        return null
-    }
+    private fun resolveRenewedSegmentUrl(failedUrl: String): String? =
+        HlsContinuity.replacement(failedUrl, hlsSeqByUrl, hlsSegBySeq)
 
     private val xtreamStreamInterceptor = Interceptor { chain ->
         val req = chain.request()
         val reqUrl = req.url.toString()
 
         val root = hlsRootUrl
-        if (root.isEmpty()) return@Interceptor chain.proceed(req)
+        if (root.isEmpty() || nativeHlsVariants) return@Interceptor chain.proceed(req)
 
         // 1) Richiesta iniziale verso la root HLS: indicizza subito numeri di sequenza e prefisso post-302
         if (reqUrl == root) {
@@ -1746,6 +1662,10 @@ class MainActivity : AppCompatActivity() {
                 val finalStr = finalUrl.toString()
                 val text = readM3u8Text(resp)
                 if (text.contains("#EXTM3U")) {
+                    if (HlsContinuity.isMultivariant(text)) {
+                        if (root == hlsRootUrl) nativeHlsVariants = true
+                        return@Interceptor buildM3u8Response(resp, text)
+                    }
                     hlsActiveEdgeAuthority = edgeAuthority(finalUrl)
                     if (finalStr != root) {
                         hlsInitialRedirectUrl = finalStr
@@ -1832,13 +1752,7 @@ class MainActivity : AppCompatActivity() {
         // se un altro utente invalida il token a metà visione e il segmento dà 401/403/404/5xx
         // (ERROR_CODE_IO_BAD_HTTP_STATUS), rinnova di nascosto il token su root e scarica il
         // segmento corrispondente col nuovo token senza mai far andare in errore ExoPlayer!
-        val mappedInitial = run {
-            val oldPref = hlsInitialBasePrefix
-            val newPref = hlsActiveBasePrefix
-            if (oldPref.isNotEmpty() && newPref.isNotEmpty() && oldPref != newPref && reqUrl.startsWith(oldPref)) {
-                newPref + reqUrl.removePrefix(oldPref)
-            } else reqUrl
-        }
+        val mappedInitial = resolveRenewedSegmentUrl(reqUrl) ?: reqUrl
         val mappedHttpUrl = if (mappedInitial != reqUrl) mappedInitial.toHttpUrlOrNull() else null
         val segReq = if (mappedHttpUrl != null) req.newBuilder().url(mappedHttpUrl).build() else req
         val segResp = try {
@@ -1987,9 +1901,8 @@ class MainActivity : AppCompatActivity() {
         hlsLastRenewAt = 0L
         hlsPendingDiscontinuitySeq = -1L
         hlsSegBySeq.clear()
-        hlsSegByName.clear()
         hlsSeqByUrl.clear()
-        hlsDeliveredSegNames.clear()
+        nativeHlsVariants = false
     }
 
     private fun resetStreamStats() {
