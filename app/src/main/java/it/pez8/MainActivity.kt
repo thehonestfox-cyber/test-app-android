@@ -5452,9 +5452,11 @@ class MainActivity : AppCompatActivity() {
         title: String,
         subtitle: String,
         checked: Boolean,
+        enabled: Boolean = true,
         onChange: (Boolean) -> Unit
     ): View {
         val sw = MaterialSwitch(this).apply {
+            isEnabled = enabled
             isChecked = checked
             isClickable = false
             isFocusable = false
@@ -5464,6 +5466,10 @@ class MainActivity : AppCompatActivity() {
             sw.toggle()
             onChange(sw.isChecked)
         }.apply {
+            isEnabled = enabled
+            isClickable = enabled
+            isFocusable = enabled
+            if (!enabled) alpha = 0.5f
             accessibilityDelegate = object : View.AccessibilityDelegate() {
                 override fun onInitializeAccessibilityNodeInfo(host: View, info: android.view.accessibility.AccessibilityNodeInfo) {
                     super.onInitializeAccessibilityNodeInfo(host, info)
@@ -5599,8 +5605,7 @@ class MainActivity : AppCompatActivity() {
             addView(expressiveSectionHeader("Colori"))
             addView(expressiveClickRow(
                 title = "Tema",
-                subtitle = "Valore : ${themeLabels[i]}",
-                note = "Vuoi accecarti?"
+                subtitle = "Valore : ${themeLabels[i]}"
             ) { themeDialog() })
 
             addView(expressiveSwitchRow(
@@ -5614,10 +5619,12 @@ class MainActivity : AppCompatActivity() {
 
             addView(expressiveColorPickerRow())
 
+            val dark = nightNow() == Configuration.UI_MODE_NIGHT_YES
             addView(expressiveSwitchRow(
                 title = "AMOLED",
                 subtitle = "Usa un nero profondo",
-                checked = pitchBlackOn()
+                checked = dark && pitchBlackOn(),
+                enabled = dark
             ) { on -> setColorPref("pitch_black", on) })
 
             addView(expressiveSwitchRow(
