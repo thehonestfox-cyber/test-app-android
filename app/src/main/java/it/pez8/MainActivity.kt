@@ -217,10 +217,14 @@ class MainActivity : AppCompatActivity() {
         val label: String,
         val subtitle: String,
         val flagRes: Int,
-        val gradientRes: Int = flagRes
+        val gradientRes: Int = flagRes,
+        val cup: UefaCup? = null
     ) {
         ITALY("Italia", "Serie A · Serie B · Serie C", R.drawable.ic_flag_italy),
-        SPAIN("Spagna", LiveFixtures.LALIGA_TITLE, R.drawable.ic_flag_spain, R.drawable.bg_flag_spain_bands)
+        SPAIN("Spagna", LiveFixtures.LALIGA_TITLE, R.drawable.ic_flag_spain, R.drawable.bg_flag_spain_bands),
+        CHAMPIONS(UefaCup.CHAMPIONS.label, "", R.drawable.ic_sec_soccer, cup = UefaCup.CHAMPIONS),
+        EUROPA(UefaCup.EUROPA.label, "", R.drawable.ic_sec_soccer, cup = UefaCup.EUROPA),
+        CONFERENCE(UefaCup.CONFERENCE.label, "", R.drawable.ic_sec_soccer, cup = UefaCup.CONFERENCE)
     }
     private lateinit var eventsHubView: View
     private var eventCountry: EventCountry? = null
@@ -1118,7 +1122,7 @@ class MainActivity : AppCompatActivity() {
         page.findViewById<LinearLayout>(R.id.settingsList).apply {
             EventCountry.entries.forEachIndexed { index, country ->
                 val tile = CategoryTile(
-                    this@MainActivity, country.flagRes, country.label, country.subtitle, tintIcon = false
+                    this@MainActivity, country.flagRes, country.label, country.subtitle, tintIcon = country.cup != null
                 ) { showUser(eventsSectionId, country = country) }
                 addView(tile, LinearLayout.LayoutParams(MATCH, WRAP).apply {
                     if (index > 0) topMargin = dp(8)
@@ -3427,6 +3431,7 @@ class MainActivity : AppCompatActivity() {
         activeLiveScroll().scrollTo(0, 0)
         if (country != null) {
             countryLiveTitle.title = country.label
+            countryLiveFlag.imageTintList = if (country.cup != null) ColorStateList.valueOf(c(MR.attr.colorOnSurface)) else null
             countryLiveFlag.setImageResource(country.flagRes)
             countryLiveAppBar.setExpanded(true, false)
         }
@@ -3437,7 +3442,7 @@ class MainActivity : AppCompatActivity() {
         val bg = c(android.R.attr.colorBackground)
         userView.background = when {
             fullscreen -> ColorDrawable(Color.BLACK)
-            country != null && bgGradientOn() -> countryBackdrops.getOrPut(country) {
+            country != null && country.cup == null && bgGradientOn() -> countryBackdrops.getOrPut(country) {
                 EchoHomeGradient.createFlag(this, bg, country.gradientRes)
             }
             userLive -> liveBackdrop
@@ -3545,6 +3550,10 @@ class MainActivity : AppCompatActivity() {
         applyUserLayout()
         if (keepPlaying != null) showNowPlaying(keepPlaying)
         when {
+            country?.cup != null -> {
+                autoEvents = emptyMap()
+                loadLiveAuto("uefa:${country.name}", country.label, listOf(FeaturedCategory(country.label, emptyList())))
+            }
             country == EventCountry.SPAIN -> loadLaLigaWeek()
             country == EventCountry.ITALY -> {
                 autoEvents = emptyMap()
@@ -3859,6 +3868,12 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
+        if (UefaCup.fromLabel(ch.category) != null) {
+            setDefaultEventThumb(fallbackLogo)
+            collapsing.subtitle = liveSub(ch)
+            show(detail, dir)
+            return
+        }
         val key = if (ch.url.isEmpty()) ch.copy(url = "evento:" + ch.name) else ch
         loadChannelLogo(fallbackLogo, key) {
             logoReady = true
@@ -3924,6 +3939,7 @@ class MainActivity : AppCompatActivity() {
 
     // Nome originale del canale abbinato; se manca la fonte usa i nomi della guida TV.
     private fun liveSub(ch: Channel): String {
+        if (UefaCup.fromLabel(ch.category) != null && ch.tv.isNotBlank()) return ch.tv
         val channelName = ch.rawName.trim()
         val guideName = ch.tv.trim()
         return when {
@@ -3935,9 +3951,16 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun setDefaultEventThumb(view: ImageView) {
+        view.setImageResource(R.drawable.ic_sec_soccer)
+        view.imageTintList = ColorStateList.valueOf(c(MR.attr.colorOnSurfaceVariant))
+        view.backgroundTintList = ColorStateList.valueOf(c(MR.attr.colorSurfaceContainerLow))
+    }
+
     private fun liveCard(ch: Channel, inset: Int): MaterialCardView {
+        val cup = UefaCup.fromLabel(ch.category)
         val badge = liveBadge()
-        if (ch.start > 0) paintTag(badge, ch)   // orario dal sito della lega; senza orario resta LIVE
+        if (cup == null && ch.start > 0) paintTag(badge, ch)   // orario dal sito della lega; senza orario resta LIVE
         // evento senza canale: url vuoto, quindi per logo e stemmi si usa una chiave tutta sua
         val cardKey = if (ch.url.isEmpty()) "evento:" + ch.name else ch.url
         val key = if (ch.url.isEmpty()) ch.copy(url = cardKey) else ch
@@ -3956,17 +3979,21 @@ class MainActivity : AppCompatActivity() {
                 importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
             }
             addView(logo, FrameLayout.LayoutParams(MATCH, MATCH))
-            loadChannelLogo(logo, key)
-            SportsDb.loadThumb(logo, key) { home, away, league ->
-                if (badgesRow == null) {
-                    val v = MatchThumb.build(context, home, away, league, ch.name, cornerRadiusDp = 0)
-                    badgesRow = v
-                    addView(v, 1, FrameLayout.LayoutParams(MATCH, MATCH))
+            if (cup != null) {
+                setDefaultEventThumb(logo)
+            } else {
+                loadChannelLogo(logo, key)
+                SportsDb.loadThumb(logo, key) { home, away, league ->
+                    if (badgesRow == null) {
+                        val v = MatchThumb.build(context, home, away, league, ch.name, cornerRadiusDp = 0)
+                        badgesRow = v
+                        addView(v, 1, FrameLayout.LayoutParams(MATCH, MATCH))
+                    }
                 }
             }
             badge.maxLines = 2
             badge.ellipsize = TextUtils.TruncateAt.END
-            addView(badge, FrameLayout.LayoutParams(WRAP, WRAP, Gravity.TOP or Gravity.START).apply {
+            if (cup == null) addView(badge, FrameLayout.LayoutParams(WRAP, WRAP, Gravity.TOP or Gravity.START).apply {
                 setMargins(dp(8), dp(8), dp(8), 0)
             })
         }

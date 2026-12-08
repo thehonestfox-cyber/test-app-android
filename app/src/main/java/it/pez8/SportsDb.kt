@@ -262,7 +262,7 @@ object SportsDb {
 
     /** Scarica in anticipo gli stemmi degli eventi indicati. */
     fun prefetch(channels: List<Channel>) {
-        channels.distinctBy { it.name to (it.category == LiveFixtures.LALIGA_TITLE) }.forEach { ch ->
+        channels.filter { UefaCup.fromLabel(it.category) == null }.distinctBy { it.name to (it.category == LiveFixtures.LALIGA_TITLE) }.forEach { ch ->
             repoBadges(ch) { r ->
                 if (r != null) {
                     warmBadge(r.home); warmBadge(r.away); warmBadge(r.league)

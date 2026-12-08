@@ -423,17 +423,23 @@ object MandraCalendar {
      * in [Channel.tv] i nomi dei canali della guida. Le card si vedono comunque, senza riproduzione.
      */
     fun events(category: String, playlist: List<Channel>): List<Channel> {
-        val sport = sportOf(category) ?: return emptyList()
+        val cup = UefaCup.fromLabel(category)
+        val sport = if (cup != null) "Calcio" else sportOf(category) ?: return emptyList()
         val removed = memo(DEL)
         val edits = memo(OVR)
         val idx = index(playlist)
-        return current().filter { it.sport == sport && !removed.has(key(it)) }.map { e ->
-            val matches = findChannels(e, idx, playlist)
+        return current().filter { it.sport == sport && (cup == null || cup.includes(it)) && !removed.has(key(it)) }.map { e ->
+            // Per le coppe non indovinare il canale da una piattaforma generica (es. «Sky»).
+            val matches = if (cup == null) findChannels(e, idx, playlist) else e.tv.flatMap { broadcaster ->
+                val tokens = chanKey(broadcaster)
+                idx.exact[tokens.joinToString(" ")].orEmpty() + idx.joined[tokens.joinToString("")].orEmpty()
+            }
+            val title = cup?.matchName(e.title) ?: e.title
             val allUrls = matches.flatMap { listOf(it.url) + it.fallbacks }.filter { it.isNotEmpty() }.distinct()
             val ch = matches.firstOrNull()
             val base = Channel(
-                name = e.title,
-                rawName = ch?.rawName ?: e.title,
+                name = title,
+                rawName = ch?.rawName ?: title,
                 quality = ch?.quality ?: "",
                 category = category,
                 url = allUrls.firstOrNull() ?: "",
@@ -441,10 +447,11 @@ object MandraCalendar {
                 start = e.start,
                 end = e.start + e.minutes * 60_000L,
                 evKey = key(e),
-                tv = onTv(e),
+                tv = if (cup == null) onTv(e) else e.tv.distinct().joinToString(" · "),
                 fallbacks = allUrls.drop(1)
             )
-            applyOverride(base, edits.optJSONObject(key(e)))
+            val event = applyOverride(base, edits.optJSONObject(key(e)))
+            if (cup == null) event else event.copy(logos = emptyList())
         }
     }
 }

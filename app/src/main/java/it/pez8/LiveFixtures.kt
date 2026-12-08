@@ -71,7 +71,7 @@ object LiveFixtures {
         }
     }
 
-    fun isAuto(categoryName: String) = leagueOf(categoryName) != null || MandraCalendar.isSport(categoryName)
+    fun isAuto(categoryName: String) = leagueOf(categoryName) != null || MandraCalendar.isSport(categoryName) || UefaCup.fromLabel(categoryName) != null
 
     // ---- categorie automatiche: campionati (Serie A/B/C) oppure sport del calendario MandraKodi ----
     // Chi usa queste funzioni non deve sapere quale dei due tipi e' una categoria: ci pensa leagueOf().

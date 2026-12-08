@@ -115,3 +115,7 @@ Nel confronto delle 13:39 entrambe le copertine misurano 192px (64dp). In Echo i
 Il sorgente del tag e l'APK Expressive non hanno lo stesso layout. Nell'APK, `item_shelf_category` (`0x7f0d0089`) usa `colorSurfaceContainerHigh`. Nel binding compilato `du.a`, senza un colore fornito dalla categoria, questo è anche il riempimento finale. Il badge parte da `shape_library_category_icon_bg`, ma per le categorie ordinarie il binding assegna `colorPrimaryContainer` e `colorOnPrimaryContainer`; le immagini proprie non vengono tinte. Titolo `colorOnSurface`, sottotitolo e freccia `colorOnSurfaceVariant`, freccia al 72%. È la palette attiva a dare ai box il tono caldo o freddo, non una tinta estratta dalle copertine vicine.
 
 PEZ8 applica questi ruoli alle categorie della Home, alle sorgenti in Completa e ai paesi in Eventi, lasciando le bandiere nei colori originali. Per il confronto: cambiare campione da giallo a blu in Aspetto e stile, riaprire le tre pagine e verificare box e contrasto del focus, anche in tema chiaro. Le sfumature delle pagine sono indipendenti.
+
+## Coppe UEFA in Eventi
+
+Champions League, Europa League e Conference League usano la guida già distribuita in `eventi.json` (`sport.eventi`): solo calcio e competizione corrispondente, nella finestra del calendario (dirette e prossimi sette giorni). Non serve una playlist per vedere le partite e i canali annunciati; per riprodurre serve un canale disponibile con il nome dell'emittente. La copertina generica è locale e non richiede stemmi o loghi TV.
