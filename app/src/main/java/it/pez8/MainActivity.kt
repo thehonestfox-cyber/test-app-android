@@ -4996,6 +4996,9 @@ class MainActivity : AppCompatActivity() {
         adminCollapsing = page.findViewById(R.id.settingsCollapsingToolbar)
         adminHeroIcon = page.findViewById(R.id.settingsHeroIcon)
         adminScroll = page.findViewById(R.id.settingsScroll)
+        val panelRole = if (pitchBlackOn() && nightNow() == Configuration.UI_MODE_NIGHT_YES)
+            MR.attr.colorSurfaceContainerLowest else MR.attr.colorSurfaceContainer
+        adminScroll.backgroundTintList = ColorStateList.valueOf(c(panelRole))
         adminList = page.findViewById(R.id.settingsList)
         page.findViewById<MaterialToolbar>(R.id.settingsToolbar).apply {
             setNavigationOnClickListener { adminBack() }
@@ -5540,8 +5543,13 @@ class MainActivity : AppCompatActivity() {
     private fun contrastingInk(color: Int) = if (Color.luminance(color) > 0.179f) Color.BLACK else Color.WHITE
 
     private fun refreshAccentTheme() {
-        // Sui dispositivi precedenti il wrapper dei colori viene creato in attachBaseContext.
-        if (DynamicColors.isDynamicColorAvailable()) ui.post { applyThemeInPlace() } else recreate()
+        // L'overlay Material basato sul campione aggiunge risorse al contesto dell'Activity.
+        // Per tornare al sistema serve un contesto nuovo, non un altro stile sopra il precedente.
+        if (customAccentOn() && DynamicColors.isDynamicColorAvailable()) {
+            ui.post { applyThemeInPlace() }
+        } else {
+            recreate()
+        }
     }
 
     private fun savedAccentColors(): List<Int> {
