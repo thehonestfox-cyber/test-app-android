@@ -3,6 +3,11 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      compile_only:
+        description: Compila e verifica l’APK senza pubblicare una release
+        type: boolean
+        default: false
 
 # Una sola pubblicazione alla volta può scegliere il prossimo numero.
 concurrency:
@@ -54,7 +59,17 @@ jobs:
           grep -E "^native-code:.*'arm64-v8a'" <<< "$badging"
           grep -E "^native-code:.*'armeabi-v7a'" <<< "$badging"
 
+      - name: Conserva l’APK di prova
+        if: inputs.compile_only
+        uses: actions/upload-artifact@v4
+        with:
+          name: pez8-apk
+          path: pez8.apk
+          if-no-files-found: error
+          retention-days: 7
+
       - name: Pubblica la build verificata
+        if: ${{ !inputs.compile_only }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -77,6 +92,7 @@ jobs:
             --title "Build #$BUILD_NUMBER" --notes "$notes"
 
       - name: Mantieni le ultime tre release APK
+        if: ${{ !inputs.compile_only }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: bash scripts/mantieni_release_apk.sh

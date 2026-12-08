@@ -2117,6 +2117,7 @@ class MainActivity : AppCompatActivity() {
         // mostra Pausa solo se l'utente ha davvero messo in pausa o lo stream è fermo!
         val showAsPlaying = isPlaying || (currentUrl.isNotEmpty() && isActivePlayWanted() && isActiveBuffering())
         setPlayIcon(showAsPlaying)
+        if (::channelAdapter.isInitialized) channelAdapter.setPlaying(isPlaying)
         if (isPlaying) {
             ui.removeCallbacks(bufferingWatchdog)
             ui.removeCallbacks(stutterMarkRun)
@@ -2228,6 +2229,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun attachMainPlayer() {
         player = newExo()
+        if (::channelAdapter.isInitialized) channelAdapter.setPlaying(false)
         player.addListener(object : Player.Listener {
             override fun onPlayerError(error: PlaybackException) {
                 onError(error)
@@ -3275,7 +3277,7 @@ class MainActivity : AppCompatActivity() {
             override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
         })
 
-        channelAdapter = ChannelAdapter(this) { onChannelTap(it) }
+        channelAdapter = ChannelAdapter(this) { onChannelTap(it) }.also { it.setPlaying(player.isPlaying) }
         channelList = RecyclerView(this).apply {
             layoutManager = LinearLayoutManager(context)
             adapter = channelAdapter

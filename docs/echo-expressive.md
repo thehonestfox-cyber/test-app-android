@@ -99,3 +99,9 @@ Riferimento preciso: [TheWinner02/echo-nightly, Echo 4.1.2 Expressive](https://g
 Per confrontare su dispositivo, usare la stessa modalità chiara/scura, lo stesso colore, lo stesso contrasto di sistema e gli stessi stati di AMOLED e barra sfumata. Selezionare un secondo campione: il primo deve tornare a colore pieno. Il numero dei campioni dipende dalla raccolta dell’utente e non viene forzato per riprodurre lo screenshot.
 
 **Regressione #423 — spegnimento del colore personalizzato.** In modalità scura, con AMOLED spento, acquisire un riferimento con il colore personalizzato disattivato dopo un avvio a freddo. Attivarlo, selezionare un rosso saturo, poi disattivarlo senza uscire da «Aspetto e stile»: pannello, titoli e interruttori devono tornare subito alla palette del riferimento. Il rosso rimane solo tra i campioni disabilitati. Riattivare e verificare che sia ancora selezionato; ripetere anche con AMOLED attivo.
+
+## Indicatore di riproduzione nelle righe canale
+
+Come sulla copertina della playlist «q» in Libreria, il piccolo indicatore compare in basso a destra sul logo. Non è un misuratore del volume: le tre barre seguono un ciclo e sono visibili solo mentre Media3 segnala una riproduzione effettiva. La riga mantiene il fondo normale, distinto dal feedback temporaneo al tocco o al focus del telecomando.
+
+Verifica su dispositivo: avviare Rai 1, passare a Rai 2, mettere in pausa e riprendere. Solo il logo del canale in riproduzione deve mostrare le barre; verificare anche dopo aver filtrato o fatto scorrere il canale fuori dallo schermo e di nuovo in vista. Con le animazioni di sistema disattivate, l'indicatore rimane statico.

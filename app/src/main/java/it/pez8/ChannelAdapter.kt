@@ -13,6 +13,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.animation.OvershootInterpolator
 import android.view.animation.PathInterpolator
+import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -102,7 +103,7 @@ class ChannelAdapter(
 
     private class HeaderHolder(val tv: TextView) : RecyclerView.ViewHolder(tv)
     private class ItemHolder(
-        val card: MaterialCardView, val logo: ImageView,
+        val card: MaterialCardView, val logo: ImageView, val badge: NowPlayingBadge,
         val name: TextView, val sub: TextView, val more: ImageView?
     ) : RecyclerView.ViewHolder(card)
 
@@ -112,6 +113,8 @@ class ChannelAdapter(
     private var urlIndex: Map<String, Int>? = null
     private var selectedUrl: String? = null
     private var selectedPos: Int = -1
+    private var playing = false
+    private val playbackPayload = Any()
     private var serverActions: ((Channel) -> Unit)? = null
 
     fun setServerRows(onMore: ((Channel) -> Unit)?) {
@@ -126,13 +129,12 @@ class ChannelAdapter(
     private fun col(attr: Int) = MaterialColors.getColor(ctx, attr, Color.MAGENTA)
 
     // Colori letti una sola volta (risolvere gli attributi del tema a ogni riga rallenta molto le TV)
-    private val cSel by lazy { col(R.attr.pezSelection) }
+    private val cBadgeSurface by lazy { col(MR.attr.colorSurfaceContainer) }
     private val cSurfVar by lazy { col(MR.attr.colorSurfaceVariant) }
     private val cOnSurf by lazy { col(MR.attr.colorOnSurface) }
     private val cOnSurfVar by lazy { col(MR.attr.colorOnSurfaceVariant) }
     private val cServerLogo by lazy { ColorUtils.blendARGB(col(MR.attr.colorSurfaceContainerHighest), Color.WHITE, 0.66f) }
     private val cServerSub by lazy { ColorUtils.setAlphaComponent(cOnSurf, 168) }
-    private val cOnSec by lazy { col(MR.attr.colorOnSecondaryContainer) }
 
     fun submit(r: List<Row>, prebuiltIndex: Map<String, Int>? = null, animateCategoryChange: Boolean = false) {
         val previous = rows
@@ -184,8 +186,26 @@ class ChannelAdapter(
         selectedUrl = url
         val newPos = if (url != null) findPos(url) else -1
         selectedPos = newPos
-        if (oldPos in rows.indices) notifyItemChanged(oldPos)
-        if (newPos in rows.indices && newPos != oldPos) notifyItemChanged(newPos)
+        if (oldPos in rows.indices) notifyItemChanged(oldPos, playbackPayload)
+        if (newPos in rows.indices && newPos != oldPos) notifyItemChanged(newPos, playbackPayload)
+    }
+
+    fun setPlaying(active: Boolean) {
+        if (playing == active) return
+        playing = active
+        if (selectedPos in rows.indices) notifyItemChanged(selectedPos, playbackPayload)
+    }
+
+    private fun bindPlayback(h: ItemHolder, position: Int) {
+        val active = playing && position == selectedPos
+        h.badge.visibility = if (active) View.VISIBLE else View.GONE
+        androidx.core.view.ViewCompat.setStateDescription(h.card, if (active) "In riproduzione" else null)
+    }
+
+    override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int, payloads: MutableList<Any>) {
+        if (holder is ItemHolder && payloads.isNotEmpty() && payloads.all { it === playbackPayload }) {
+            bindPlayback(holder, position)
+        } else super.onBindViewHolder(holder, position, payloads)
     }
 
     fun positionOf(url: String): Int = findPos(url)
@@ -231,6 +251,14 @@ class ChannelAdapter(
             } else logoBackground(ctx, 8)
             if (server) clipToOutline = true
         }
+        val badge = NowPlayingBadge(ctx, cBadgeSurface, cOnSurf)
+        val cover = FrameLayout(ctx).apply {
+            addView(logo, FrameLayout.LayoutParams(MATCH, MATCH))
+            addView(badge, FrameLayout.LayoutParams(dp(20), dp(20), Gravity.BOTTOM or Gravity.END).apply {
+                marginEnd = dp(2)
+                bottomMargin = dp(2)
+            })
+        }
         val name = TextView(ctx).apply {
             textSize = 16f
             if (!server) setTypeface(typeface, Typeface.BOLD)
@@ -260,7 +288,7 @@ class ChannelAdapter(
             // Il riempimento grigio arriva ai bordi; gli inset sono solo del contenuto.
             if (server) setPadding(dp(24), dp(4), dp(12), dp(4))
             else setPadding(dp(12), dp(10), dp(12), dp(10))
-            addView(logo, LinearLayout.LayoutParams(dp(64), dp(if (server) 64 else 44)).apply {
+            addView(cover, LinearLayout.LayoutParams(dp(64), dp(if (server) 64 else 44)).apply {
                 marginEnd = dp(if (server) 8 else 14)
             })
             addView(texts, LinearLayout.LayoutParams(0, WRAP, 1f))
@@ -284,7 +312,7 @@ class ChannelAdapter(
         card.onFocusChangeListener = View.OnFocusChangeListener { v, has ->
             if (has) revealHeaderAbove(v)
         }
-        return ItemHolder(card, logo, name, sub, more)
+        return ItemHolder(card, logo, badge, name, sub, more)
     }
 
     override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
@@ -293,22 +321,19 @@ class ChannelAdapter(
             is Row.Item -> {
                 val h = holder as ItemHolder
                 val ch = r.ch
-                val sel = ch.url == selectedUrl
                 val server = h.more != null
                 // Alcuni nomi dal provider conservano il separatore dopo la rimozione di «FHD».
                 val name = if (server) ch.name.trimEnd { it.isWhitespace() || it == '•' || it == '·' }.ifBlank { ch.name }
                 else ch.name
                 h.name.text = if (server && r.ordinal > 0) "${r.ordinal}. $name" else name
                 h.sub.text = ch.quality.ifEmpty { "Diretta" }
-                h.card.setCardBackgroundColor(
-                    if (sel) cSel else if (server) Color.TRANSPARENT else cSurfVar
-                )
-                // sfondo selezionato = secondary container: testo "on secondary container"
-                h.name.setTextColor(if (sel) cOnSec else cOnSurf)
-                h.sub.setTextColor(if (sel) cOnSec else if (server) cServerSub else cOnSurfVar)
+                h.card.setCardBackgroundColor(if (server) Color.TRANSPARENT else cSurfVar)
+                h.name.setTextColor(cOnSurf)
+                h.sub.setTextColor(if (server) cServerSub else cOnSurfVar)
+                bindPlayback(h, position)
                 h.card.setOnClickListener { onClick(ch) }
                 h.more?.apply {
-                    imageTintList = ColorStateList.valueOf(if (sel) cOnSec else cOnSurf)
+                    imageTintList = ColorStateList.valueOf(cOnSurf)
                     contentDescription = "Altro: $name"
                     setOnClickListener { serverActions?.invoke(ch) }
                 }
