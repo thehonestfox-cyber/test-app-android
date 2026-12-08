@@ -57,20 +57,11 @@ object EchoHomeGradient {
         return buildShaderDrawable(context, backgroundColor, primaryColor, blurred)
     }
 
-    /** Mantiene tutte le fasce della bandiera nella zona sfumata, anche su schermi larghi. */
-    fun createFlag(context: Context, backgroundColor: Int, flagRes: Int): Drawable {
-        val flag = ResourcesCompat.getDrawable(context.resources, flagRes, context.theme)
-            ?: return ColorDrawable(backgroundColor)
-        val bitmap = flag.toBitmap(144, 96, Bitmap.Config.ARGB_8888)
-        return buildShaderDrawable(context, backgroundColor, Color.TRANSPARENT, fastBlur(bitmap, 12), fitFlag = true)
-    }
-
     private fun buildShaderDrawable(
         context: Context,
         backgroundColor: Int,
         overlayColor: Int,
-        bitmap: Bitmap,
-        fitFlag: Boolean = false
+        bitmap: Bitmap
     ): Drawable {
         val noiseDrawable = ResourcesCompat.getDrawable(
             context.resources, R.drawable.grain_noise, context.theme
@@ -84,17 +75,14 @@ object EchoHomeGradient {
                 override fun resize(width: Int, height: Int): Shader {
                     val w = width.coerceAtLeast(1)
                     val h = height.coerceAtLeast(1)
-                    val tileMode = if (fitFlag) Shader.TileMode.CLAMP else Shader.TileMode.MIRROR
-                    val bitmapShader = BitmapShader(bitmap, tileMode, tileMode)
+                    val bitmapShader =
+                        BitmapShader(bitmap, Shader.TileMode.MIRROR, Shader.TileMode.MIRROR)
                     val cropHeight = (h * RATIO).toInt().coerceAtLeast(1)
                     val scale = maxOf(
                         w.toFloat() / bitmap.width.coerceAtLeast(1),
                         cropHeight.toFloat() / bitmap.height.coerceAtLeast(1)
                     )
-                    val matrix = Matrix().apply {
-                        if (fitFlag) setScale(w.toFloat() / bitmap.width, cropHeight * 0.55f / bitmap.height)
-                        else setScale(scale, scale)
-                    }
+                    val matrix = Matrix().apply { setScale(scale, scale) }
                     bitmapShader.setLocalMatrix(matrix)
 
                     val primaryOverlay = LinearGradient(

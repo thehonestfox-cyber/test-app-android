@@ -4661,8 +4661,12 @@
     "i": 1796838300000,
     "d": 150,
     "tv": [
-     "Sky Sport 1",
-     "Sky"
+     "Sky Sport Uno",
+     "Sky Sport 253"
+    ],
+    "sky_tv": [
+     "Sky Sport Uno",
+     "Sky Sport 253"
     ]
    },
    {
@@ -4895,8 +4899,12 @@
     "i": 1796924700000,
     "d": 150,
     "tv": [
-     "Sky",
-     "Sky Sport Arena"
+     "Sky Sport Arena",
+     "Sky Sport 254"
+    ],
+    "sky_tv": [
+     "Sky Sport Arena",
+     "Sky Sport 254"
     ]
    },
    {
@@ -4936,8 +4944,12 @@
     "i": 1796924700000,
     "d": 150,
     "tv": [
-     "Sky Sport 1",
-     "Sky"
+     "Sky Sport Uno",
+     "Sky Sport 253"
+    ],
+    "sky_tv": [
+     "Sky Sport Uno",
+     "Sky Sport 253"
     ]
    },
    {
@@ -5090,8 +5102,14 @@
     "i": 1796932800000,
     "d": 150,
     "tv": [
-     "Sky Sport 1",
-     "Sky"
+     "Sky Sport Uno",
+     "Sky Sport 252",
+     "Sky Sport 4K"
+    ],
+    "sky_tv": [
+     "Sky Sport Uno",
+     "Sky Sport 252",
+     "Sky Sport 4K"
     ]
    },
    {

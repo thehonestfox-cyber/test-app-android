@@ -27,19 +27,11 @@ private val focusAndPressStates = arrayOf(
 /** Riempimento neutro semitrasparente, per lasciare leggibili icone e testo sopra qualunque sfondo. */
 private fun focusOverlay(context: Context) = ContextCompat.getColor(context, R.color.echo_focus_overlay)
 
-fun MaterialCardView.useGrayCardFocus(keepNativeRipple: Boolean = false) {
+fun MaterialCardView.useGrayCardFocus() {
     defaultFocusHighlightEnabled = false
     val gray = focusOverlay(context)
-    if (keepNativeRipple) {
-        FocusRingDrawable.find(foreground)?.setFocusRingEnabled(false)
-        setCardForegroundColor(ColorStateList(
-            arrayOf(focusAndPressStates[0], focusAndPressStates[2]),
-            intArrayOf(gray, Color.TRANSPARENT)
-        ))
-    } else {
-        setCardForegroundColor(ColorStateList(focusAndPressStates, intArrayOf(gray, gray, Color.TRANSPARENT)))
-        rippleColor = ColorStateList.valueOf(Color.TRANSPARENT)
-    }
+    setCardForegroundColor(ColorStateList(focusAndPressStates, intArrayOf(gray, gray, Color.TRANSPARENT)))
+    rippleColor = ColorStateList.valueOf(Color.TRANSPARENT)
 }
 
 /** Colora la sagoma Material del menu, inclusi gli inset e gli angoli del gruppo Connected. */

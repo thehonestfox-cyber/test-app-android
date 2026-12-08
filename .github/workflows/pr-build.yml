@@ -1,5 +1,4 @@
-name: Test automatici della pull request
-run-name: "Test automatici PR #${{ github.event.pull_request.number }}"
+name: Verifica APK della pull request
 
 on:
   pull_request:
@@ -9,7 +8,7 @@ permissions:
   contents: read
 
 jobs:
-  tests:
+  assemble:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -22,5 +21,5 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.13'
-      - name: Esegui i test unitari Android
-        run: gradle testDebugUnitTest --no-daemon
+      - name: Compila APK senza pubblicare una release
+        run: gradle testDebugUnitTest assembleRelease --no-daemon

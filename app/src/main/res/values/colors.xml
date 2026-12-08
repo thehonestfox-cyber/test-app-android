@@ -1,10 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Giallo delle sfumature; gli switch usano tonalità derivate, non il giallo pieno. -->
+    <!-- Il giallo è riservato alla sfumatura della Home. -->
     <color name="pez_home_glow">#F6FF00</color>
-    <color name="pez_switch_track">#5F6300</color>
-    <color name="pez_switch_thumb">#FCFFA6</color>
-    <color name="pez_switch_thumb_pressed">#E3EC00</color>
     <color name="pez_background">#FFFFFF</color>
     <color name="pez_surface">#FFFFFF</color>
     <color name="pez_toolbar">#F2F4F5</color>            <!-- barra del titolo -->
@@ -13,33 +10,57 @@
     <color name="pez_tile">#3B474E</color>               <!-- rettangoli della home (colore unico) -->
     <color name="pez_text">#000000</color>
     <color name="pez_text_secondary">#4A555C</color>
-    <color name="pez_echo_seed">#22BBFF</color>
-    <!-- SchemeContent dal seme app_color di Echo Expressive 854, per dispositivi senza colori dinamici. -->
-    <color name="pez_accent">#00658D</color>
+    <color name="pez_accent">#000000</color>             <!-- Primary: pulsanti e titoli di sezione -->
     <color name="pez_on_accent">#FFFFFF</color>
-    <color name="pez_primary_container">@color/pez_echo_seed</color>
-    <color name="pez_on_primary_container">#004866</color>
-    <color name="pez_secondary">#39637D</color>
+    <color name="pez_primary_container">#000000</color>
+    <color name="pez_on_primary_container">#FFFFFF</color>
+    <color name="pez_secondary">#3B474E</color>
     <color name="pez_on_secondary">#FFFFFF</color>
-    <color name="pez_secondary_container">#B5DFFE</color>
-    <color name="pez_on_secondary_container">#3A647D</color>
-    <color name="pez_tertiary">#8242A3</color>
+    <color name="pez_secondary_container">#3B474E</color>  <!-- selezione: grigio scuro morbido (tema chiaro) -->
+    <color name="pez_on_secondary_container">#FFFFFF</color>
+    <color name="pez_tertiary">#4A555C</color>
     <color name="pez_on_tertiary">#FFFFFF</color>
-    <color name="pez_tertiary_container">#DA94FC</color>
-    <color name="pez_on_tertiary_container">#632385</color>
+    <color name="pez_tertiary_container">#E3E7EA</color>
+    <color name="pez_on_tertiary_container">#0C161C</color>
     <color name="pez_error">#BA1A1A</color>
     <color name="pez_on_error">#FFFFFF</color>
     <color name="pez_outline">#6B777F</color>
     <color name="pez_outline_variant">#D5DADD</color>
     <color name="pez_menu_sheet">#F3F2F8</color>   <!-- sfondo della scheda del menu -->
+    <color name="pez_menu_button">#E5E4EC</color>   <!-- pulsanti del menu -->
     <color name="pez_menu_divider">#14000000</color> <!-- linea AppBarOutline di Echo Expressive -->
+    <color name="pez_menu_accent">#E9D5E8</color>   <!-- pulsante azione rosa pastello del menu -->
+    <color name="pez_menu_on_accent">#2C132D</color>
     <color name="pez_settings_card">#F2F3F7</color> <!-- contenitore arrotondato impostazioni -->
 
+    <!-- Palette accenti personalizzati (tema chiaro) -->
+    <color name="pez_custom_blue_primary">#3B5BA9</color>
+    <color name="pez_custom_blue_on_primary">#FFFFFF</color>
+    <color name="pez_custom_blue_container">#DAE2FF</color>
+    <color name="pez_custom_blue_on_container">#001848</color>
 
-    <!-- ARGB decimale: -395009 e -16777216. -->
-    <color name="pez_custom_pearl">#FFF9F8FF</color>
-    <color name="pez_custom_black">#FF000000</color>
-    <!-- Primary è usato anche per icone e testo senza sfondo, quindi segue la luminosità del tema. -->
-    <color name="pez_custom_primary">@color/pez_custom_black</color>
-    <color name="pez_custom_on_primary">@color/pez_custom_pearl</color>
+    <color name="pez_custom_lavender_primary">#6B538C</color>
+    <color name="pez_custom_lavender_on_primary">#FFFFFF</color>
+    <color name="pez_custom_lavender_container">#EDDCFF</color>
+    <color name="pez_custom_lavender_on_container">#250E44</color>
+
+    <color name="pez_custom_emerald_primary">#286A48</color>
+    <color name="pez_custom_emerald_on_primary">#FFFFFF</color>
+    <color name="pez_custom_emerald_container">#ADF2C6</color>
+    <color name="pez_custom_emerald_on_container">#002111</color>
+
+    <color name="pez_custom_amber_primary">#7D5700</color>
+    <color name="pez_custom_amber_on_primary">#FFFFFF</color>
+    <color name="pez_custom_amber_container">#FFDEAA</color>
+    <color name="pez_custom_amber_on_container">#271900</color>
+
+    <color name="pez_custom_rose_primary">#8E4958</color>
+    <color name="pez_custom_rose_on_primary">#FFFFFF</color>
+    <color name="pez_custom_rose_container">#FFD9DF</color>
+    <color name="pez_custom_rose_on_container">#3A0717</color>
+
+    <color name="pez_custom_teal_primary">#006970</color>
+    <color name="pez_custom_teal_on_primary">#FFFFFF</color>
+    <color name="pez_custom_teal_container">#9DF0F8</color>
+    <color name="pez_custom_teal_on_container">#002022</color>
 </resources>

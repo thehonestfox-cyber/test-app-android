@@ -23,9 +23,6 @@ import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
-import androidx.core.graphics.ColorUtils
-import com.google.android.material.color.MaterialColors
-import com.google.android.material.R as MR
 import kotlin.math.hypot
 import kotlin.math.max
 
@@ -251,60 +248,138 @@ private fun uniform(c: Context, dp: Int): FloatArray {
     return floatArrayOf(v, v, v, v)
 }
 
-// Echo 854: il binding delle categorie ordinarie sostituisce la tinta secondaria del layout con quella primaria.
-private fun Context.tileColor(attr: Int) = MaterialColors.getColor(this, attr, "CategoryTile")
-
-/** Stesso trattamento tonale per Home, sorgenti di Completa e paesi di Eventi. */
-class CategoryTile(
+/**
+ * Rettangolo colorato della home (cerchio nero con icona, titolo, freccia), uno per riga a tutta larghezza.
+ * M3: angoli "extra large" 28dp per il rettangolo, "large" 16dp per il quadrato dell'icona.
+ */
+class HomeTile(
     context: Context,
     iconRes: Int,
     title: String,
     sub: String,
-    showSubtitle: Boolean = false,
-    tintIcon: Boolean = true,
+    tileColor: Int,
     onTap: () -> Unit
 ) : PressTile(
-    context,
-    context.tileColor(MR.attr.colorSurfaceContainerHigh),
-    uniform(context, 20),
-    veilColor = context.tileColor(MR.attr.colorOnSurface),
-    veilStrength = if (isNight(context)) 0.14f else 0.08f,
-    focusedTileColor = ColorUtils.blendARGB(context.tileColor(MR.attr.colorSurfaceContainerHigh),
-        context.tileColor(MR.attr.colorOnSurface), 0.18f),
+    context, tileColor, uniform(context, 28),
+    focusedTileColor = Color.rgb(77, 78, 83), // Titolo bianco anche in tema chiaro.
     onTap = onTap
 ) {
-    init {
-        contentDescription = if (!showSubtitle && sub.isNotBlank()) "$title, $sub" else title
-        minimumHeight = (72 * d).toInt()
-        val badgeSize = (44 * d).toInt()
-        val iconSize = ((if (tintIcon) 24 else 32) * d).toInt()
-        val chevronSize = (24 * d).toInt()
 
-        val badge = FrameLayout(context).apply {
+    init {
+        contentDescription = title
+        minimumHeight = (80 * d).toInt()
+
+        // tema chiaro: quadrato icona bianco con icona nera; tema scuro: quadrato nero con icona grigio chiaro
+        val night = isNight(context)
+        val boxColor = if (night) Color.BLACK else Color.WHITE
+        val iconColor = if (night) Color.rgb(190, 190, 190) else Color.BLACK
+        val chevronColor = if (night) Color.rgb(190, 190, 190) else Color.WHITE
+
+        val box = FrameLayout(context).apply {
             background = GradientDrawable().apply {
-                cornerRadius = 18 * d
-                setColor(context.tileColor(MR.attr.colorPrimaryContainer))
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = 16 * d
+                setColor(boxColor)
             }
             addView(ImageView(context).apply {
                 setImageResource(iconRes)
-                if (tintIcon) imageTintList = ColorStateList.valueOf(context.tileColor(MR.attr.colorOnPrimaryContainer))
-            }, LayoutParams(iconSize, iconSize, Gravity.CENTER))
+                imageTintList = ColorStateList.valueOf(iconColor)
+            }, LayoutParams((24 * d).toInt(), (24 * d).toInt(), Gravity.CENTER))
         }
 
         val texts = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             addView(TextView(context).apply {
                 text = title
-                textSize = 14f
-                setTextColor(context.tileColor(MR.attr.colorOnSurface))
+                textSize = 16f
+                setTextColor(Color.WHITE)
                 typeface = mediumFont()
                 maxLines = 1
                 ellipsize = TextUtils.TruncateAt.END
             })
-            if (showSubtitle && sub.isNotBlank()) addView(TextView(context).apply {
+            if (sub.isNotBlank()) addView(TextView(context).apply {
+                text = sub
+                textSize = 13f
+                setTextColor(Color.argb(220, 255, 255, 255))
+                maxLines = 2
+                ellipsize = TextUtils.TruncateAt.END
+            })
+        }
+
+        // la freccia è quella "indietro" ruotata
+        val chevron = ImageView(context).apply {
+            setImageResource(R.drawable.ic_chevron_left)
+            rotation = 180f
+            imageTintList = ColorStateList.valueOf(chevronColor)
+        }
+
+        val row = LinearLayout(context).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding((12 * d).toInt(), (12 * d).toInt(), (12 * d).toInt(), (12 * d).toInt())
+            addView(box, LinearLayout.LayoutParams((48 * d).toInt(), (48 * d).toInt()).apply {
+                rightMargin = (12 * d).toInt()
+            })
+            addView(texts, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            addView(chevron, LinearLayout.LayoutParams((24 * d).toInt(), (24 * d).toInt()))
+        }
+        addView(row, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT, Gravity.CENTER_VERTICAL))
+    }
+}
+
+/**
+ * Pulsante grande a tutta larghezza (1 per riga) per le sezioni/playlist di "Completa",
+ * modellato su "Explore all categories" (pillola morbida pastello/tonale, cerchio icona a sinistra,
+ * titolo + sottotitolo al centro, freccia a destra).
+ */
+class ExploreBannerTile(
+    context: Context,
+    iconRes: Int,
+    title: String,
+    sub: String,
+    fillColor: Int,
+    badgeColor: Int,
+    textColor: Int,
+    subColor: Int,
+    iconColor: Int,
+    chevronColor: Int,
+    onTap: () -> Unit
+) : PressTile(
+    context,
+    fillColor,
+    uniform(context, 28),
+    veilColor = if (isNight(context)) Color.WHITE else Color.BLACK,
+    veilStrength = if (isNight(context)) 0.14f else 0.08f,
+    onTap = onTap
+) {
+    init {
+        contentDescription = title
+        minimumHeight = (78 * d).toInt()
+
+        val badge = FrameLayout(context).apply {
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(badgeColor)
+            }
+            addView(ImageView(context).apply {
+                setImageResource(iconRes)
+                imageTintList = ColorStateList.valueOf(iconColor)
+            }, LayoutParams((22 * d).toInt(), (22 * d).toInt(), Gravity.CENTER))
+        }
+
+        val texts = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(TextView(context).apply {
+                text = title
+                textSize = 16.5f
+                setTextColor(textColor)
+                typeface = mediumFont()
+                maxLines = 1
+                ellipsize = TextUtils.TruncateAt.END
+            })
+            if (sub.isNotBlank()) addView(TextView(context).apply {
                 text = sub
                 textSize = 12.5f
-                setTextColor(context.tileColor(MR.attr.colorOnSurfaceVariant))
+                setTextColor(subColor)
                 maxLines = 1
                 ellipsize = TextUtils.TruncateAt.END
                 layoutParams = LinearLayout.LayoutParams(
@@ -317,21 +392,19 @@ class CategoryTile(
         val chevron = ImageView(context).apply {
             setImageResource(R.drawable.ic_chevron_left)
             rotation = 180f
-            imageTintList = ColorStateList.valueOf(context.tileColor(MR.attr.colorOnSurfaceVariant))
-            alpha = 0.72f
+            imageTintList = ColorStateList.valueOf(chevronColor)
         }
 
         val row = LinearLayout(context).apply {
             gravity = Gravity.CENTER_VERTICAL
-            val inset = (10 * d).toInt()
-            setPaddingRelative(inset, inset, (7 * d).toInt(), inset)
-            addView(badge, LinearLayout.LayoutParams(badgeSize, badgeSize).apply {
-                marginEnd = inset
+            setPadding((16 * d).toInt(), (14 * d).toInt(), (16 * d).toInt(), (14 * d).toInt())
+            addView(badge, LinearLayout.LayoutParams((48 * d).toInt(), (48 * d).toInt()).apply {
+                marginEnd = (16 * d).toInt()
             })
             addView(texts, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
                 marginEnd = (12 * d).toInt()
             })
-            addView(chevron, LinearLayout.LayoutParams(chevronSize, chevronSize))
+            addView(chevron, LinearLayout.LayoutParams((22 * d).toInt(), (22 * d).toInt()))
         }
         addView(row, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT, Gravity.CENTER_VERTICAL))
     }

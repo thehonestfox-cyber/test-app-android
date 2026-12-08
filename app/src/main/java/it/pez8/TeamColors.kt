@@ -1,10 +1,14 @@
 package it.pez8
 
+import android.graphics.Color
 import java.text.Normalizer
 
 /**
- * Colori sociali di Serie A, B, C e LaLiga. La tabella TheSportsDB è inclusa nell'APK;
- * per le squadre senza dati si conserva la palette locale precedente, quando disponibile.
+ * Colori sociali delle squadre (Serie A, B e C): [principale, secondario].
+ * Lo sfondo della thumb usa il principale; se e' troppo chiaro (es. il giallo del Verona, il bianco di Juventus/Udinese)
+ * usa il secondario, cosi' lo stemma non si perde sul suo stesso colore.
+ * Una squadra che non e' nell'elenco NON riceve un colore inventato: la thumb resta grigia.
+ * Per aggiungerne una basta una riga: "nome" to (0xRRGGBB, 0xRRGGBB).
  */
 object TeamColors {
     private val accentRe = Regex("""\p{M}+""")
@@ -22,14 +26,7 @@ object TeamColors {
     private const val VERDE = 0x00853E
     private const val VIOLA = 0x5B2C83
 
-    private val sportsDb = SportsDbTeamColors.entries.mapKeys { norm(it.key) }
-    private val oldAliases = mapOf(
-        "internazionale" to "inter", "juve" to "juventus", "verona" to "hellas verona",
-        "entella" to "virtus entella", "altamura" to "team altamura", "lr vicenza" to "vicenza",
-        "atalanta under 23" to "atalanta u23", "inter under 23" to "inter u23",
-        "juventus u23" to "juventus next gen", "juventus under 23" to "juventus next gen"
-    )
-    private val fallback: Map<String, Pair<Int, Int>> = mapOf(
+    private val map: Map<String, Pair<Int, Int>> = mapOf(
         // ---- Serie A ----
         "atalanta" to (NERO to 0x1E71B8),
         "bologna" to (0x1A2F6B to ROSSO),
@@ -143,40 +140,30 @@ object TeamColors {
             .joinToString(" ")
     }
 
-    internal fun palette(team: String): List<Int>? {
-        val name = norm(team)
-        if (name.isEmpty()) return null
-        val aliases = listOfNotNull(name, oldAliases[name], norm(LaLigaChannels.displayName(team))).distinct()
-        for (key in aliases) sportsDb[key]?.let { return it }
-        val canMatchPartially = !youthRe.containsMatchIn(name)
-        if (canMatchPartially) findInName(name, sportsDb)?.let { return it }
-        val (first, second) = (fallback[name] ?: if (canMatchPartially) findInName(name, fallback) else null)
-            ?: return null
-        return listOf(first, second).distinct()
-    }
-
-    private fun <T> findInName(name: String, entries: Map<String, T>): T? {
-        val words = " $name "
-        return entries.entries.filter { (key, _) -> " $key " in words }.maxByOrNull { it.key.length }?.value
+    private fun lookup(team: String): Pair<Int, Int>? {
+        val n = norm(team)
+        if (n.isEmpty()) return null
+        map[n]?.let { return it }
+        if (youthRe.containsMatchIn(n)) return null              // squadre giovanili: solo se elencate
+        // nome piu' lungo che contiene un nome elencato come parole intere (es. "Calcio Padova" -> "padova")
+        val words = " $n "
+        return map.entries.filter { (k, _) -> " $k " in words }.maxByOrNull { it.key.length }?.value
     }
 
     private fun luminance(rgb: Int): Float =
-        (0.2126f * (rgb shr 16 and 255) + 0.7152f * (rgb shr 8 and 255) + 0.0722f * (rgb and 255)) / 255f
+        0.2126f * Color.red(rgb) / 255f + 0.7152f * Color.green(rgb) / 255f + 0.0722f * Color.blue(rgb) / 255f
 
     private fun argb(rgb: Int) = 0xFF000000.toInt() or rgb
 
-    /** Usa il primo colore, oppure un altro colore della squadra se il primo è molto chiaro. */
-    private fun backgroundRgb(colors: List<Int>): Int =
-        colors.first().let { first ->
-            if (luminance(first) <= 0.62f) first
-            else colors.drop(1).firstOrNull { luminance(it) <= 0.62f } ?: colors.getOrElse(1) { first }
-        }
+    /** Colore di sfondo per la squadra, dai suoi colori sociali; null se la squadra non e' nell'elenco. */
+    fun background(team: String): Int? {
+        val (main, second) = lookup(team) ?: return null
+        return argb(if (luminance(main) > 0.62f) second else main)
+    }
 
-    fun background(team: String): Int? = palette(team)?.let { argb(backgroundRgb(it)) }
-
-    /** Un colore distinto, se disponibile, per separare due squadre con lo stesso sfondo. */
-    fun alternative(team: String): Int? = palette(team)?.let { colors ->
-        val background = backgroundRgb(colors)
-        colors.firstOrNull { it != background }?.let(::argb)
+    /** Colore alternativo (l'altro colore sociale), per quando le due squadre avrebbero lo stesso sfondo. */
+    fun alternative(team: String): Int? {
+        val (main, second) = lookup(team) ?: return null
+        return argb(if (luminance(main) > 0.62f) main else second)
     }
 }

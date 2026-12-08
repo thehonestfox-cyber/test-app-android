@@ -6,26 +6,21 @@ import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.Typeface
-import android.graphics.drawable.Animatable
 import android.graphics.drawable.GradientDrawable
 import android.text.TextUtils
-import android.view.LayoutInflater
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.view.animation.OvershootInterpolator
 import android.view.animation.PathInterpolator
-import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
-import androidx.core.graphics.ColorUtils
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import coil.dispose
 import coil.load
 import java.util.concurrent.ConcurrentHashMap
-import com.google.android.material.button.MaterialButton
 import com.google.android.material.card.MaterialCardView
 import com.google.android.material.color.MaterialColors
 import com.google.android.material.R as MR
@@ -53,15 +48,12 @@ private const val BAD_MS = 10 * 60_000L
  * Ricorda il logo che ha funzionato (si riparte da quello) e salta per 10 minuti quelli falliti,
  * cosi' non si rifanno richieste inutili a ogni riga o card che si ricostruisce.
  */
-fun loadChannelLogo(
-    iv: ImageView, ch: Channel, usePlaylistLogo: Boolean = false, onImageReady: (() -> Unit)? = null
-) {
+fun loadChannelLogo(iv: ImageView, ch: Channel, onImageReady: (() -> Unit)? = null) {
     iv.tag = ch.url
-    val candidates = if (usePlaylistLogo) ch.logos else logoCandidates(ch)
     val good = logoGood[ch.url]
     val now = System.currentTimeMillis()
-    val list = if (good != null && good in candidates) listOf(good)
-    else candidates.filter { (logoBad[it] ?: 0L) + BAD_MS < now }
+    val list = if (good != null) listOf(good)
+    else logoCandidates(ch).filter { (logoBad[it] ?: 0L) + BAD_MS < now }
     showLogo(iv, ch, list, 0, onImageReady)
 }
 
@@ -101,13 +93,13 @@ class ChannelAdapter(
 
     sealed class Row {
         data class Header(val title: String, val count: Int) : Row()
-        data class Item(val ch: Channel, val ordinal: Int = 0) : Row()
+        data class Item(val ch: Channel) : Row()
     }
 
     private class HeaderHolder(val tv: TextView) : RecyclerView.ViewHolder(tv)
     private class ItemHolder(
-        val card: MaterialCardView, val logo: ImageView, val badge: MaterialButton,
-        val name: TextView, val sub: TextView, val more: ImageView?
+        val card: MaterialCardView, val logo: ImageView,
+        val name: TextView, val sub: TextView
     ) : RecyclerView.ViewHolder(card)
 
     private val MATCH = ViewGroup.LayoutParams.MATCH_PARENT
@@ -116,27 +108,16 @@ class ChannelAdapter(
     private var urlIndex: Map<String, Int>? = null
     private var selectedUrl: String? = null
     private var selectedPos: Int = -1
-    private var playing = false
-    private val playbackPayload = Any()
-    private var serverActions: ((Channel) -> Unit)? = null
-
-    fun setServerRows(onMore: ((Channel) -> Unit)?) {
-        val styleChanged = (onMore == null) != (serverActions == null)
-        serverActions = onMore
-        if (styleChanged && rows.isNotEmpty()) notifyDataSetChanged()
-    }
-
-    fun firstChannel(): Channel? = (rows.firstOrNull { it is Row.Item } as? Row.Item)?.ch
 
     private fun dp(v: Int) = (v * ctx.resources.displayMetrics.density).toInt()
     private fun col(attr: Int) = MaterialColors.getColor(ctx, attr, Color.MAGENTA)
 
     // Colori letti una sola volta (risolvere gli attributi del tema a ogni riga rallenta molto le TV)
+    private val cSel by lazy { col(R.attr.pezSelection) }
     private val cSurfVar by lazy { col(MR.attr.colorSurfaceVariant) }
     private val cOnSurf by lazy { col(MR.attr.colorOnSurface) }
     private val cOnSurfVar by lazy { col(MR.attr.colorOnSurfaceVariant) }
-    private val cServerLogo by lazy { ColorUtils.blendARGB(col(MR.attr.colorSurfaceContainerHighest), Color.WHITE, 0.66f) }
-    private val cServerSub by lazy { ColorUtils.setAlphaComponent(cOnSurf, 168) }
+    private val cOnSec by lazy { col(MR.attr.colorOnSecondaryContainer) }
 
     fun submit(r: List<Row>, prebuiltIndex: Map<String, Int>? = null, animateCategoryChange: Boolean = false) {
         val previous = rows
@@ -144,8 +125,7 @@ class ChannelAdapter(
         rows = r
         urlIndex = prebuiltIndex
         selectedPos = selectedUrl?.let { findPos(it) } ?: -1
-        // Le righe numerate vanno ribindate quando il filtro cambia la loro posizione visibile.
-        if (!animateCategoryChange || serverActions != null) {
+        if (!animateCategoryChange) {
             notifyDataSetChanged()
             return
         }
@@ -188,42 +168,8 @@ class ChannelAdapter(
         selectedUrl = url
         val newPos = if (url != null) findPos(url) else -1
         selectedPos = newPos
-        if (oldPos in rows.indices) notifyItemChanged(oldPos, playbackPayload)
-        if (newPos in rows.indices && newPos != oldPos) notifyItemChanged(newPos, playbackPayload)
-    }
-
-    fun setPlaying(active: Boolean) {
-        if (playing == active) return
-        playing = active
-        if (selectedPos in rows.indices) notifyItemChanged(selectedPos, playbackPayload)
-    }
-
-    private fun bindPlayback(h: ItemHolder, position: Int) {
-        val active = playing && position == selectedPos
-        h.badge.visibility = if (active) View.VISIBLE else View.GONE
-        animateBadge(h, active && h.itemView.isAttachedToWindow)
-        androidx.core.view.ViewCompat.setStateDescription(h.card, if (active) "In riproduzione" else null)
-    }
-
-    private fun animateBadge(h: ItemHolder, active: Boolean) {
-        val animation = h.badge.icon as Animatable
-        if (active && ValueAnimator.areAnimatorsEnabled()) {
-            if (!animation.isRunning) animation.start()
-        } else if (animation.isRunning) animation.stop()
-    }
-
-    override fun onViewAttachedToWindow(holder: RecyclerView.ViewHolder) {
-        if (holder is ItemHolder) animateBadge(holder, holder.badge.visibility == View.VISIBLE)
-    }
-
-    override fun onViewDetachedFromWindow(holder: RecyclerView.ViewHolder) {
-        if (holder is ItemHolder) animateBadge(holder, false)
-    }
-
-    override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int, payloads: MutableList<Any>) {
-        if (holder is ItemHolder && payloads.isNotEmpty() && payloads.all { it === playbackPayload }) {
-            bindPlayback(holder, position)
-        } else super.onBindViewHolder(holder, position, payloads)
+        if (oldPos in rows.indices) notifyItemChanged(oldPos)
+        if (newPos in rows.indices && newPos != oldPos) notifyItemChanged(newPos)
     }
 
     fun positionOf(url: String): Int = findPos(url)
@@ -242,45 +188,33 @@ class ChannelAdapter(
 
     override fun getItemCount() = rows.size
 
-    override fun getItemViewType(position: Int): Int {
-        val type = if (rows[position] is Row.Header) 0 else 1
-        return if (serverActions != null) type + 2 else type
-    }
+    override fun getItemViewType(position: Int) = if (rows[position] is Row.Header) 0 else 1
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
-        val server = viewType >= 2
-        if (viewType % 2 == 0) {
+        if (viewType == 0) {
             val t = TextView(ctx).apply {
                 textSize = 14f
                 setTypeface(typeface, Typeface.BOLD)
                 setTextColor(col(androidx.appcompat.R.attr.colorPrimary))
-                setPadding(dp(if (server) 24 else 4), dp(16), dp(if (server) 16 else 4), dp(4))
-                androidx.core.view.ViewCompat.setAccessibilityHeading(this, true)
+                setPadding(dp(4), dp(16), dp(4), dp(4))
                 layoutParams = RecyclerView.LayoutParams(MATCH, WRAP)
             }
             return HeaderHolder(t)
         }
         val logo = ImageView(ctx).apply {
             scaleType = ImageView.ScaleType.FIT_CENTER
-            setPadding(dp(if (server) 4 else 6), dp(4), dp(if (server) 4 else 6), dp(4))
-            background = if (server) GradientDrawable().apply {
-                cornerRadius = dp(16).toFloat()
-                setColor(cServerLogo)
-            } else logoBackground(ctx, 8)
-            if (server) clipToOutline = true
+            setPadding(dp(6), dp(4), dp(6), dp(4))
+            background = logoBackground(ctx, 8)
         }
-        val cover = FrameLayout(ctx).apply { addView(logo, FrameLayout.LayoutParams(MATCH, MATCH)) }
-        val badge = LayoutInflater.from(ctx).inflate(R.layout.echo_channel_now_playing, cover, false) as MaterialButton
-        cover.addView(badge)
         val name = TextView(ctx).apply {
             textSize = 16f
-            if (!server) setTypeface(typeface, Typeface.BOLD)
+            setTypeface(typeface, Typeface.BOLD)
             setTextColor(col(MR.attr.colorOnSurface))
-            maxLines = if (server) 2 else 1
+            maxLines = 1
             ellipsize = TextUtils.TruncateAt.END
         }
         val sub = TextView(ctx).apply {
-            textSize = if (server) 14f else 13f
+            textSize = 13f
             setTextColor(col(MR.attr.colorOnSurfaceVariant))
             maxLines = 1
             ellipsize = TextUtils.TruncateAt.END
@@ -290,42 +224,27 @@ class ChannelAdapter(
             addView(name)
             addView(sub)
         }
-        val more = if (server) ImageView(ctx).apply {
-            setImageResource(R.drawable.ic_more_horiz)
-            scaleType = ImageView.ScaleType.CENTER
-            isFocusable = true
-            useEchoToolbarFeedback()
-        } else null
         val row = LinearLayout(ctx).apply {
             gravity = Gravity.CENTER_VERTICAL
-            // Il riempimento grigio arriva ai bordi; gli inset sono solo del contenuto.
-            if (server) setPadding(dp(24), dp(4), dp(12), dp(4))
-            else setPadding(dp(12), dp(10), dp(12), dp(10))
-            addView(cover, LinearLayout.LayoutParams(dp(64), dp(if (server) 64 else 44)).apply {
-                marginEnd = dp(if (server) 8 else 14)
-            })
+            setPadding(dp(12), dp(10), dp(12), dp(10))
+            addView(logo, LinearLayout.LayoutParams(dp(64), dp(44)).apply { rightMargin = dp(14) })
             addView(texts, LinearLayout.LayoutParams(0, WRAP, 1f))
-            more?.let { addView(it, LinearLayout.LayoutParams(dp(48), dp(48))) }
         }
         val card = MaterialCardView(ctx).apply {
             radius = dp(16).toFloat()
             cardElevation = 0f
             isClickable = true
             isFocusable = true
-            if (server) {
-                // Il tema Material3 assegna comunque un bordo alla card con sfondo trasparente.
-                strokeWidth = 0
-                useCategoryFeedback()
-            } else useGrayCardFocus()
+            useGrayCardFocus()
             addView(row)
-            layoutParams = RecyclerView.LayoutParams(MATCH, WRAP).apply { topMargin = if (server) 0 else dp(6) }
+            layoutParams = RecyclerView.LayoutParams(MATCH, WRAP).apply { topMargin = dp(6) }
         }
         // Le intestazioni di categoria non prendono il focus: salendo col telecomando la lista non le
         // scopriva più e la prima categoria restava nascosta sopra. Qui la si riporta in vista.
         card.onFocusChangeListener = View.OnFocusChangeListener { v, has ->
             if (has) revealHeaderAbove(v)
         }
-        return ItemHolder(card, logo, badge, name, sub, more)
+        return ItemHolder(card, logo, name, sub)
     }
 
     override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
@@ -334,23 +253,17 @@ class ChannelAdapter(
             is Row.Item -> {
                 val h = holder as ItemHolder
                 val ch = r.ch
-                val server = h.more != null
-                // Alcuni nomi dal provider conservano il separatore dopo la rimozione di «FHD».
-                val name = if (server) ch.name.trimEnd { it.isWhitespace() || it == '•' || it == '·' }.ifBlank { ch.name }
-                else ch.name
-                h.name.text = if (server && r.ordinal > 0) "${r.ordinal}. $name" else name
+                h.name.text = ch.name
                 h.sub.text = ch.quality.ifEmpty { "Diretta" }
-                h.card.setCardBackgroundColor(if (server) Color.TRANSPARENT else cSurfVar)
-                h.name.setTextColor(cOnSurf)
-                h.sub.setTextColor(if (server) cServerSub else cOnSurfVar)
-                bindPlayback(h, position)
+                val sel = ch.url == selectedUrl
+                h.card.setCardBackgroundColor(
+                    if (sel) cSel else cSurfVar
+                )
+                // sfondo selezionato = secondary container: testo "on secondary container"
+                h.name.setTextColor(if (sel) cOnSec else cOnSurf)
+                h.sub.setTextColor(if (sel) cOnSec else cOnSurfVar)
                 h.card.setOnClickListener { onClick(ch) }
-                h.more?.apply {
-                    imageTintList = ColorStateList.valueOf(cOnSurf)
-                    contentDescription = "Altro: $name"
-                    setOnClickListener { serverActions?.invoke(ch) }
-                }
-                loadChannelLogo(h.logo, ch, usePlaylistLogo = server)
+                loadChannelLogo(h.logo, ch)
             }
         }
     }
