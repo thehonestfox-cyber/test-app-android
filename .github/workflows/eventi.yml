@@ -27,6 +27,6 @@ jobs:
             echo "Nessuna modifica"
           else
             git commit -m "Aggiorna eventi"
-            git pull --rebase origin main
+            git pull --rebase origin "$GITHUB_REF_NAME"
             git push
           fi
