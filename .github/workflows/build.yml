@@ -2,6 +2,10 @@ name: Build APK
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - eventi.json
+      - scripts/aggiorna_eventi.py
+      - scripts/test_aggiorna_eventi.py
   workflow_dispatch:
 
 # Una sola pubblicazione alla volta può scegliere il prossimo numero.

@@ -4395,96 +4395,9 @@
  ],
  "sky_at": 1796684400000,
  "sport": {
-  "aggiornato": "2026-12-08T05:03:04+01:00",
+  "aggiornato": "2026-12-08T19:29:52+01:00",
   "stato": "ok",
   "eventi": [
-   {
-    "t": "Serie B: Benevento vs Calcio Padova",
-    "c": "Calcio",
-    "s": "Serie B",
-    "i": 1796729400000,
-    "d": 150,
-    "tv": [
-     "LAB Channel",
-     "DAZN",
-     "DAZN Italia"
-    ]
-   },
-   {
-    "t": "UEFA Youth League: Napoli-Bruges",
-    "c": "Calcio",
-    "s": "UEFA Youth League",
-    "i": 1796734800000,
-    "d": 150,
-    "tv": [
-     "Sky Sport Calcio"
-    ]
-   },
-   {
-    "t": "Coppa Italia Serie C: Carpi-Cittadella",
-    "c": "Calcio",
-    "s": "Coppa Italia Serie C",
-    "i": 1796738400000,
-    "d": 150,
-    "tv": [
-     "Sky Sport Mix"
-    ]
-   },
-   {
-    "t": "Serie B: Carrarese vs Pisa",
-    "c": "Calcio",
-    "s": "Serie B",
-    "i": 1796738400000,
-    "d": 150,
-    "tv": [
-     "LAB Channel",
-     "DAZN",
-     "DAZN Italia"
-    ]
-   },
-   {
-    "t": "Serie B: Vicenza vs Mantova",
-    "c": "Calcio",
-    "s": "Serie B",
-    "i": 1796738400000,
-    "d": 150,
-    "tv": [
-     "LAB Channel",
-     "DAZN",
-     "DAZN Italia"
-    ]
-   },
-   {
-    "t": "Serie C: Potenza-Savoia",
-    "c": "Calcio",
-    "s": "Serie C",
-    "i": 1796738400000,
-    "d": 150,
-    "tv": [
-     "Sky Sport 1"
-    ]
-   },
-   {
-    "t": "Coppa Italia Serie C: Campobasso-Spezia",
-    "c": "Calcio",
-    "s": "Coppa Italia Serie C",
-    "i": 1796742000000,
-    "d": 150,
-    "tv": [
-     "Sky Sport Arena",
-     "Rai Sport"
-    ]
-   },
-   {
-    "t": "Serie A1: Pro Recco-Brescia",
-    "c": "Altri sport",
-    "s": "Pallanuoto maschile",
-    "i": 1796742900000,
-    "d": 150,
-    "tv": [
-     "Rai Sport"
-    ]
-   },
    {
     "t": "Coppa Italia Serie C: Altamura-Desenzano",
     "c": "Calcio",
@@ -4524,8 +4437,12 @@
     "i": 1796751900000,
     "d": 150,
     "tv": [
-     "Sky",
-     "Sky Sport Arena"
+     "Sky Sport Arena",
+     "Sky Sport 255"
+    ],
+    "sky_tv": [
+     "Sky Sport Arena",
+     "Sky Sport 255"
     ]
    },
    {
@@ -4535,8 +4452,12 @@
     "i": 1796751900000,
     "d": 150,
     "tv": [
-     "Sky",
-     "Sky Sport Calcio"
+     "Sky Sport Calcio",
+     "Sky Sport 254"
+    ],
+    "sky_tv": [
+     "Sky Sport Calcio",
+     "Sky Sport 254"
     ]
    },
    {
@@ -4578,7 +4499,10 @@
     "i": 1796760000000,
     "d": 150,
     "tv": [
-     "Sky"
+     "Sky Sport 258"
+    ],
+    "sky_tv": [
+     "Sky Sport 258"
     ]
    },
    {
@@ -4589,7 +4513,11 @@
     "d": 150,
     "tv": [
      "Sky Sport Mix",
-     "Sky"
+     "Sky Sport 255"
+    ],
+    "sky_tv": [
+     "Sky Sport Mix",
+     "Sky Sport 255"
     ]
    },
    {
@@ -4599,8 +4527,12 @@
     "i": 1796760000000,
     "d": 150,
     "tv": [
-     "Sky",
-     "Sky Sport Calcio"
+     "Sky Sport Calcio",
+     "Sky Sport 254"
+    ],
+    "sky_tv": [
+     "Sky Sport Calcio",
+     "Sky Sport 254"
     ]
    },
    {
@@ -4610,7 +4542,10 @@
     "i": 1796760000000,
     "d": 150,
     "tv": [
-     "Sky"
+     "Sky Sport 256"
+    ],
+    "sky_tv": [
+     "Sky Sport 256"
     ]
    },
    {
@@ -4620,7 +4555,10 @@
     "i": 1796760000000,
     "d": 150,
     "tv": [
-     "Sky"
+     "Sky Sport 257"
+    ],
+    "sky_tv": [
+     "Sky Sport 257"
     ]
    },
    {
@@ -4630,8 +4568,12 @@
     "i": 1796760000000,
     "d": 150,
     "tv": [
-     "Sky",
-     "Sky Sport Arena"
+     "Sky Sport Arena",
+     "Sky Sport 253"
+    ],
+    "sky_tv": [
+     "Sky Sport Arena",
+     "Sky Sport 253"
     ]
    },
    {
@@ -4641,7 +4583,14 @@
     "i": 1796760000000,
     "d": 150,
     "tv": [
-     "Sky"
+     "Sky Sport Uno",
+     "Sky Sport 252",
+     "Sky Sport 4K"
+    ],
+    "sky_tv": [
+     "Sky Sport Uno",
+     "Sky Sport 252",
+     "Sky Sport 4K"
     ]
    },
    {
@@ -4651,7 +4600,15 @@
     "i": 1796760000000,
     "d": 150,
     "tv": [
+     "Sky Sport Uno",
+     "Sky Sport 252",
+     "Sky Sport 4K",
      "Sky Sport 1"
+    ],
+    "sky_tv": [
+     "Sky Sport Uno",
+     "Sky Sport 252",
+     "Sky Sport 4K"
     ]
    },
    {
@@ -4661,13 +4618,23 @@
     "i": 1796781600000,
     "d": 150,
     "tv": [
-     "Fox Soccer Plus",
+     "LAB Channel",
+     "DAZN Italia"
+    ]
+   },
+   {
+    "t": "Serie B: Lr Vicenza vs Mantova",
+    "c": "Calcio",
+    "s": "Serie B",
+    "i": 1796788800000,
+    "d": 150,
+    "tv": [
      "fuboTV",
      "FOX One"
     ]
    },
    {
-    "t": "Serie B: Lr Vicenza vs Mantova",
+    "t": "Serie B: Vicenza vs Mantova",
     "c": "Calcio",
     "s": "Serie B",
     "i": 1796788800000,
@@ -4694,8 +4661,12 @@
     "i": 1796838300000,
     "d": 150,
     "tv": [
-     "Sky Sport 1",
-     "Sky"
+     "Sky Sport Uno",
+     "Sky Sport 253"
+    ],
+    "sky_tv": [
+     "Sky Sport Uno",
+     "Sky Sport 253"
     ]
    },
    {
@@ -4710,13 +4681,15 @@
     ]
    },
    {
-    "t": "Serie B: Hellas Verona-Avellino",
+    "t": "Serie B: Verona vs Avellino",
     "c": "Calcio",
     "s": "Serie B",
     "i": 1796839200000,
     "d": 150,
     "tv": [
-     "DAZN"
+     "LAB Channel",
+     "DAZN",
+     "DAZN Italia"
     ]
    },
    {
@@ -4730,33 +4703,39 @@
     ]
    },
    {
-    "t": "Serie B: Arezzo-Cesena",
+    "t": "Serie B: Arezzo vs Cesena",
     "c": "Calcio",
     "s": "Serie B",
     "i": 1796842800000,
     "d": 150,
     "tv": [
-     "DAZN"
+     "LAB Channel",
+     "DAZN",
+     "DAZN Italia"
     ]
    },
    {
-    "t": "Serie B: Catanzaro-Virtus Entella",
+    "t": "Serie B: Catanzaro vs Virtus Entella",
     "c": "Calcio",
     "s": "Serie B",
     "i": 1796842800000,
     "d": 150,
     "tv": [
-     "DAZN"
+     "LAB Channel",
+     "DAZN",
+     "DAZN Italia"
     ]
    },
    {
-    "t": "Serie B: Empoli-Sudtirol",
+    "t": "Serie B: Empoli vs Südtirol",
     "c": "Calcio",
     "s": "Serie B",
     "i": 1796842800000,
     "d": 150,
     "tv": [
-     "DAZN"
+     "LAB Channel",
+     "DAZN",
+     "DAZN Italia"
     ]
    },
    {
@@ -4920,8 +4899,12 @@
     "i": 1796924700000,
     "d": 150,
     "tv": [
-     "Sky",
-     "Sky Sport Arena"
+     "Sky Sport Arena",
+     "Sky Sport 254"
+    ],
+    "sky_tv": [
+     "Sky Sport Arena",
+     "Sky Sport 254"
     ]
    },
    {
@@ -4961,8 +4944,12 @@
     "i": 1796924700000,
     "d": 150,
     "tv": [
-     "Sky Sport 1",
-     "Sky"
+     "Sky Sport Uno",
+     "Sky Sport 253"
+    ],
+    "sky_tv": [
+     "Sky Sport Uno",
+     "Sky Sport 253"
     ]
    },
    {
@@ -5115,8 +5102,14 @@
     "i": 1796932800000,
     "d": 150,
     "tv": [
-     "Sky Sport 1",
-     "Sky"
+     "Sky Sport Uno",
+     "Sky Sport 252",
+     "Sky Sport 4K"
+    ],
+    "sky_tv": [
+     "Sky Sport Uno",
+     "Sky Sport 252",
+     "Sky Sport 4K"
     ]
    },
    {

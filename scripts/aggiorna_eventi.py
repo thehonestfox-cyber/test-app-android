@@ -390,6 +390,85 @@ def parse_sky_guide(html):
     return list(out.values())
 
 
+# ---------------------------------------------------------------- guida Sky alle coppe UEFA
+
+CUPS = {"UEFA Champions League": "champions-league", "UEFA Europa League": "europa-league",
+        "UEFA Conference League": "conference-league"}
+cup_link_re = re.compile(r'/calcio/(champions-league|europa-league|conference-league)/'
+                         r'(\d{4}/\d{2}/\d{2})/([a-z0-9-]+)')
+# Righe di palinsesto, non elenchi di gare dentro Diretta Gol o articoli sui risultati.
+cup_row_re = re.compile(r'^(?:(?:ore|alle)\s+)?(?:\d{1,2}(?:[.:]\d{2})?\s*:\s*)?'
+                        r'(?P<pair>[\w .’\'–—-]{3,90}?)\s*(?:,?\s+(?:in diretta\s+)?su\s+|,\s*)'
+                        r'(?P<tv>Sky Sport\b.*)', re.I)
+cup_preview_re = re.compile(r'^([\w .’\'–—-]{3,80}?)\s+(?:è in programma|in programma|in diretta)\s+'
+                            r'[^.;!?]{0,80}?\balle\s+\d{1,2}(?:[.:]\d{2})?[, ]+'
+                            r'(?:(?:e )?(?:sarà visibile|in diretta) )?su\s+(Sky Sport\b.*)', re.I)
+cup_channel_re = re.compile(r'\bSky Sport (25[1-9]|Uno|1|Arena|Calcio|Max|Mix|4K)\b', re.I)
+team_alias_re = re.compile(r'\b(?:club brugge|sporting lisbona|real betis)\b')
+
+
+def cup_pair(title):
+    name = re.sub(r'\s*[-–—]\s*', '-', fold(title.strip()))
+    return team_alias_re.sub(lambda m: {"club brugge": "bruges", "sporting lisbona": "sporting",
+                                         "real betis": "betis"}[m[0]], name)
+
+
+def cup_rows(html):
+    # Gli a capo nel sorgente HTML sono spazi; solo un tag di blocco separa due righe TV.
+    text = block_end_re.sub('\n', script_re.sub(' ', comment_re.sub(' ', html)).replace('\n', ' '))
+    for line in text.splitlines():
+        line = space_re.sub(' ', decode(tag_re.sub('', line))).strip(' •*\t')
+        m = cup_preview_re.match(line) or cup_row_re.match(line)
+        if not m or not re.search(r'[-–—]', m[1]):
+            continue
+        # Non leggere il resto del paragrafo (telecronaca o un altro incontro).
+        tail = re.split(r'[.;!?]|\b(?:telecronaca|diretta gol)\b', m[2], maxsplit=1, flags=re.I)[0]
+        channels = distinct('Sky Sport ' + (c.upper() if c.lower() == '4k' else c.title())
+                            for c in cup_channel_re.findall(tail))
+        if channels:
+            yield cup_pair(m[1]), channels
+
+
+def enrich_cup_tv(events, old_events, guide_index):
+    cups = [e for e in events if e['c'] == 'Calcio' and e['s'] in CUPS]
+    if not cups:
+        return
+    links = {}
+    for page in [guide_index] + [http('https://sport.sky.it/calcio/' + slug) for slug in sorted({CUPS[e['s']] for e in cups})]:
+        for m in cup_link_re.finditer(page or ''):
+            slug, stamp, article = m.groups()
+            if not any(k in article for k in ('partite-oggi', 'calendario-orari', 'programmazione', 'avversarie-italiane')):
+                continue
+            try:
+                day = date.fromisoformat(stamp.replace('/', '-'))
+            except ValueError:
+                continue
+            links['https://sport.sky.it' + m[0]] = (day, slug, article)
+
+    key = lambda e: (e['s'], e['t'], e['i'])
+    previous = {key(e): e['sky_tv'] for e in old_events if e.get('sky_tv')}
+    found = {}
+    for url, (day, slug, article) in sorted(links.items(), key=lambda item: item[1][0], reverse=True):
+        # Alcune guide di Europa League contengono anche la programmazione Conference.
+        candidates = [e for e in cups if 0 <= (datetime.fromtimestamp(e['i']/1000, ROME).date() - day).days <= 4
+                      and (CUPS[e['s']] == slug or ('europa' in article and 'conference' in article)
+                           or (slug == 'europa-league' and e['s'] == 'UEFA Conference League'))]
+        if not candidates:
+            continue
+        rows = dict(cup_rows(http(url) or ''))
+        for e in candidates:
+            channels = rows.get(cup_pair(e['t'].split(':', 1)[-1]))
+            if channels:
+                found.setdefault(key(e), channels)
+    for e in cups:
+        channels = found.get(key(e)) or previous.get(key(e))
+        if channels:
+            old_sky = e.get('sky_tv', [])
+            e['tv'] = distinct(channels + [c for c in e['tv'] if c not in old_sky and fold(c) != 'sky'])
+            e['sky_tv'] = channels
+    print(f"Guida Sky UEFA: {len(found)} abbinamenti letti, {sum(bool(e.get('sky_tv')) for e in cups)}/{len(cups)} in calendario")
+
+
 # --------------------------------------------- calendario multisport di MandraKodi
 
 def fetch_sport():
@@ -580,6 +659,7 @@ def main():
 
     # calendario multisport di MandraKodi (Motori, Calcio anche estero, Tennis, Basket, Volley, Altri sport)
     sport = sport_block(fetch_sport(), old.get("sport"), now_ms)
+    enrich_cup_tv(sport["eventi"], (old.get("sport") or {}).get("eventi", []), pages[-1])
     conteggio = {}
     for e in sport["eventi"]:
         conteggio[e["c"]] = conteggio.get(e["c"], 0) + 1
