@@ -4393,235 +4393,11 @@
    ]
   }
  ],
- "sky_at": 1796684400000,
+ "sky_at": 1796770800000,
  "sport": {
-  "aggiornato": "2026-12-08T19:29:52+01:00",
+  "aggiornato": "2026-12-09T06:48:33+01:00",
   "stato": "ok",
   "eventi": [
-   {
-    "t": "Coppa Italia Serie C: Altamura-Desenzano",
-    "c": "Calcio",
-    "s": "Coppa Italia Serie C",
-    "i": 1796743800000,
-    "d": 150,
-    "tv": [
-     "Sky Sport Max"
-    ]
-   },
-   {
-    "t": "Serie B: Ascoli vs Juve Stabia",
-    "c": "Calcio",
-    "s": "Serie B",
-    "i": 1796746500000,
-    "d": 150,
-    "tv": [
-     "LAB Channel",
-     "DAZN",
-     "DAZN Italia"
-    ]
-   },
-   {
-    "t": "SuperLega: Monza-Cisterna",
-    "c": "Volley",
-    "s": "SuperLega",
-    "i": 1796749200000,
-    "d": 150,
-    "tv": [
-     "Rai Sport"
-    ]
-   },
-   {
-    "t": "UEFA Champions League: Viking-Feyenoord",
-    "c": "Calcio",
-    "s": "UEFA Champions League",
-    "i": 1796751900000,
-    "d": 150,
-    "tv": [
-     "Sky Sport Arena",
-     "Sky Sport 255"
-    ],
-    "sky_tv": [
-     "Sky Sport Arena",
-     "Sky Sport 255"
-    ]
-   },
-   {
-    "t": "UEFA Champions League: Villarreal-Sabah",
-    "c": "Calcio",
-    "s": "UEFA Champions League",
-    "i": 1796751900000,
-    "d": 150,
-    "tv": [
-     "Sky Sport Calcio",
-     "Sky Sport 254"
-    ],
-    "sky_tv": [
-     "Sky Sport Calcio",
-     "Sky Sport 254"
-    ]
-   },
-   {
-    "t": "Serie B: Sampdoria vs Modena",
-    "c": "Calcio",
-    "s": "Serie B",
-    "i": 1796754600000,
-    "d": 150,
-    "tv": [
-     "LAB Channel",
-     "DAZN",
-     "DAZN Italia"
-    ]
-   },
-   {
-    "t": "Eurocup: Le Mans-Derthona Tortona",
-    "c": "Basket",
-    "s": "Eurocup",
-    "i": 1796756400000,
-    "d": 150,
-    "tv": [
-     "Sky Sport Basket"
-    ]
-   },
-   {
-    "t": "CEV Champions League: Civitanova-Trento",
-    "c": "Volley",
-    "s": "CEV Champions League",
-    "i": 1796758200000,
-    "d": 150,
-    "tv": [
-     "Sky Sport Max"
-    ]
-   },
-   {
-    "t": "UEFA Champions League: AEK Atene-Galatasaray",
-    "c": "Calcio",
-    "s": "UEFA Champions League",
-    "i": 1796760000000,
-    "d": 150,
-    "tv": [
-     "Sky Sport 258"
-    ],
-    "sky_tv": [
-     "Sky Sport 258"
-    ]
-   },
-   {
-    "t": "UEFA Champions League: Aston Villa-PSG",
-    "c": "Calcio",
-    "s": "UEFA Champions League",
-    "i": 1796760000000,
-    "d": 150,
-    "tv": [
-     "Sky Sport Mix",
-     "Sky Sport 255"
-    ],
-    "sky_tv": [
-     "Sky Sport Mix",
-     "Sky Sport 255"
-    ]
-   },
-   {
-    "t": "UEFA Champions League: Barcellona-Manchester City",
-    "c": "Calcio",
-    "s": "UEFA Champions League",
-    "i": 1796760000000,
-    "d": 150,
-    "tv": [
-     "Sky Sport Calcio",
-     "Sky Sport 254"
-    ],
-    "sky_tv": [
-     "Sky Sport Calcio",
-     "Sky Sport 254"
-    ]
-   },
-   {
-    "t": "UEFA Champions League: Bayern Monaco-Slavia Praga",
-    "c": "Calcio",
-    "s": "UEFA Champions League",
-    "i": 1796760000000,
-    "d": 150,
-    "tv": [
-     "Sky Sport 256"
-    ],
-    "sky_tv": [
-     "Sky Sport 256"
-    ]
-   },
-   {
-    "t": "UEFA Champions League: Manchester United-Lipsia",
-    "c": "Calcio",
-    "s": "UEFA Champions League",
-    "i": 1796760000000,
-    "d": 150,
-    "tv": [
-     "Sky Sport 257"
-    ],
-    "sky_tv": [
-     "Sky Sport 257"
-    ]
-   },
-   {
-    "t": "UEFA Champions League: Napoli-Bruges",
-    "c": "Calcio",
-    "s": "UEFA Champions League",
-    "i": 1796760000000,
-    "d": 150,
-    "tv": [
-     "Sky Sport Arena",
-     "Sky Sport 253"
-    ],
-    "sky_tv": [
-     "Sky Sport Arena",
-     "Sky Sport 253"
-    ]
-   },
-   {
-    "t": "UEFA Champions League: Roma-Sporting",
-    "c": "Calcio",
-    "s": "UEFA Champions League",
-    "i": 1796760000000,
-    "d": 150,
-    "tv": [
-     "Sky Sport Uno",
-     "Sky Sport 252",
-     "Sky Sport 4K"
-    ],
-    "sky_tv": [
-     "Sky Sport Uno",
-     "Sky Sport 252",
-     "Sky Sport 4K"
-    ]
-   },
-   {
-    "t": "UEFA Champions League: Roma-Sporting Lisbona",
-    "c": "Calcio",
-    "s": "UEFA Champions League",
-    "i": 1796760000000,
-    "d": 150,
-    "tv": [
-     "Sky Sport Uno",
-     "Sky Sport 252",
-     "Sky Sport 4K",
-     "Sky Sport 1"
-    ],
-    "sky_tv": [
-     "Sky Sport Uno",
-     "Sky Sport 252",
-     "Sky Sport 4K"
-    ]
-   },
-   {
-    "t": "Serie B: Benevento vs Calcio Padova",
-    "c": "Calcio",
-    "s": "Serie B",
-    "i": 1796781600000,
-    "d": 150,
-    "tv": [
-     "LAB Channel",
-     "DAZN Italia"
-    ]
-   },
    {
     "t": "Serie B: Lr Vicenza vs Mantova",
     "c": "Calcio",
@@ -4740,13 +4516,15 @@
     ]
    },
    {
-    "t": "Serie B: Palermo-Cremonese",
+    "t": "Serie B: Palermo vs Cremonese",
     "c": "Calcio",
     "s": "Serie B",
     "i": 1796842800000,
     "d": 150,
     "tv": [
-     "DAZN"
+     "LAB Channel",
+     "DAZN",
+     "DAZN Italia"
     ]
    },
    {
@@ -5877,6 +5655,59 @@
      "Sky",
      "DAZN",
      "Sky Sport 1"
+    ]
+   },
+   {
+    "t": "NBA: Orlando Magic-Philadelphia 76ers",
+    "c": "Basket",
+    "s": "NBA",
+    "i": 1797292800000,
+    "d": 150,
+    "tv": [
+     "Sky Sport 1"
+    ]
+   },
+   {
+    "t": "Eurocup: Balkan-BC Roma",
+    "c": "Basket",
+    "s": "Eurocup",
+    "i": 1797354000000,
+    "d": 150,
+    "tv": [
+     "Sky Sport Basket",
+     "Sky Sport 1"
+    ]
+   },
+   {
+    "t": "Eurocup: Derthona Tortona-Aris",
+    "c": "Basket",
+    "s": "Eurocup",
+    "i": 1797359400000,
+    "d": 150,
+    "tv": [
+     "Sky Sport Mix"
+    ]
+   },
+   {
+    "t": "Eurolega: Virtus Bologna-Asvel",
+    "c": "Basket",
+    "s": "Eurolega",
+    "i": 1797363000000,
+    "d": 150,
+    "tv": [
+     "Sky Sport Basket",
+     "Sky Sport 1"
+    ]
+   },
+   {
+    "t": "Coppa Italia: Bologna-Palermo",
+    "c": "Calcio",
+    "s": "Coppa Italia",
+    "i": 1797364800000,
+    "d": 150,
+    "tv": [
+     "Mediaset Infinity",
+     "Italia 1"
     ]
    }
   ]
