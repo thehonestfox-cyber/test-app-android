@@ -3,24 +3,6 @@
   "A": [
    {
     "r": 14,
-    "h": "Genoa",
-    "a": "Torino",
-    "s": 1796556600000
-   },
-   {
-    "r": 14,
-    "h": "Lazio",
-    "a": "Atalanta",
-    "s": 1796565600000
-   },
-   {
-    "r": 14,
-    "h": "Juventus",
-    "a": "Udinese",
-    "s": 1796576400000
-   },
-   {
-    "r": 14,
     "h": "Milan",
     "a": "Parma",
     "s": 1796586300000
@@ -1480,30 +1462,6 @@
   ],
   "B": [
    {
-    "r": 15,
-    "h": "Avellino",
-    "a": "Südtirol",
-    "s": 1796565600000
-   },
-   {
-    "r": 15,
-    "h": "Cremonese",
-    "a": "Catanzaro",
-    "s": 1796565600000
-   },
-   {
-    "r": 15,
-    "h": "Hellas Verona",
-    "a": "Palermo",
-    "s": 1796573700000
-   },
-   {
-    "r": 15,
-    "h": "Virtus Entella",
-    "a": "Empoli",
-    "s": 1796581800000
-   },
-   {
     "r": 16,
     "h": "Benevento",
     "a": "Padova",
@@ -1685,96 +1643,6 @@
    }
   ],
   "C": [
-   {
-    "r": 17,
-    "h": "Catania",
-    "a": "Cavese",
-    "s": 1796556600000
-   },
-   {
-    "r": 17,
-    "h": "Pianese",
-    "a": "Reggiana",
-    "s": 1796556600000
-   },
-   {
-    "r": 17,
-    "h": "Treviso",
-    "a": "Arzignano V.",
-    "s": 1796556600000
-   },
-   {
-    "r": 17,
-    "h": "Cosenza",
-    "a": "Salernitana",
-    "s": 1796563800000
-   },
-   {
-    "r": 17,
-    "h": "Folgore Caratese",
-    "a": "Albinoleffe",
-    "s": 1796563800000
-   },
-   {
-    "r": 17,
-    "h": "Giana Erminio",
-    "a": "Novara",
-    "s": 1796563800000
-   },
-   {
-    "r": 17,
-    "h": "Picerno",
-    "a": "Foggia",
-    "s": 1796563800000
-   },
-   {
-    "r": 17,
-    "h": "Trento",
-    "a": "Renate",
-    "s": 1796563800000
-   },
-   {
-    "r": 17,
-    "h": "Union Brescia",
-    "a": "Juventus Next Gen",
-    "s": 1796563800000
-   },
-   {
-    "r": 17,
-    "h": "Alcione Milano",
-    "a": "Pergolettese",
-    "s": 1796574600000
-   },
-   {
-    "r": 17,
-    "h": "Grosseto",
-    "a": "Atalanta Under 23",
-    "s": 1796574600000
-   },
-   {
-    "r": 17,
-    "h": "Lecco",
-    "a": "Ospitaletto F.",
-    "s": 1796574600000
-   },
-   {
-    "r": 17,
-    "h": "Ostiamare",
-    "a": "Pineto",
-    "s": 1796574600000
-   },
-   {
-    "r": 17,
-    "h": "Scafatese",
-    "a": "Casarano",
-    "s": 1796574600000
-   },
-   {
-    "r": 17,
-    "h": "Vado",
-    "a": "Guidonia M.",
-    "s": 1796574600000
-   },
    {
     "r": 17,
     "h": "Monopoli",
@@ -3719,6 +3587,189 @@
  },
  "sky": [
   {
+   "t": "SALERNITANA-AUDACE CERIGNOLA",
+   "c": [
+    "Sky Sport Uno",
+    "Sky Sport 251"
+   ]
+  },
+  {
+   "t": "CAVESE-INTER U23",
+   "c": [
+    "Sky Sport Calcio",
+    "Sky Sport 251"
+   ]
+  },
+  {
+   "t": "ATALANTA U23-PIANESE",
+   "c": [
+    "Sky Sport 252"
+   ]
+  },
+  {
+   "t": "LUMEZZANE-TREVISO",
+   "c": [
+    "Sky Sport 253"
+   ]
+  },
+  {
+   "t": "FORLÌ-PERUGIA",
+   "c": [
+    "Sky Sport 254"
+   ]
+  },
+  {
+   "t": "AZ PICERNO-CASERTANA",
+   "c": [
+    "Sky Sport 255"
+   ]
+  },
+  {
+   "t": "PINETO-TORRES",
+   "c": [
+    "Sky Sport 256"
+   ]
+  },
+  {
+   "t": "FOGGIA-TEAM ALTAMURA",
+   "c": [
+    "Sky Sport Calcio",
+    "Sky Sport 251"
+   ]
+  },
+  {
+   "t": "ALBINOLEFFE-LECCO",
+   "c": [
+    "Sky Sport 252"
+   ]
+  },
+  {
+   "t": "OSTIAMARE-CAMPOBASSO",
+   "c": [
+    "Sky Sport 253"
+   ]
+  },
+  {
+   "t": "CASARANO-COSENZA",
+   "c": [
+    "Sky Sport 254"
+   ]
+  },
+  {
+   "t": "OSPITALETTO-GIANA ERMINIO",
+   "c": [
+    "Sky Sport 255"
+   ]
+  },
+  {
+   "t": "RENATE-PRO VERCELLI",
+   "c": [
+    "Sky Sport 256"
+   ]
+  },
+  {
+   "t": "JUVENTUS NEXT GEN-F. CARATESE",
+   "c": [
+    "Sky Sport Calcio",
+    "Sky Sport 257"
+   ]
+  },
+  {
+   "t": "CARPI-TRENTO",
+   "c": [
+    "Sky Sport Arena",
+    "Sky Sport 258"
+   ]
+  },
+  {
+   "t": "NOVARA-UNION BRESCIA",
+   "c": [
+    "Sky Sport Calcio",
+    "Sky Sport 251"
+   ]
+  },
+  {
+   "t": "POTENZA-GIUGLIANO",
+   "c": [
+    "Sky Sport 252"
+   ]
+  },
+  {
+   "t": "CITTADELLA-ALCIONE MILANO",
+   "c": [
+    "Sky Sport 253"
+   ]
+  },
+  {
+   "t": "GUBBIO-SAMBENEDETTESE",
+   "c": [
+    "Sky Sport 254"
+   ]
+  },
+  {
+   "t": "PERGOLETTESE-DESENZANO CALVINA",
+   "c": [
+    "Sky Sport 255"
+   ]
+  },
+  {
+   "t": "ARZIGNANO VALCHIAMPO-DOLOMITI BELLUNESI",
+   "c": [
+    "Sky Sport 256"
+   ]
+  },
+  {
+   "t": "BARI-MONOPOLI",
+   "c": [
+    "Sky Sport Uno",
+    "Sky Sport 252"
+   ]
+  },
+  {
+   "t": "SAVOIA-CATANIA",
+   "c": [
+    "Sky Sport 253"
+   ]
+  },
+  {
+   "t": "SPEZIA-GIUDONIA MONTECELIO",
+   "c": [
+    "Sky Sport 254"
+   ]
+  },
+  {
+   "t": "RAVENNA-GROSSETO",
+   "c": [
+    "Sky Sport 255"
+   ]
+  },
+  {
+   "t": "REGGIANA-PESCARA",
+   "c": [
+    "Sky Sport 256"
+   ]
+  },
+  {
+   "t": "VIS PESARO-VADO",
+   "c": [
+    "Sky Sport 257"
+   ]
+  },
+  {
+   "t": "BARLETTA-SORRENTO",
+   "c": [
+    "Sky Sport Mix",
+    "Sky Sport 253"
+   ]
+  },
+  {
+   "t": "LATINA-LIVORNO",
+   "c": [
+    "Sky Sport Max",
+    "Sky Sport 252"
+   ]
+  },
+  {
    "t": "LIVORNO-VIS PESARO",
    "c": [
     "Sky Sport Uno",
@@ -4105,225 +4156,13 @@
     "Sky Sport Uno",
     "Sky Sport 251"
    ]
-  },
-  {
-   "t": "CASERTANA-SALERNITANA",
-   "c": [
-    "Sky Sport Calcio",
-    "Sky Sport 251"
-   ]
-  },
-  {
-   "t": "TRENTO-CITTADELLA",
-   "c": [
-    "Sky Sport Mix",
-    "Sky Sport 252"
-   ]
-  },
-  {
-   "t": "INTER U23-POTENZA",
-   "c": [
-    "Sky Sport 251"
-   ]
-  },
-  {
-   "t": "TREVISO-PERGOLETTESE",
-   "c": [
-    "Sky Sport 252"
-   ]
-  },
-  {
-   "t": "OSTIAMARE-ATALANTA U23",
-   "c": [
-    "Sky Sport 253"
-   ]
-  },
-  {
-   "t": "MONOPOLI-CAVESE",
-   "c": [
-    "Sky Sport 254"
-   ]
-  },
-  {
-   "t": "AUDACE CERIGNOLA-BARLETTA",
-   "c": [
-    "Sky Sport 255"
-   ]
-  },
-  {
-   "t": "VADO-LATINA",
-   "c": [
-    "Sky Sport 256"
-   ]
-  },
-  {
-   "t": "PINETO-PESCARA",
-   "c": [
-    "Sky Sport 251"
-   ]
-  },
-  {
-   "t": "GIANA ERMINIO-JUVENTUS NEXT GEN",
-   "c": [
-    "Sky Sport 252"
-   ]
-  },
-  {
-   "t": "CAMPOBASSO-VIS PESARO",
-   "c": [
-    "Sky Sport 253"
-   ]
-  },
-  {
-   "t": "CROTONE-COSENZA",
-   "c": [
-    "Sky Sport 254"
-   ]
-  },
-  {
-   "t": "SAVOIA-SORRENTO",
-   "c": [
-    "Sky Sport 255"
-   ]
-  },
-  {
-   "t": "FOLGORE CARATESE-ARZIGNANO",
-   "c": [
-    "Sky Sport 256"
-   ]
-  },
-  {
-   "t": "UNION BRESCIA-RENATE",
-   "c": [
-    "Sky Sport Calcio",
-    "Sky Sport 252"
-   ]
-  },
-  {
-   "t": "SCAFATESE-FOGGIA",
-   "c": [
-    "Sky Sport Max",
-    "Sky Sport 257"
-   ]
-  },
-  {
-   "t": "PRO VERCELLI-NOVARA",
-   "c": [
-    "Sky Sport 258"
-   ]
-  },
-  {
-   "t": "TORRES-SPEZIA",
-   "c": [
-    "Sky Sport 251"
-   ]
-  },
-  {
-   "t": "LIVORNO-RAVENNA",
-   "c": [
-    "Sky Sport 253"
-   ]
-  },
-  {
-   "t": "ALTAMURA-CASARANO",
-   "c": [
-    "Sky Sport 254"
-   ]
-  },
-  {
-   "t": "PIANESE-GUBBIO",
-   "c": [
-    "Sky Sport 255"
-   ]
-  },
-  {
-   "t": "ALCIONE MILANO-OSPITALETTO",
-   "c": [
-    "Sky Sport 256"
-   ]
-  },
-  {
-   "t": "CATANIA-BARI",
-   "c": [
-    "Sky Sport Calcio",
-    "Sky Sport 252"
-   ]
-  },
-  {
-   "t": "SAMBENEDETTESE-GUIDONIA",
-   "c": [
-    "Sky Sport Max",
-    "Sky Sport 252"
-   ]
-  },
-  {
-   "t": "FORLÌ-REGGIANA",
-   "c": [
-    "Sky Sport 253"
-   ]
-  },
-  {
-   "t": "AZ PICERNO-GIUGLIANO",
-   "c": [
-    "Sky Sport 254"
-   ]
-  },
-  {
-   "t": "DOLOMITI BELLUNESI-CARPI",
-   "c": [
-    "Sky Sport 255"
-   ]
-  },
-  {
-   "t": "DESENZANO CALVINA-ALBINOLEFFE",
-   "c": [
-    "Sky Sport 256"
-   ]
-  },
-  {
-   "t": "GROSSETO-GUIDONIA MONTECELIO",
-   "c": [
-    "Sky Sport Uno",
-    "Sky Sport 252"
-   ]
-  },
-  {
-   "t": "LECCO-LUMEZZANE",
-   "c": [
-    "Sky Sport Max",
-    "Sky Sport 253"
-   ]
-  },
-  {
-   "t": "AUDACE CERIGNOLA-INTER U23",
-   "c": [
-    "Sky Sport Uno",
-    "Sky Sport 251"
-   ]
-  },
-  {
-   "t": "ATALANTA U23-PINETO",
-   "c": [
-    "Sky Sport Max",
-    "Sky Sport 255"
-   ]
   }
  ],
  "sky_at": 1796943600000,
  "sport": {
-  "aggiornato": "2026-12-11T00:49:01+01:00",
+  "aggiornato": "2026-12-11T15:00:51+01:00",
   "stato": "ok",
   "eventi": [
-   {
-    "t": "Primavera 1: Cagliari-Atalanta",
-    "c": "Calcio",
-    "s": "Primavera 1",
-    "i": 1796986800000,
-    "d": 150,
-    "tv": [
-     "Sportitalia"
-    ]
-   },
    {
     "t": "Primavera 1: Albinoleffe-Monza",
     "c": "Calcio",
@@ -4422,6 +4261,7 @@
     "i": 1797017400000,
     "d": 150,
     "tv": [
+     "Sky Sport 252",
      "Sky Sport Max",
      "SKY Go Italia",
      "NOW TV"
@@ -4434,6 +4274,8 @@
     "i": 1797017400000,
     "d": 150,
     "tv": [
+     "Sky Sport 251",
+     "Sky Sport Uno",
      "Sky Sport 1",
      "SKY Go Italia",
      "NOW TV"
@@ -4541,6 +4383,7 @@
     "i": 1797082200000,
     "d": 150,
     "tv": [
+     "Sky Sport 252",
      "SKY Go Italia",
      "NOW TV"
     ]
@@ -4552,6 +4395,7 @@
     "i": 1797082200000,
     "d": 150,
     "tv": [
+     "Sky Sport 251",
      "Sky Sport Calcio",
      "SKY Go Italia",
      "NOW TV"
@@ -4564,6 +4408,7 @@
     "i": 1797082200000,
     "d": 150,
     "tv": [
+     "Sky Sport 254",
      "SKY Go Italia",
      "NOW TV"
     ]
@@ -4772,9 +4617,10 @@
     "d": 150,
     "tv": [
      "Sky Sport 251",
+     "Sky Sport Uno",
+     "Sky Sport Calcio",
      "DAZN",
      "Sky Sport 1",
-     "Sky Sport Calcio",
      "DAZN Italia",
      "SKY Go Italia",
      "NOW TV"
@@ -4797,9 +4643,8 @@
     "i": 1797111000000,
     "d": 150,
     "tv": [
-     "Fox Soccer Plus",
-     "fuboTV",
-     "FOX One"
+     "LAB Channel",
+     "DAZN Italia"
     ]
    },
    {
@@ -5131,8 +4976,9 @@
     "i": 1797206400000,
     "d": 150,
     "tv": [
-     "LAB Channel",
-     "DAZN Italia"
+     "Fox Soccer Plus",
+     "fuboTV",
+     "FOX One"
     ]
    },
    {
