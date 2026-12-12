@@ -3,12 +3,6 @@
   "A": [
    {
     "r": 14,
-    "h": "Milan",
-    "a": "Parma",
-    "s": 1796586300000
-   },
-   {
-    "r": 14,
     "h": "Venezia",
     "a": "Sassuolo",
     "s": 1796664600000
@@ -2188,15 +2182,21 @@
     "h": "Vis Pesaro",
     "a": "Pescara",
     "s": 1799091000000
+   },
+   {
+    "r": 21,
+    "h": "Bari",
+    "a": "Barletta",
+    "s": 1799589600000
+   },
+   {
+    "r": 21,
+    "h": "Giugliano",
+    "a": "Casarano",
+    "s": 1799589600000
    }
   ],
   "ES": [
-   {
-    "r": 15,
-    "h": "Atletico Madrid Atletico M.",
-    "a": "Betis Siviglia Betis S.",
-    "s": 1796587200000
-   },
    {
     "r": 15,
     "h": "Siviglia",
@@ -4158,172 +4158,11 @@
    ]
   }
  ],
- "sky_at": 1796943600000,
+ "sky_at": 1797030000000,
  "sport": {
-  "aggiornato": "2026-12-11T15:00:51+01:00",
+  "aggiornato": "2026-12-12T08:02:04+01:00",
   "stato": "ok",
   "eventi": [
-   {
-    "t": "Primavera 1: Albinoleffe-Monza",
-    "c": "Calcio",
-    "s": "Primavera 1",
-    "i": 1796994000000,
-    "d": 150,
-    "tv": [
-     "Sportitalia"
-    ]
-   },
-   {
-    "t": "Saudi League: Al Kholood-Al Hilal",
-    "c": "Calcio",
-    "s": "Saudi League",
-    "i": 1797000600000,
-    "d": 150,
-    "tv": [
-     "Sportitalia"
-    ]
-   },
-   {
-    "t": "Bundesliga 2: Magdeburg-Norimberga",
-    "c": "Calcio",
-    "s": "Bundesliga 2",
-    "i": 1797010200000,
-    "d": 150,
-    "tv": [
-     "Sky Sport Max"
-    ]
-   },
-   {
-    "t": "Saudi League: Al Ittihad-Al Ahli",
-    "c": "Calcio",
-    "s": "Saudi League",
-    "i": 1797010200000,
-    "d": 150,
-    "tv": [
-     "Sportitalia"
-    ]
-   },
-   {
-    "t": "Coppa del Mondo: Beaver Creek. Discesa Libera F",
-    "c": "Altri sport",
-    "s": "Sci alpino",
-    "i": 1797012000000,
-    "d": 150,
-    "tv": [
-     "Eurosport",
-     "Rai 2"
-    ]
-   },
-   {
-    "t": "Serie A1: Lazio-Palermo",
-    "c": "Altri sport",
-    "s": "Pallanuoto maschile",
-    "i": 1797012000000,
-    "d": 150,
-    "tv": [
-     "Rai Sport"
-    ]
-   },
-   {
-    "t": "Eurolega: Panathinaikos-Olympiacos",
-    "c": "Basket",
-    "s": "Eurolega",
-    "i": 1797016500000,
-    "d": 150,
-    "tv": [
-     "Sky Sport Arena"
-    ]
-   },
-   {
-    "t": "Eurolega: Virtus Bologna-Maccabi Tel Aviv",
-    "c": "Basket",
-    "s": "Eurolega",
-    "i": 1797017400000,
-    "d": 150,
-    "tv": [
-     "Sky Sport Basket"
-    ]
-   },
-   {
-    "t": "Bundesliga: Amburgo-Schalke",
-    "c": "Calcio",
-    "s": "Bundesliga",
-    "i": 1797017400000,
-    "d": 150,
-    "tv": [
-     "Sky Sport Calcio"
-    ]
-   },
-   {
-    "t": "Serie C: Crotone vs Scafatese",
-    "c": "Calcio",
-    "s": "Serie C",
-    "i": 1797017400000,
-    "d": 150,
-    "tv": [
-     "Sky Sport 252",
-     "Sky Sport Max",
-     "SKY Go Italia",
-     "NOW TV"
-    ]
-   },
-   {
-    "t": "Serie C: Salernitana vs Audace Cerignola",
-    "c": "Calcio",
-    "s": "Serie C",
-    "i": 1797017400000,
-    "d": 150,
-    "tv": [
-     "Sky Sport 251",
-     "Sky Sport Uno",
-     "Sky Sport 1",
-     "SKY Go Italia",
-     "NOW TV"
-    ]
-   },
-   {
-    "t": "Serie A: Udinese vs Frosinone",
-    "c": "Calcio",
-    "s": "Serie A",
-    "i": 1797018300000,
-    "d": 150,
-    "tv": [
-     "DAZN",
-     "DAZN Italia",
-     "DAZN1"
-    ]
-   },
-   {
-    "t": "Serie A2: Caserta-Urania Milano",
-    "c": "Basket",
-    "s": "Serie A2",
-    "i": 1797019200000,
-    "d": 150,
-    "tv": [
-     "Rai Sport"
-    ]
-   },
-   {
-    "t": "Serie A: Udinese vs Frosinone",
-    "c": "Calcio",
-    "s": "Serie A",
-    "i": 1797028200000,
-    "d": 150,
-    "tv": [
-     "DAZN Italia",
-     "DAZN1"
-    ]
-   },
-   {
-    "t": "NBA: Miami Heat-New York Knicks",
-    "c": "Basket",
-    "s": "NBA",
-    "i": 1797039000000,
-    "d": 150,
-    "tv": [
-     "Sky Sport 1"
-    ]
-   },
    {
     "t": "Coppa del Mondo – Val d’Isere: Slalom Gigante M (1a manche): 1a manche",
     "c": "Altri sport",
@@ -4409,6 +4248,30 @@
     "d": 150,
     "tv": [
      "Sky Sport 254",
+     "SKY Go Italia",
+     "NOW TV"
+    ]
+   },
+   {
+    "t": "Serie C: Lumezzane vs Treviso",
+    "c": "Calcio",
+    "s": "Serie C",
+    "i": 1797082200000,
+    "d": 150,
+    "tv": [
+     "Sky Sport 253",
+     "SKY Go Italia",
+     "NOW TV"
+    ]
+   },
+   {
+    "t": "Serie C: Picerno vs Casertana",
+    "c": "Calcio",
+    "s": "Serie C",
+    "i": 1797082200000,
+    "d": 150,
+    "tv": [
+     "Sky Sport 255",
      "SKY Go Italia",
      "NOW TV"
     ]
@@ -4794,13 +4657,15 @@
     ]
    },
    {
-    "t": "Serie A: Inter-Torino",
+    "t": "Serie A: Internazionale vs Torino",
     "c": "Calcio",
     "s": "Serie A",
     "i": 1797170400000,
     "d": 150,
     "tv": [
-     "DAZN"
+     "DAZN",
+     "DAZN Italia",
+     "DAZN1"
     ]
    },
    {
@@ -4841,6 +4706,16 @@
     "d": 150,
     "tv": [
      "Sky Sport Mix"
+    ]
+   },
+   {
+    "t": "Mondiali U17 Qatar: Spagna-Italia",
+    "c": "Calcio",
+    "s": "Mondiali U17 Qatar",
+    "i": 1797177600000,
+    "d": 150,
+    "tv": [
+     "Rai 2"
     ]
    },
    {
@@ -4896,14 +4771,23 @@
     ]
    },
    {
+    "t": "SuperLega: Allianz Milano-Gas Sales Bluenergy Piacenza",
+    "c": "Volley",
+    "s": "SuperLega",
+    "i": 1797181200000,
+    "d": 150,
+    "tv": [
+     "Rai Sport"
+    ]
+   },
+   {
     "t": "Serie A: Virtus Bologna-Udine",
     "c": "Basket",
     "s": "Serie A",
     "i": 1797182100000,
     "d": 150,
     "tv": [
-     "Sky Sport Basket",
-     "Cielo"
+     "Sky Sport Basket"
     ]
    },
    {
@@ -4949,6 +4833,16 @@
     ]
    },
    {
+    "t": "Serie A1: La Molisana Magnolia Campobasso-Umana Reyer Venezia",
+    "c": "Basket",
+    "s": "Serie A1 femminile",
+    "i": 1797191100000,
+    "d": 150,
+    "tv": [
+     "Rai Sport"
+    ]
+   },
+   {
     "t": "Serie A: Napoli-Milan",
     "c": "Calcio",
     "s": "Serie A",
@@ -4976,9 +4870,8 @@
     "i": 1797206400000,
     "d": 150,
     "tv": [
-     "Fox Soccer Plus",
-     "fuboTV",
-     "FOX One"
+     "LAB Channel",
+     "DAZN Italia"
     ]
    },
    {
@@ -5137,8 +5030,9 @@
     "i": 1797361200000,
     "d": 150,
     "tv": [
-     "LAB Channel",
-     "DAZN Italia"
+     "Fox Soccer Plus",
+     "fuboTV",
+     "FOX One"
     ]
    },
    {
@@ -5408,6 +5302,141 @@
     "d": 150,
     "tv": [
      "Sky Sport Calcio"
+    ]
+   },
+   {
+    "t": "Coppa del Mondo: Saint Moritz. Super G F",
+    "c": "Altri sport",
+    "s": "Sci alpino",
+    "i": 1797586200000,
+    "d": 150,
+    "tv": [
+     "Eurosport",
+     "Rai 2"
+    ]
+   },
+   {
+    "t": "Coppa del Mondo: Val Gardena. Super G M",
+    "c": "Altri sport",
+    "s": "Sci alpino",
+    "i": 1797591600000,
+    "d": 150,
+    "tv": [
+     "Eurosport",
+     "Rai 2"
+    ]
+   },
+   {
+    "t": "Qualificazioni Europei: Pallamano Qualificazioni Europei 2026 Femminile Semifinali 1",
+    "c": "Altri sport",
+    "s": "Pallamano femminile",
+    "i": 1797612300000,
+    "d": 150,
+    "tv": [
+     "Sky Sport Max"
+    ]
+   },
+   {
+    "t": "Eurolega: Anadolu Efes-Olimpia Milano",
+    "c": "Basket",
+    "s": "Eurolega",
+    "i": 1797615000000,
+    "d": 150,
+    "tv": [
+     "Sky Sport 1"
+    ]
+   },
+   {
+    "t": "Eurolega: Efes-Olimpia Milano",
+    "c": "Basket",
+    "s": "Eurolega",
+    "i": 1797615000000,
+    "d": 150,
+    "tv": [
+     "Sky Sport Basket"
+    ]
+   },
+   {
+    "t": "Bundesliga 2: Norimberga-Osnabruck",
+    "c": "Calcio",
+    "s": "Bundesliga 2",
+    "i": 1797615000000,
+    "d": 150,
+    "tv": [
+     "Sky Sport Mix"
+    ]
+   },
+   {
+    "t": "Serie A: Frosinone-Lazio",
+    "c": "Calcio",
+    "s": "Serie A",
+    "i": 1797615000000,
+    "d": 150,
+    "tv": [
+     "Sky",
+     "DAZN",
+     "Sky Sport Calcio"
+    ]
+   },
+   {
+    "t": "Qualificazioni Europei: Pallamano Qualificazioni Europei 2026 Femminile Semifinali 2",
+    "c": "Altri sport",
+    "s": "Pallamano femminile",
+    "i": 1797622200000,
+    "d": 150,
+    "tv": [
+     "Sky Sport Max"
+    ]
+   },
+   {
+    "t": "Bundesliga: FC Bayern Monaco-Werder Brema",
+    "c": "Calcio",
+    "s": "Bundesliga",
+    "i": 1797622200000,
+    "d": 150,
+    "tv": [
+     "Sky Sport Arena"
+    ]
+   },
+   {
+    "t": "Serie B: Hellas Verona-Cremonese",
+    "c": "Calcio",
+    "s": "Serie B",
+    "i": 1797622200000,
+    "d": 150,
+    "tv": [
+     "DAZN"
+    ]
+   },
+   {
+    "t": "Serie C: Altamura-Salernitana",
+    "c": "Calcio",
+    "s": "Serie C",
+    "i": 1797622200000,
+    "d": 150,
+    "tv": [
+     "Sky Sport Mix"
+    ]
+   },
+   {
+    "t": "Eurolega: Barcellona-Virtus Bologna",
+    "c": "Basket",
+    "s": "Eurolega",
+    "i": 1797623100000,
+    "d": 150,
+    "tv": [
+     "Sky Sport Basket",
+     "Sky Sport 1"
+    ]
+   },
+   {
+    "t": "Serie A: Lecce-Inter",
+    "c": "Calcio",
+    "s": "Serie A",
+    "i": 1797623100000,
+    "d": 150,
+    "tv": [
+     "DAZN"
     ]
    }
   ]
