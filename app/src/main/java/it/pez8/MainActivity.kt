@@ -2,7 +2,6 @@ package it.pez8
 
 import android.app.PictureInPictureParams
 import android.content.ClipData
-import androidx.appcompat.app.AlertDialog
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.DialogInterface
@@ -17,9 +16,7 @@ import android.net.Uri
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
-import android.graphics.Paint
 import android.graphics.Rect
-import android.graphics.SweepGradient
 import android.graphics.Typeface
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.Drawable
@@ -6743,8 +6740,6 @@ class MainActivity : AppCompatActivity() {
     private fun cacheFile(url: String) =
         java.io.File(cacheDir, "pl_" + Integer.toHexString(url.hashCode()) + ".m3u")
 
-    private fun playlistRank(url: String) = 1
-
     private data class InternationalPlaylist(val stamp: Long, val channels: List<Channel>)
     private val internationalCache = ConcurrentHashMap<String, InternationalPlaylist>()
 
@@ -6756,7 +6751,7 @@ class MainActivity : AppCompatActivity() {
             val lm = f.lastModified()
             if (lm <= 0L) return null
             if (includeForeign) internationalCache[url]?.takeIf { it.stamp == lm }?.let { return it.channels }
-            f.bufferedReader().use { M3U.parse(it, playlistRank(url), includeForeign) }.also {
+            f.bufferedReader().use { M3U.parse(it, includeForeign = includeForeign) }.also {
                 if (includeForeign) internationalCache[url] = InternationalPlaylist(lm, it) else cache[url] = it
                 fetchedAt.putIfAbsent(url, lm)
             }
@@ -6770,7 +6765,7 @@ class MainActivity : AppCompatActivity() {
     @Volatile private var lastPlaylistError = ""
 
     // Scarica un indirizzo direttamente su file temporaneo e fa il parsing riga per riga (basso uso RAM su liste enormi)
-    private fun fetchPlaylistOnce(url: String, ua: String, rank: Int, dest: java.io.File, includeForeign: Boolean): List<Channel>? {
+    private fun fetchPlaylistOnce(url: String, ua: String, dest: java.io.File, includeForeign: Boolean): List<Channel>? {
         val tmp = try { java.io.File.createTempFile(dest.name, ".tmp", dest.parentFile) } catch (_: java.io.IOException) {
             lastPlaylistError = "cache della playlist non scrivibile"
             return null
@@ -6799,7 +6794,7 @@ class MainActivity : AppCompatActivity() {
                         inp.copyTo(out, 16 * 1024)
                     }
                 }
-                val list = tmp.bufferedReader().use { M3U.parse(it, rank, includeForeign) }
+                val list = tmp.bufferedReader().use { M3U.parse(it, includeForeign = includeForeign) }
                 if (list.isEmpty()) {
                     tmp.delete()
                     lastPlaylistError = "il server ha risposto ma senza canali (credenziali errate, scadute o linea già in uso)"
@@ -6845,14 +6840,13 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun downloadPlaylist(url: String, includeForeign: Boolean = false): List<Channel>? {
-        val rank = playlistRank(url)
         val dest = cacheFile(url)
         val uas = listOf("VLC/3.0.20 LibVLC/3.0.20", "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36")
         var denied = false
         for ((i, cand) in playlistCandidates(url).withIndex()) {
             // se il primo tentativo è "accesso negato" riprova con l'altro User-Agent, altrimenti uno solo per variante
-            val list = fetchPlaylistOnce(cand, uas[0], rank, dest, includeForeign)
-                ?: if (i == 0 && lastPlaylistError.contains("negato")) fetchPlaylistOnce(cand, uas[1], rank, dest, includeForeign) else null
+            val list = fetchPlaylistOnce(cand, uas[0], dest, includeForeign)
+                ?: if (i == 0 && lastPlaylistError.contains("negato")) fetchPlaylistOnce(cand, uas[1], dest, includeForeign) else null
             if (list != null) {
                 lastPlaylistError = ""
                 if (includeForeign) {
@@ -6919,8 +6913,8 @@ class MainActivity : AppCompatActivity() {
     // dinamicamente per tutta l'interfaccia (toggle, pulsanti, testo, ecc.)
     private class AccentResources(
         res: Resources,
-        private var primaryColor: Int,
-        private var onPrimaryColor: Int
+        private val primaryColor: Int,
+        private val onPrimaryColor: Int
     ) : Resources(res.assets, res.displayMetrics, res.configuration) {
         override fun getColor(id: Int): Int {
             return when (id) {
@@ -6942,21 +6936,13 @@ class MainActivity : AppCompatActivity() {
     // Wrapper contesto che applica i colori personalizzati dinamicamente
     private class AccentContextWrapper(
         context: Context,
-        primaryColor: Int,
-        onPrimaryColor: Int
+        private val primaryColor: Int,
+        private val onPrimaryColor: Int
     ) : ContextWrapper(context) {
         private var resources: Resources? = null
-        private var primaryColor: Int = primaryColor
-        private var onPrimaryColor: Int = onPrimaryColor
 
         override fun getResources(): Resources {
             return resources ?: AccentResources(super.getResources(), primaryColor, onPrimaryColor).also { resources = it }
-        }
-
-        fun updateColors(primary: Int, onPrimary: Int) {
-            primaryColor = primary
-            onPrimaryColor = onPrimary
-            resources = null
         }
     }
 }

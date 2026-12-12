@@ -15,8 +15,6 @@ E' la stessa logica che prima stava in FixtureParsers.kt, riportata in Python. S
 import base64
 import json
 import re
-import urllib.parse
-import xml.etree.ElementTree as ET
 import sys
 import time
 import unicodedata
@@ -35,7 +33,6 @@ URL_B = "https://www.legab.it/seriebkt"
 URL_C = "https://www.seriec.com/"
 SKY_INDEX = ["https://sport.sky.it/calcio/serie-c", "https://sport.sky.it/argomenti/guida-tv"]
 SKY_ARTICLES = 3
-FINISH_MS = 3 * 3_600_000         # come nell'app (FixtureParsers.FINISH_MS): dopo 3 ore dall'inizio la partita e' finita
 KEEP_MS = 5 * 86_400_000          # una partita iniziata da meno di 5 giorni resta nell'elenco (la giornata dura dal venerdi al lunedi)
 
 # calendario multisport di MandraKodi (la fonte e' quella della sua wiki): riempie la sezione "MandraKodi" dell'app
