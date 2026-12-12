@@ -262,7 +262,7 @@ class CategoryTile(
     sub: String,
     showSubtitle: Boolean = false,
     tintIcon: Boolean = true,
-    accentedBadge: Boolean = false,
+    yellowBadge: Boolean = false,
     onTap: () -> Unit
 ) : PressTile(
     context,
@@ -282,18 +282,17 @@ class CategoryTile(
         val chevronSize = (24 * d).toInt()
 
         val badge = FrameLayout(context).apply {
-            val accent = context.tileColor(MR.attr.colorPrimaryContainer)
             background = GradientDrawable().apply {
                 cornerRadius = 18 * d
-                setColor(if (accentedBadge) accent else ColorUtils.blendARGB(
-                    context.tileColor(MR.attr.colorSurfaceContainerLow), accent, 0.28f
-                ))
+                setColor(if (yellowBadge) context.getColor(R.color.pez_switch_track)
+                    else context.tileColor(MR.attr.colorPrimaryContainer))
             }
             addView(ImageView(context).apply {
                 setImageResource(iconRes)
                 if (tintIcon) {
-                    val ink = if (accentedBadge) MR.attr.colorOnPrimaryContainer else MR.attr.colorOnSurface
-                    imageTintList = ColorStateList.valueOf(context.tileColor(ink))
+                    val ink = if (yellowBadge) context.getColor(R.color.pez_switch_thumb)
+                        else context.tileColor(MR.attr.colorOnPrimaryContainer)
+                    imageTintList = ColorStateList.valueOf(ink)
                 }
             }, LayoutParams(iconSize, iconSize, Gravity.CENTER))
         }

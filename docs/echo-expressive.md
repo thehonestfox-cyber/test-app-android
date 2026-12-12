@@ -114,7 +114,7 @@ Nel confronto delle 13:39 entrambe le copertine misurano 192px (64dp). In Echo i
 
 Il sorgente del tag e l'APK Expressive non hanno lo stesso layout. Nell'APK, `item_shelf_category` (`0x7f0d0089`) usa `colorSurfaceContainerHigh`. Nel binding compilato `du.a`, senza un colore fornito dalla categoria, questo è anche il riempimento finale. Il badge parte da `shape_library_category_icon_bg`, ma per le categorie ordinarie il binding assegna `colorPrimaryContainer` e `colorOnPrimaryContainer`; le immagini proprie non vengono tinte. Titolo `colorOnSurface`, sottotitolo e freccia `colorOnSurfaceVariant`, freccia al 72%. È la palette attiva a dare ai box il tono caldo o freddo, non una tinta estratta dalle copertine vicine.
 
-In PEZ8 le sorgenti di Completa mantengono il badge di Echo. In Home ed Eventi il badge conserva la forma arrotondata: la sua superficie (`colorSurfaceContainerLow`) è tinta al 28% con `colorPrimaryContainer` del tema attivo. Le icone usano `colorOnSurface`; le bandiere conservano i colori originali. Le sfumature delle pagine sono indipendenti.
+In PEZ8 le sorgenti di Completa mantengono il badge di Echo. In Home ed Eventi il badge conserva la forma arrotondata: per impostazione predefinita usa i colori dello switch acceso (sfondo `pez_switch_track`, icona `pez_switch_thumb`). Con il tema personalizzato attivo e un accento scelto usa `colorPrimaryContainer` e `colorOnPrimaryContainer`. Disattivandolo ritorna giallo; le bandiere conservano i colori originali. Le sfumature delle pagine sono indipendenti.
 
 ## Coppe UEFA in Eventi
 

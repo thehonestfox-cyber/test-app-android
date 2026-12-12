@@ -611,6 +611,9 @@ class MainActivity : AppCompatActivity() {
 
     private fun customAccentOn() = prefs.getBoolean("custom_accent", true)
 
+    private fun useDefaultSwitchYellow() = !customAccentOn() ||
+        prefs.getString("accent_key", null) !in setOf("custom", "black", "pearl", "echo")
+
     private fun selectedAccentColor() = when (prefs.getString("accent_key", null)) {
         "custom" -> prefs.getInt("custom_accent_color", Color.BLACK)
         "pearl" -> getColor(R.color.pez_custom_pearl)
@@ -796,7 +799,7 @@ class MainActivity : AppCompatActivity() {
     // Un rettangolo per riga a tutta larghezza (palette della categoria), con l'animazione alla pressione
     // anche quando si entra; distanza tra i rettangoli 8dp (griglia M3)
     private fun homeCard(icon: Int, title: String, sub: String, onClick: () -> Unit): View =
-        CategoryTile(this, icon, title, sub, onTap = onClick).apply {
+        CategoryTile(this, icon, title, sub, yellowBadge = useDefaultSwitchYellow(), onTap = onClick).apply {
             layoutParams = LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(8) }
         }
 
@@ -1074,7 +1077,7 @@ class MainActivity : AppCompatActivity() {
     private fun populateCompletaHub(sources: List<CompletaSource>, loadingServers: Boolean = false) {
         completaHubList.removeAllViews()
         sources.forEachIndexed { idx, src ->
-            val btn = CategoryTile(this, src.iconRes, src.name, src.subtitle, showSubtitle = true, accentedBadge = true) {
+            val btn = CategoryTile(this, src.iconRes, src.name, src.subtitle, showSubtitle = true) {
                 showUser(null, source = src, fromHub = true, dir = NavDir.FORWARD)
             }
             completaHubList.addView(
@@ -1119,7 +1122,8 @@ class MainActivity : AppCompatActivity() {
         page.findViewById<LinearLayout>(R.id.settingsList).apply {
             EventCountry.entries.forEachIndexed { index, country ->
                 val tile = CategoryTile(
-                    this@MainActivity, country.flagRes, country.label, country.subtitle, tintIcon = country.cup != null
+                    this@MainActivity, country.flagRes, country.label, country.subtitle, tintIcon = country.cup != null,
+                    yellowBadge = useDefaultSwitchYellow()
                 ) { showUser(eventsSectionId, country = country) }
                 addView(tile, LinearLayout.LayoutParams(MATCH, WRAP).apply {
                     if (index > 0) topMargin = dp(8)
@@ -5384,8 +5388,7 @@ class MainActivity : AppCompatActivity() {
         enabled: Boolean = true,
         onChange: (Boolean) -> Unit
     ): View {
-        val useHomeSwitch = !customAccentOn() || prefs.getString("accent_key", null) !in setOf("custom", "black", "pearl", "echo")
-        val switchContext = if (useHomeSwitch) androidx.appcompat.view.ContextThemeWrapper(this, R.style.PezHomeSwitch) else this
+        val switchContext = if (useDefaultSwitchYellow()) androidx.appcompat.view.ContextThemeWrapper(this, R.style.PezHomeSwitch) else this
         val sw = MaterialSwitch(switchContext).apply {
             // La riga riceve il tocco: propaga la pressione anche al selettore del cursore.
             isDuplicateParentStateEnabled = true
