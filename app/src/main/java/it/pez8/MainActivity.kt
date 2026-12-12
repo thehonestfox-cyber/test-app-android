@@ -39,6 +39,8 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.ViewOutlineProvider
 import android.view.WindowManager
+import android.view.animation.DecelerateInterpolator
+import android.view.animation.OvershootInterpolator
 import android.view.inputmethod.EditorInfo
 import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
@@ -1135,13 +1137,30 @@ class MainActivity : AppCompatActivity() {
 
     // ---------- Menu (pulsante in alto a destra della home) ----------
 
+    private fun MaterialButton.useMenuPressScale() {
+        val pressCurve = DecelerateInterpolator()
+        val releaseCurve = OvershootInterpolator(1.8f)
+        setOnTouchListener { _, event ->
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> animate().scaleX(0.92f).scaleY(0.92f)
+                    .setDuration(120L).setInterpolator(pressCurve).start()
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> animate().scaleX(1f).scaleY(1f)
+                    .setDuration(250L).setInterpolator(releaseCurve).start()
+            }
+            false // MaterialButton gestisce ancora ripple e click; lo scroll può annullare il tocco.
+        }
+    }
+
     // Menu PEZ8 con misure da dialog_settings.xml ed EchoBottomSheetStyle dell’APK Echo Expressive:
     // - MaterialButtonGroup.Connected con spacing="-4dp" e SideBarButton (animazione morph Material3Expressive al tocco!)
     // - Apertura con peekHeight = 512dp; quando espansa a tutto schermo, lo swipe verso il basso torna sempre a 512dp senza chiudersi.
     private fun showMenu() {
         val dialog = com.google.android.material.bottomsheet.BottomSheetDialog(this)
         val view = layoutInflater.inflate(R.layout.dialog_settings, null) as ViewGroup
-        view.descendants.filterIsInstance<MaterialButton>().forEach { it.useMenuFocus() }
+        view.descendants.filterIsInstance<MaterialButton>().forEach { button ->
+            button.useMenuFocus()
+            if (button.isClickable) button.useMenuPressScale()
+        }
 
         fun openCategory(tab: Int) {
             dialog.dismiss()
