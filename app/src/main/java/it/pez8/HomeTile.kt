@@ -282,10 +282,12 @@ class CategoryTile(
         val chevronSize = (24 * d).toInt()
 
         val badge = FrameLayout(context).apply {
-            // In Home ed Eventi lascia trasparire la superficie della card, anche durante il focus TV.
-            if (accentedBadge) background = GradientDrawable().apply {
+            val accent = context.tileColor(MR.attr.colorPrimaryContainer)
+            background = GradientDrawable().apply {
                 cornerRadius = 18 * d
-                setColor(context.tileColor(MR.attr.colorPrimaryContainer))
+                setColor(if (accentedBadge) accent else ColorUtils.blendARGB(
+                    context.tileColor(MR.attr.colorSurfaceContainerLow), accent, 0.28f
+                ))
             }
             addView(ImageView(context).apply {
                 setImageResource(iconRes)
