@@ -4377,7 +4377,7 @@ class MainActivity : AppCompatActivity() {
             return
         }
         if (chips.isEmpty()) {
-            chipBar.visibility = View.INVISIBLE
+            chipBar.visibility = if (userLive) View.GONE else View.INVISIBLE
             chipAdapter.submit(emptyList(), null)
             return
         }
