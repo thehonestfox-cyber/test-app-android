@@ -1074,7 +1074,7 @@ class MainActivity : AppCompatActivity() {
     private fun populateCompletaHub(sources: List<CompletaSource>, loadingServers: Boolean = false) {
         completaHubList.removeAllViews()
         sources.forEachIndexed { idx, src ->
-            val btn = CategoryTile(this, src.iconRes, src.name, src.subtitle, showSubtitle = true) {
+            val btn = CategoryTile(this, src.iconRes, src.name, src.subtitle, showSubtitle = true, accentedBadge = true) {
                 showUser(null, source = src, fromHub = true, dir = NavDir.FORWARD)
             }
             completaHubList.addView(
@@ -1368,6 +1368,8 @@ class MainActivity : AppCompatActivity() {
     @Volatile private var hlsLastValidM3u8At: Long = 0L
     @Volatile private var hlsLastRenewAt: Long = 0L
     @Volatile private var hlsPendingDiscontinuitySeq: Long = -1L
+    @Volatile private var hlsPollRetry = HlsEdgeRetry()
+    private var hlsTimeline = HlsEdgeTimeline()
     private val hlsRenewLock = Any()
     private val hlsSegBySeq = ConcurrentHashMap<Long, String>()
     private val hlsSeqByUrl = ConcurrentHashMap<String, Long>()
@@ -1409,7 +1411,7 @@ class MainActivity : AppCompatActivity() {
         trimmed.startsWith("#EXTINF", ignoreCase = true) ||
             trimmed.startsWith("#EXT-X-BYTERANGE", ignoreCase = true) ||
             trimmed.startsWith("#EXT-X-PROGRAM-DATE-TIME", ignoreCase = true) ||
-            trimmed.startsWith("#EXT-X-DISCONTINUITY", ignoreCase = true)
+            trimmed.equals("#EXT-X-DISCONTINUITY", ignoreCase = true)
 
     /**
      * Assolutizza gli URL relativi e protegge la continuità temporale sui pannelli Xtream multi-nodo:
@@ -1420,7 +1422,7 @@ class MainActivity : AppCompatActivity() {
      * - Se il rinnovo cambia nodo edge (host:port diverso), inserisce lo standard `#EXT-X-DISCONTINUITY`
      *   sul primo nuovo segmento così il decoder riallinea i timestamp PTS senza scatti né salti.
      */
-    private fun absolutizeAndIndexM3u8(
+    @Synchronized private fun absolutizeAndIndexM3u8(
         body: String,
         baseUrl: HttpUrl,
         switchedEdgeNode: Boolean = false
@@ -1453,7 +1455,7 @@ class MainActivity : AppCompatActivity() {
             return sb.toString()
         }
 
-        class SegEntry(val seq: Long, val metaLines: List<String>, val absUrl: String)
+        class SegEntry(var seq: Long, val metaLines: List<String>, val absUrl: String)
 
         val headerLines = ArrayList<String>()
         val footerLines = ArrayList<String>()
@@ -1490,6 +1492,11 @@ class MainActivity : AppCompatActivity() {
         footerLines.addAll(pendingMeta)
 
         if (entries.isEmpty()) return body
+        val node = edgeAuthority(baseUrl)
+        val stamps = HlsEdgeTimeline.stamps(entries.map { it.metaLines })
+        val mapping = hlsTimeline.mapping(node, baseMediaSeq, stamps)
+        for (entry in entries) entry.seq += mapping.offset
+        curSeq += mapping.offset
 
         // Se un rinnovo ci ha spostato su un nodo leggermente indietro (anche dietro lo stesso reverse proxy!):
         // 1) se TUTTA la playlist è dietro all'ultima sequenza già vista o già scaricata (entro 10 segmenti),
@@ -1498,7 +1505,7 @@ class MainActivity : AppCompatActivity() {
         val prevMaxSeq = hlsMaxSeenMediaSeq
         val maxDelivSeq = hlsMaxDeliveredMediaSeq
         val lastEntrySeq = entries.last().seq
-        val smallBackwardStep = prevMaxSeq >= 0L && lastEntrySeq < prevMaxSeq && (prevMaxSeq - lastEntrySeq) <= 10L
+        val smallBackwardStep = prevMaxSeq >= 0L && lastEntrySeq < prevMaxSeq && (mapping.verified || (prevMaxSeq - lastEntrySeq) <= 10L)
         val allBehindDelivered = maxDelivSeq >= 0L && lastEntrySeq <= maxDelivSeq && (maxDelivSeq - lastEntrySeq) <= 10L
         if ((smallBackwardStep || allBehindDelivered) && hlsLastValidM3u8.isNotEmpty()) {
             return hlsLastValidM3u8
@@ -1521,10 +1528,10 @@ class MainActivity : AppCompatActivity() {
         //    (NON inserire mai #EXT-X-DISCONTINUITY su normali rinnovi dello stesso flusso perché
         //    resetta TsExtractor/MediaCodec a metà GOP e blocca il video lasciando andare l'audio!)
         var startIdx = 0
-        if (switchedEdgeNode) {
+        if (switchedEdgeNode || mapping.switched) {
             while (startIdx < entries.size - 1) {
                 val e = entries[startIdx]
-                val alreadySeen = (maxDelivSeq >= 0L && e.seq <= maxDelivSeq && (maxDelivSeq - e.seq) <= 10L)
+                val alreadySeen = (maxDelivSeq >= 0L && e.seq <= maxDelivSeq && (mapping.verified || (maxDelivSeq - e.seq) <= 10L))
                 if (alreadySeen) startIdx++ else break
             }
             hlsPendingDiscontinuitySeq = entries[startIdx].seq
@@ -1551,10 +1558,14 @@ class MainActivity : AppCompatActivity() {
         }
         var discPresentInWindow = false
         for (e in kept) {
-            val hasDisc = e.metaLines.any { it.trim().startsWith("#EXT-X-DISCONTINUITY", ignoreCase = true) }
+            val hasDisc = e.metaLines.any { it.trim().equals("#EXT-X-DISCONTINUITY", ignoreCase = true) }
             if (e.seq == discSeq) {
                 discPresentInWindow = true
                 if (!hasDisc) sb.append("#EXT-X-DISCONTINUITY\n")
+            }
+            // Se il tag PDT era nella testa tagliata, conserva l'orario del primo segmento esposto.
+            if (startIdx > 0 && e === kept.first() && e.metaLines.none { it.trimStart().startsWith("#EXT-X-PROGRAM-DATE-TIME:") }) {
+                stamps[startIdx]?.let { sb.append("#EXT-X-PROGRAM-DATE-TIME:").append(Instant.ofEpochMilli(it.start)).append('\n') }
             }
             for (m in e.metaLines) sb.append(m).append('\n')
             sb.append(e.absUrl).append('\n')
@@ -1564,6 +1575,7 @@ class MainActivity : AppCompatActivity() {
         }
         for (f in footerLines) sb.append(f).append('\n')
         val out = sb.toString()
+        hlsTimeline.accept(node, mapping, entries.first().seq, stamps)
         hlsLastValidM3u8 = out
         return out
     }
@@ -1686,6 +1698,7 @@ class MainActivity : AppCompatActivity() {
 
         // 2) Refresh periodico della playlist HLS (.m3u8)
         if (isPlaylistPoll) {
+            val retry = hlsPollRetry
             val active = if (initRedir.isNotEmpty() && reqUrl == initRedir) {
                 hlsActiveRedirectUrl.ifEmpty { reqUrl }
             } else {
@@ -1715,6 +1728,7 @@ class MainActivity : AppCompatActivity() {
             if (!isRecoverableHttpStatus(resp.code) && resp.isSuccessful) {
                 val body = readM3u8Text(resp)
                 if (body.contains("#EXTM3U")) {
+                    retry.playlistLoaded()
                     val fUrl = resp.request.url
                     val newEdge = edgeAuthority(fUrl)
                     val prevEdge = hlsActiveEdgeAuthority
@@ -1730,6 +1744,14 @@ class MainActivity : AppCompatActivity() {
                 }
             }
             val prevCode = resp.code
+            // Restituire la risposta originale attiva il normale backoff Media3: nessun
+            // nuovo token né richiesta alla root per un singolo 509 sul nodo in uso.
+            if (retry.deferRenewal(prevCode, root == hlsRootUrl &&
+                    edgeAuthority(forwarded.url) == hlsActiveEdgeAuthority &&
+                    edgeAuthority(resp.request.url) == hlsActiveEdgeAuthority)) {
+                statsLastEvent = "HTTP 509: riprovo sul nodo corrente"
+                return@Interceptor resp
+            }
             resp.close()
             val renewed = renewHlsSessionSync(req, root, "Token 302 rinnovato (HTTP $prevCode)")
             if (renewed != null) {
@@ -1884,8 +1906,10 @@ class MainActivity : AppCompatActivity() {
     private fun isActivePlayWanted(): Boolean = player.playWhenReady
     private fun isActiveBuffering(): Boolean = player.playbackState == Player.STATE_BUFFERING
 
-    private fun clearHlsStreamState() {
+    @Synchronized private fun clearHlsStreamState() {
+        hlsTimeline = HlsEdgeTimeline()
         hlsRootUrl = ""
+        hlsPollRetry = HlsEdgeRetry()
         hlsInitialRedirectUrl = ""
         hlsActiveRedirectUrl = ""
         hlsInitialBasePrefix = ""

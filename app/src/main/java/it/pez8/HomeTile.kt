@@ -262,6 +262,7 @@ class CategoryTile(
     sub: String,
     showSubtitle: Boolean = false,
     tintIcon: Boolean = true,
+    accentedBadge: Boolean = false,
     onTap: () -> Unit
 ) : PressTile(
     context,
@@ -281,13 +282,17 @@ class CategoryTile(
         val chevronSize = (24 * d).toInt()
 
         val badge = FrameLayout(context).apply {
-            background = GradientDrawable().apply {
+            // In Home ed Eventi lascia trasparire la superficie della card, anche durante il focus TV.
+            if (accentedBadge) background = GradientDrawable().apply {
                 cornerRadius = 18 * d
                 setColor(context.tileColor(MR.attr.colorPrimaryContainer))
             }
             addView(ImageView(context).apply {
                 setImageResource(iconRes)
-                if (tintIcon) imageTintList = ColorStateList.valueOf(context.tileColor(MR.attr.colorOnPrimaryContainer))
+                if (tintIcon) {
+                    val ink = if (accentedBadge) MR.attr.colorOnPrimaryContainer else MR.attr.colorOnSurface
+                    imageTintList = ColorStateList.valueOf(context.tileColor(ink))
+                }
             }, LayoutParams(iconSize, iconSize, Gravity.CENTER))
         }
 
