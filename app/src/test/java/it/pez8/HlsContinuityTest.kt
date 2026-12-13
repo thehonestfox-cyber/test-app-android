@@ -13,6 +13,13 @@ class HlsContinuityTest {
         assertNull(HlsContinuity.replacement(original, seq, live - 104L))
     }
 
+    @Test fun unverifiedEdgeSwitchDoesNotReplaceTheActiveTimeline() {
+        assertTrue(HlsContinuity.canSwitchEdge(false, true, false))
+        assertTrue(HlsContinuity.canSwitchEdge(true, false, false))
+        assertTrue(HlsContinuity.canSwitchEdge(true, true, true))
+        assertFalse(HlsContinuity.canSwitchEdge(true, true, false))
+    }
+
     @Test fun transient509RetriesSameEdgeButPersistentFailureCanRenew() {
         val retry = HlsEdgeRetry()
         assertFalse(retry.deferRenewal(509, false))

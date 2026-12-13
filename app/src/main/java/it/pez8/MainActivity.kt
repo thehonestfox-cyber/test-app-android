@@ -1393,6 +1393,7 @@ class MainActivity : AppCompatActivity() {
     @Volatile private var hlsPendingDiscontinuitySeq: Long = -1L
     @Volatile private var hlsPollRetry = HlsEdgeRetry()
     private var hlsTimeline = HlsEdgeTimeline()
+    @Volatile private var statsHlsAlignment = ""
     private val hlsRenewLock = Any()
     private val hlsSegBySeq = ConcurrentHashMap<Long, String>()
     private val hlsSeqByUrl = ConcurrentHashMap<String, Long>()
@@ -1518,6 +1519,12 @@ class MainActivity : AppCompatActivity() {
         val node = edgeAuthority(baseUrl)
         val stamps = HlsEdgeTimeline.stamps(entries.map { it.metaLines })
         val mapping = hlsTimeline.mapping(node, baseMediaSeq, stamps)
+        val changedEdge = switchedEdgeNode || mapping.switched
+        if (!HlsContinuity.canSwitchEdge(hlsLastValidM3u8.isNotEmpty(), changedEdge, mapping.verified)) {
+            statsHlsAlignment = "Nodo: allineamento non verificabile; riprovo"
+            hlsLastValidM3u8At = 0L
+            throw IOException("HLS: cambio nodo senza allineamento temporale verificabile")
+        }
         for (entry in entries) entry.seq += mapping.offset
         curSeq += mapping.offset
 
@@ -1531,10 +1538,16 @@ class MainActivity : AppCompatActivity() {
         val smallBackwardStep = prevMaxSeq >= 0L && lastEntrySeq < prevMaxSeq && (mapping.verified || (prevMaxSeq - lastEntrySeq) <= 10L)
         val allBehindDelivered = maxDelivSeq >= 0L && lastEntrySeq <= maxDelivSeq && (maxDelivSeq - lastEntrySeq) <= 10L
         if ((smallBackwardStep || allBehindDelivered) && hlsLastValidM3u8.isNotEmpty()) {
+            if (changedEdge) {
+                statsHlsAlignment = "Nodo: finestra arretrata; riprovo"
+                hlsLastValidM3u8At = 0L
+                throw IOException("HLS: finestra del nuovo nodo arretrata")
+            }
             return hlsLastValidM3u8
         }
 
         // Solo una finestra accettata può aggiornare gli URL di recupero.
+        if (changedEdge) statsHlsAlignment = "Nodo: allineamento temporale verificato"
         for (e in entries) {
             hlsSegBySeq[e.seq] = e.absUrl
             hlsSeqByUrl[e.absUrl] = e.seq
@@ -1654,12 +1667,12 @@ class MainActivity : AppCompatActivity() {
                 val newEdge = edgeAuthority(freshUrl)
                 val prevEdge = hlsActiveEdgeAuthority
                 val switched = prevEdge.isNotEmpty() && prevEdge != newEdge
-                hlsActiveEdgeAuthority = newEdge
-                hlsActiveRedirectUrl = freshUrl.toString()
-                hlsActiveBasePrefix = dirPrefix(freshUrl)
                 val out = absolutizeAndIndexM3u8(
                     text, freshUrl, switchedEdgeNode = switched
                 )
+                hlsActiveEdgeAuthority = newEdge
+                hlsActiveRedirectUrl = freshUrl.toString()
+                hlsActiveBasePrefix = dirPrefix(freshUrl)
                 hlsLastValidM3u8At = SystemClock.elapsedRealtime()
                 statsTokenRenews++
                 statsLastEvent = triggerReason + (if (switched) " [nodo]" else "")
@@ -1756,6 +1769,7 @@ class MainActivity : AppCompatActivity() {
                     val newEdge = edgeAuthority(fUrl)
                     val prevEdge = hlsActiveEdgeAuthority
                     val switched = prevEdge.isNotEmpty() && prevEdge != newEdge
+                    val out = absolutizeAndIndexM3u8(body, fUrl, switchedEdgeNode = switched)
                     hlsActiveEdgeAuthority = newEdge
                     if (hlsInitialRedirectUrl.isEmpty() && fUrl.toString() != root) {
                         hlsInitialRedirectUrl = fUrl.toString()
@@ -1763,7 +1777,7 @@ class MainActivity : AppCompatActivity() {
                         hlsInitialBasePrefix = dirPrefix(fUrl)
                         hlsActiveBasePrefix = hlsInitialBasePrefix
                     }
-                    return@Interceptor buildM3u8Response(resp, absolutizeAndIndexM3u8(body, fUrl, switchedEdgeNode = switched))
+                    return@Interceptor buildM3u8Response(resp, out)
                 }
             }
             val prevCode = resp.code
@@ -1931,6 +1945,7 @@ class MainActivity : AppCompatActivity() {
 
     @Synchronized private fun clearHlsStreamState() {
         hlsTimeline = HlsEdgeTimeline()
+        statsHlsAlignment = ""
         hlsRootUrl = ""
         hlsPollRetry = HlsEdgeRetry()
         hlsInitialRedirectUrl = ""
@@ -2118,7 +2133,8 @@ class MainActivity : AppCompatActivity() {
             val renew = if (statsTokenRenews > 0) " · tok:${statsTokenRenews}" else ""
             statsView.text = "$fmt · buf ${String.format(Locale.US, "%.1fs", bufSec)} · $speed$res\n" +
                 "$host · $bufProfile · rebuf:$statsRebufCount drop:$statsDropCount$renew\n" +
-                "Ultimo: $statsLastEvent"
+                "Ultimo: $statsLastEvent" +
+                if (statsHlsAlignment.isNotEmpty()) "\n$statsHlsAlignment" else ""
             ui.postDelayed(this, 1_000L)
         }
     }

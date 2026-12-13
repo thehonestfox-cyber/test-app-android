@@ -125,3 +125,7 @@ Il generatore di `eventi.json` completa `sport.eventi[].tv` con la programmazion
 ### Pressione dei pulsanti nel menu ingranaggio della Home
 
 Nel DEX della build 854, `h64.a` installa il listener `g64` sui pulsanti. PEZ8 riprende il ramo `Button`: al tocco scala l’intera vista su X e Y a `0.92` in 120 ms (`DecelerateInterpolator`); al rilascio o alla cancellazione torna a `1` in 250 ms (`OvershootInterpolator(1.8)`). L’icona GitHub puramente visiva è esclusa. Per verificarlo su telefono, tenere premuta «Aspetto e stile», poi trascinare per scorrere: la riga deve tornare alla dimensione iniziale senza aprire la pagina. Un tocco normale deve invece aprirla.
+
+### Verifica continuità HLS dopo cambio nodo
+
+Con le statistiche flusso attive, un cambio di nodo mostra se l'allineamento temporale è verificato, non verificabile o se la nuova finestra è arretrata. Se il cambio non è verificabile, PEZ8 non sostituisce la playlist attiva e riprova; può quindi fermarsi se il server non offre un aggancio temporale utilizzabile. La verifica non riconosce nodi diversi nascosti dietro lo stesso host e non garantisce l'assenza di salti nella sorgente. Non vengono mostrati URL o token aggiuntivi. Prova su dispositivo: provocare un cambio nodo durante una diretta, controllare indicazione e continuità, quindi provare anche un flusso senza riferimenti temporali e il cambio canale.

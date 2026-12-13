@@ -1,6 +1,10 @@
 package it.pez8
 
 internal object HlsContinuity {
+    // Non confrontare sequenze di nodi diversi senza una corrispondenza temporale verificata.
+    fun canSwitchEdge(hasPreviousPlaylist: Boolean, switched: Boolean, verified: Boolean): Boolean =
+        !hasPreviousPlaylist || !switched || verified
+
     // Audio, video e varianti di qualità hanno sequenze indipendenti: le gestisce Media3.
     fun isMultivariant(text: String) = text.lineSequence().any {
         it.trimStart().startsWith("#EXT-X-STREAM-INF:", ignoreCase = true)
