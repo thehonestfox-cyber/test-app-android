@@ -1445,24 +1445,6 @@
   "B": [
    {
     "r": 16,
-    "h": "Benevento",
-    "a": "Padova",
-    "s": 1796729400000
-   },
-   {
-    "r": 16,
-    "h": "Carrarese",
-    "a": "Pisa",
-    "s": 1796738400000
-   },
-   {
-    "r": 16,
-    "h": "L.R. Vicenza",
-    "a": "Mantova",
-    "s": 1796738400000
-   },
-   {
-    "r": 16,
     "h": "Ascoli",
     "a": "Juve Stabia",
     "s": 1796746500000
@@ -2167,6 +2149,12 @@
    },
    {
     "r": 21,
+    "h": "Alcione Milano",
+    "a": "Dolomiti Bellunesi",
+    "s": 1799589600000
+   },
+   {
+    "r": 21,
     "h": "Altamura",
     "a": "Inter Under 23",
     "s": 1799589600000
@@ -2181,6 +2169,30 @@
     "r": 21,
     "h": "Bari",
     "a": "Barletta",
+    "s": 1799589600000
+   },
+   {
+    "r": 21,
+    "h": "Catania",
+    "a": "Monopoli",
+    "s": 1799589600000
+   },
+   {
+    "r": 21,
+    "h": "Cittadella",
+    "a": "Renate",
+    "s": 1799589600000
+   },
+   {
+    "r": 21,
+    "h": "Folgore Caratese",
+    "a": "Novara",
+    "s": 1799589600000
+   },
+   {
+    "r": 21,
+    "h": "Giana Erminio",
+    "a": "Lumezzane",
     "s": 1799589600000
    },
    {
@@ -2205,6 +2217,12 @@
     "r": 21,
     "h": "Juventus Next Gen",
     "a": "Carpi",
+    "s": 1799589600000
+   },
+   {
+    "r": 21,
+    "h": "Lecco",
+    "a": "Treviso",
     "s": 1799589600000
    },
    {
@@ -2247,6 +2265,18 @@
     "r": 21,
     "h": "Trento",
     "a": "Desenzano",
+    "s": 1799589600000
+   },
+   {
+    "r": 21,
+    "h": "Union Brescia",
+    "a": "Pergolettese",
+    "s": 1799589600000
+   },
+   {
+    "r": 21,
+    "h": "Vado",
+    "a": "Pianese",
     "s": 1799589600000
    }
   ],
@@ -4208,31 +4238,9 @@
  ],
  "sky_at": 1797116400000,
  "sport": {
-  "aggiornato": "2026-12-13T00:10:21+01:00",
+  "aggiornato": "2026-12-13T06:58:12+01:00",
   "stato": "ok",
   "eventi": [
-   {
-    "t": "Serie B: Cesena vs Palermo",
-    "c": "Calcio",
-    "s": "Serie B",
-    "i": 1797111000000,
-    "d": 150,
-    "tv": [
-     "LAB Channel",
-     "DAZN Italia"
-    ]
-   },
-   {
-    "t": "NBA: Miami Heat-New York Knicks",
-    "c": "Basket",
-    "s": "NBA",
-    "i": 1797125400000,
-    "d": 150,
-    "tv": [
-     "Sky Sport Basket",
-     "Sky Sport 1"
-    ]
-   },
    {
     "t": "Coppa del Mondo – Val d’Isere: Slalom M (1a manche): 1a manche",
     "c": "Altri sport",
