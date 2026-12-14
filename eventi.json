@@ -1444,36 +1444,6 @@
   ],
   "B": [
    {
-    "r": 16,
-    "h": "Hellas Verona",
-    "a": "Avellino",
-    "s": 1796839200000
-   },
-   {
-    "r": 16,
-    "h": "Arezzo",
-    "a": "Cesena",
-    "s": 1796842800000
-   },
-   {
-    "r": 16,
-    "h": "Catanzaro",
-    "a": "Virtus Entella",
-    "s": 1796842800000
-   },
-   {
-    "r": 16,
-    "h": "Empoli",
-    "a": "Südtirol",
-    "s": 1796842800000
-   },
-   {
-    "r": 16,
-    "h": "Palermo",
-    "a": "Cremonese",
-    "s": 1796842800000
-   },
-   {
     "r": 17,
     "h": "Juve Stabia",
     "a": "Padova",
@@ -2185,6 +2155,12 @@
    },
    {
     "r": 21,
+    "h": "Crotone",
+    "a": "Sorrento",
+    "s": 1799589600000
+   },
+   {
+    "r": 21,
     "h": "Folgore Caratese",
     "a": "Novara",
     "s": 1799589600000
@@ -2241,6 +2217,12 @@
     "r": 21,
     "h": "Ospitaletto F.",
     "a": "Albinoleffe",
+    "s": 1799589600000
+   },
+   {
+    "r": 21,
+    "h": "Perugia",
+    "a": "Vis Pesaro",
     "s": 1799589600000
    },
    {
@@ -2305,12 +2287,6 @@
    }
   ],
   "ES": [
-   {
-    "r": 8,
-    "h": "Rayo Vallecano Rayo V.",
-    "a": "Athletic Bilbao Athletic B.",
-    "s": 1796842800000
-   },
    {
     "r": 16,
     "h": "Elche",
@@ -4260,44 +4236,11 @@
    ]
   }
  ],
- "sky_at": 1797202800000,
+ "sky_at": 1797289200000,
  "sport": {
-  "aggiornato": "2026-12-14T02:47:47+01:00",
+  "aggiornato": "2026-12-14T18:06:53+01:00",
   "stato": "ok",
   "eventi": [
-   {
-    "t": "NBA: Orlando Magic-Philadelphia 76ers",
-    "c": "Basket",
-    "s": "NBA",
-    "i": 1797206400000,
-    "d": 150,
-    "tv": [
-     "Sky Sport Basket",
-     "Sky Sport 1"
-    ]
-   },
-   {
-    "t": "Serie B: Cesena vs Palermo",
-    "c": "Calcio",
-    "s": "Serie B",
-    "i": 1797206400000,
-    "d": 150,
-    "tv": [
-     "LAB Channel",
-     "DAZN Italia"
-    ]
-   },
-   {
-    "t": "Serie B: Südtirol vs Verona",
-    "c": "Calcio",
-    "s": "Serie B",
-    "i": 1797213600000,
-    "d": 150,
-    "tv": [
-     "LAB Channel",
-     "DAZN Italia"
-    ]
-   },
    {
     "t": "Serie A: Atalanta vs Genoa",
     "c": "Calcio",
@@ -4345,8 +4288,8 @@
     "d": 150,
     "tv": [
      "RAI Sport 1",
-     "Sky Sport Max",
      "Rai Sport",
+     "Sky Sport Max",
      "SKY Go Italia",
      "RaiPlay",
      "NOW TV"
@@ -4602,6 +4545,16 @@
     ]
    },
    {
+    "t": "Serie A2: Fortitudo Bologna-Pesaro",
+    "c": "Basket",
+    "s": "Serie A2",
+    "i": 1797447600000,
+    "d": 150,
+    "tv": [
+     "Rai Sport"
+    ]
+   },
+   {
     "t": "Eurocup: Maxima Roma-Tenerife",
     "c": "Basket",
     "s": "Eurocup",
@@ -4618,17 +4571,8 @@
     "i": 1797449400000,
     "d": 150,
     "tv": [
+     "Sky Sport Max",
      "Sky Sport 1"
-    ]
-   },
-   {
-    "t": "CEV Champions League: Novara-Dresdner Sc",
-    "c": "Volley",
-    "s": "CEV Champions League femminile",
-    "i": 1797449400000,
-    "d": 150,
-    "tv": [
-     "Sky Sport Max"
     ]
    },
    {
@@ -4895,6 +4839,16 @@
     "tv": [
      "SKY Go Italia",
      "NOW TV"
+    ]
+   },
+   {
+    "t": "Serie C: Scafatese-Savoia",
+    "c": "Calcio",
+    "s": "Serie C",
+    "i": 1797622200000,
+    "d": 150,
+    "tv": [
+     "Rai Sport"
     ]
    },
    {
@@ -5198,6 +5152,16 @@
     ]
    },
    {
+    "t": "Serie A1: Brescia-Chieri",
+    "c": "Volley",
+    "s": "Serie A1 femminile",
+    "i": 1797708600000,
+    "d": 150,
+    "tv": [
+     "Rai Sport"
+    ]
+   },
+   {
     "t": "Serie A: Roma-Juventus",
     "c": "Calcio",
     "s": "Serie A",
@@ -5309,7 +5273,8 @@
     "i": 1797769800000,
     "d": 150,
     "tv": [
-     "Eurosport"
+     "Eurosport",
+     "Rai Sport"
     ]
    },
    {
@@ -5320,6 +5285,16 @@
     "d": 150,
     "tv": [
      "Sky Sport 1"
+    ]
+   },
+   {
+    "t": "Serie A Elite: Padova-Roma",
+    "c": "Altri sport",
+    "s": "Rugby",
+    "i": 1797775200000,
+    "d": 150,
+    "tv": [
+     "Rai Sport"
     ]
    },
    {
@@ -5465,6 +5440,16 @@
     ]
    },
    {
+    "t": "SuperLega: Modena-Milano",
+    "c": "Volley",
+    "s": "SuperLega",
+    "i": 1797786000000,
+    "d": 150,
+    "tv": [
+     "Rai Sport"
+    ]
+   },
+   {
     "t": "Serie A: Reggio Emilia-Virtus Bologna",
     "c": "Basket",
     "s": "Serie A",
@@ -5483,6 +5468,16 @@
     "d": 150,
     "tv": [
      "Sky Sport Arena"
+    ]
+   },
+   {
+    "t": "Serie A2: Avellino-Livorno",
+    "c": "Basket",
+    "s": "Serie A2",
+    "i": 1797795900000,
+    "d": 150,
+    "tv": [
+     "Rai Sport"
     ]
    },
    {
