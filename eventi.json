@@ -303,51 +303,39 @@
    },
    {
     "r": 20,
+    "h": "Parma",
+    "a": "Inter",
+    "s": 1800034200000
+   },
+   {
+    "r": 20,
     "h": "Atalanta",
     "a": "Roma",
-    "s": 1800194400000
+    "s": 1800042300000
    },
    {
     "r": 20,
     "h": "Cagliari",
     "a": "Como",
-    "s": 1800194400000
-   },
-   {
-    "r": 20,
-    "h": "Juventus",
-    "a": "Genoa",
-    "s": 1800194400000
+    "s": 1800108000000
    },
    {
     "r": 20,
     "h": "Lazio",
     "a": "Bologna",
-    "s": 1800194400000
-   },
-   {
-    "r": 20,
-    "h": "Lecce",
-    "a": "Udinese",
-    "s": 1800194400000
-   },
-   {
-    "r": 20,
-    "h": "Milan",
-    "a": "Torino",
-    "s": 1800194400000
+    "s": 1800118800000
    },
    {
     "r": 20,
     "h": "Napoli",
     "a": "Fiorentina",
-    "s": 1800194400000
+    "s": 1800128700000
    },
    {
     "r": 20,
-    "h": "Parma",
-    "a": "Inter",
-    "s": 1800194400000
+    "h": "Lecce",
+    "a": "Udinese",
+    "s": 1800185400000
    },
    {
     "r": 20,
@@ -357,15 +345,57 @@
    },
    {
     "r": 20,
+    "h": "Milan",
+    "a": "Torino",
+    "s": 1800205200000
+   },
+   {
+    "r": 20,
+    "h": "Juventus",
+    "a": "Genoa",
+    "s": 1800215100000
+   },
+   {
+    "r": 20,
     "h": "Venezia",
     "a": "Frosinone",
-    "s": 1800194400000
+    "s": 1800301500000
    },
    {
     "r": 21,
     "h": "Bologna",
     "a": "Atalanta",
-    "s": 1800799200000
+    "s": 1800647100000
+   },
+   {
+    "r": 21,
+    "h": "Genoa",
+    "a": "Parma",
+    "s": 1800712800000
+   },
+   {
+    "r": 21,
+    "h": "Lecce",
+    "a": "Torino",
+    "s": 1800712800000
+   },
+   {
+    "r": 21,
+    "h": "Inter",
+    "a": "Venezia",
+    "s": 1800723600000
+   },
+   {
+    "r": 21,
+    "h": "Roma",
+    "a": "Udinese",
+    "s": 1800733500000
+   },
+   {
+    "r": 21,
+    "h": "Fiorentina",
+    "a": "Sassuolo",
+    "s": 1800790200000
    },
    {
     "r": 21,
@@ -375,51 +405,21 @@
    },
    {
     "r": 21,
-    "h": "Fiorentina",
-    "a": "Sassuolo",
-    "s": 1800799200000
-   },
-   {
-    "r": 21,
     "h": "Frosinone",
     "a": "Milan",
-    "s": 1800799200000
-   },
-   {
-    "r": 21,
-    "h": "Genoa",
-    "a": "Parma",
-    "s": 1800799200000
-   },
-   {
-    "r": 21,
-    "h": "Inter",
-    "a": "Venezia",
-    "s": 1800799200000
+    "s": 1800810000000
    },
    {
     "r": 21,
     "h": "Juventus",
     "a": "Cagliari",
-    "s": 1800799200000
-   },
-   {
-    "r": 21,
-    "h": "Lecce",
-    "a": "Torino",
-    "s": 1800799200000
+    "s": 1800819900000
    },
    {
     "r": 21,
     "h": "Monza",
     "a": "Lazio",
-    "s": 1800799200000
-   },
-   {
-    "r": 21,
-    "h": "Roma",
-    "a": "Udinese",
-    "s": 1800799200000
+    "s": 1800906300000
    },
    {
     "r": 22,
@@ -1562,6 +1562,66 @@
     "h": "Palermo",
     "a": "Virtus Entella",
     "s": 1797783300000
+   },
+   {
+    "r": 19,
+    "h": "Avellino",
+    "a": "Juve Stabia",
+    "s": 1798301700000
+   },
+   {
+    "r": 19,
+    "h": "Modena",
+    "a": "Palermo",
+    "s": 1798371000000
+   },
+   {
+    "r": 19,
+    "h": "Arezzo",
+    "a": "L.R. Vicenza",
+    "s": 1798380000000
+   },
+   {
+    "r": 19,
+    "h": "Catanzaro",
+    "a": "Empoli",
+    "s": 1798380000000
+   },
+   {
+    "r": 19,
+    "h": "Cremonese",
+    "a": "Ascoli",
+    "s": 1798380000000
+   },
+   {
+    "r": 19,
+    "h": "Mantova",
+    "a": "Padova",
+    "s": 1798380000000
+   },
+   {
+    "r": 19,
+    "h": "Südtirol",
+    "a": "Carrarese",
+    "s": 1798380000000
+   },
+   {
+    "r": 19,
+    "h": "Virtus Entella",
+    "a": "Benevento",
+    "s": 1798380000000
+   },
+   {
+    "r": 19,
+    "h": "Cesena",
+    "a": "Pisa",
+    "s": 1798388100000
+   },
+   {
+    "r": 19,
+    "h": "Sampdoria",
+    "a": "Hellas Verona",
+    "s": 1798396200000
    }
   ],
   "C": [
@@ -4238,104 +4298,9 @@
  ],
  "sky_at": 1797289200000,
  "sport": {
-  "aggiornato": "2026-12-14T18:06:53+01:00",
+  "aggiornato": "2026-12-15T14:16:18+01:00",
   "stato": "ok",
   "eventi": [
-   {
-    "t": "Serie A: Atalanta vs Genoa",
-    "c": "Calcio",
-    "s": "Serie A",
-    "i": 1797269400000,
-    "d": 150,
-    "tv": [
-     "DAZN",
-     "DAZN Italia",
-     "DAZN1"
-    ]
-   },
-   {
-    "t": "Serie C: Barletta vs Sorrento",
-    "c": "Calcio",
-    "s": "Serie C",
-    "i": 1797276600000,
-    "d": 150,
-    "tv": [
-     "SKY Go Italia",
-     "NOW TV"
-    ]
-   },
-   {
-    "t": "Serie A: Juventus vs Monza",
-    "c": "Calcio",
-    "s": "Serie A",
-    "i": 1797277500000,
-    "d": 150,
-    "tv": [
-     "Sky Sport 251",
-     "Sky Sport Calcio",
-     "DAZN",
-     "Sky Sport 1",
-     "DAZN Italia",
-     "SKY Go Italia",
-     "NOW TV"
-    ]
-   },
-   {
-    "t": "Serie C: Latina vs Livorno",
-    "c": "Calcio",
-    "s": "Serie C",
-    "i": 1797277500000,
-    "d": 150,
-    "tv": [
-     "RAI Sport 1",
-     "Rai Sport",
-     "Sky Sport Max",
-     "SKY Go Italia",
-     "RaiPlay",
-     "NOW TV"
-    ]
-   },
-   {
-    "t": "Premier League: Hull City-Tottenham",
-    "c": "Calcio",
-    "s": "Premier League",
-    "i": 1797278400000,
-    "d": 150,
-    "tv": [
-     "Sky Sport Arena"
-    ]
-   },
-   {
-    "t": "Serie A: Atalanta vs Genoa",
-    "c": "Calcio",
-    "s": "Serie A",
-    "i": 1797280200000,
-    "d": 150,
-    "tv": [
-     "DAZN Italia",
-     "DAZN1"
-    ]
-   },
-   {
-    "t": "NBA: Orlando Magic-Philadelphia 76ers",
-    "c": "Basket",
-    "s": "NBA",
-    "i": 1797292800000,
-    "d": 150,
-    "tv": [
-     "Sky Sport 1"
-    ]
-   },
-   {
-    "t": "NBA: Cleveland-San Antonio",
-    "c": "Basket",
-    "s": "NBA",
-    "i": 1797296400000,
-    "d": 150,
-    "tv": [
-     "Sky Sport 1"
-    ]
-   },
    {
     "t": "Primavera 1: Genoa-Cagliari",
     "c": "Calcio",
@@ -4448,8 +4413,9 @@
     "i": 1797368400000,
     "d": 150,
     "tv": [
-     "LAB Channel",
-     "DAZN Italia"
+     "Fox Soccer Plus",
+     "fuboTV",
+     "FOX One"
     ]
    },
    {
@@ -4799,16 +4765,6 @@
     ]
    },
    {
-    "t": "Serie C: Altamura-Salernitana",
-    "c": "Calcio",
-    "s": "Serie C",
-    "i": 1797622200000,
-    "d": 150,
-    "tv": [
-     "Sky Sport Mix"
-    ]
-   },
-   {
     "t": "Serie C: Grosseto vs Forlì",
     "c": "Calcio",
     "s": "Serie C",
@@ -4842,13 +4798,27 @@
     ]
    },
    {
-    "t": "Serie C: Scafatese-Savoia",
+    "t": "Serie C: Scafatese vs Savoia",
     "c": "Calcio",
     "s": "Serie C",
     "i": 1797622200000,
     "d": 150,
     "tv": [
-     "Rai Sport"
+     "Rai Sport",
+     "SKY Go Italia",
+     "NOW TV"
+    ]
+   },
+   {
+    "t": "Serie C: Team Altamura vs Salernitana",
+    "c": "Calcio",
+    "s": "Serie C",
+    "i": 1797622200000,
+    "d": 150,
+    "tv": [
+     "Sky Sport Mix",
+     "SKY Go Italia",
+     "NOW TV"
     ]
    },
    {
@@ -5112,13 +5082,15 @@
     ]
    },
    {
-    "t": "Serie A: Milan-Como",
+    "t": "Serie A: Milan vs Como",
     "c": "Calcio",
     "s": "Serie A",
     "i": 1797699600000,
     "d": 150,
     "tv": [
-     "DAZN"
+     "DAZN",
+     "DAZN Italia",
+     "DAZN1"
     ]
    },
    {
@@ -5162,16 +5134,19 @@
     ]
    },
    {
-    "t": "Serie A: Roma-Juventus",
+    "t": "Serie A: Roma vs Juventus",
     "c": "Calcio",
     "s": "Serie A",
     "i": 1797709500000,
     "d": 150,
     "tv": [
-     "Sky",
-     "DAZN",
+     "Sky Sport 251",
      "Sky Sport Calcio",
-     "Sky Sport 1"
+     "DAZN",
+     "Sky Sport 1",
+     "DAZN Italia",
+     "SKY Go Italia",
+     "NOW TV"
     ]
    },
    {
@@ -5378,16 +5353,6 @@
     ]
    },
    {
-    "t": "Serie B: Palermo-Virtus Entella",
-    "c": "Calcio",
-    "s": "Serie B",
-    "i": 1797783300000,
-    "d": 150,
-    "tv": [
-     "DAZN"
-    ]
-   },
-   {
     "t": "Premier League: Arsenal-Manchester United",
     "c": "Calcio",
     "s": "Premier League",
@@ -5450,6 +5415,17 @@
     ]
    },
    {
+    "t": "Serie B: Verona vs Cremonese",
+    "c": "Calcio",
+    "s": "Serie B",
+    "i": 1797789600000,
+    "d": 150,
+    "tv": [
+     "LAB Channel",
+     "DAZN Italia"
+    ]
+   },
+   {
     "t": "Serie A: Reggio Emilia-Virtus Bologna",
     "c": "Basket",
     "s": "Serie A",
@@ -5491,6 +5467,17 @@
     ]
    },
    {
+    "t": "Serie B: Benevento vs Pisa",
+    "c": "Calcio",
+    "s": "Serie B",
+    "i": 1797796800000,
+    "d": 150,
+    "tv": [
+     "LAB Channel",
+     "DAZN Italia"
+    ]
+   },
+   {
     "t": "NBA: Toronto Raptors-Houston Rockets",
     "c": "Basket",
     "s": "NBA",
@@ -5499,6 +5486,51 @@
     "tv": [
      "Sky Sport Basket",
      "Sky Sport 1"
+    ]
+   },
+   {
+    "t": "Serie B: Palermo vs Virtus Entella",
+    "c": "Calcio",
+    "s": "Serie B",
+    "i": 1797804000000,
+    "d": 150,
+    "tv": [
+     "LAB Channel",
+     "DAZN",
+     "DAZN Italia"
+    ]
+   },
+   {
+    "t": "Coppa del Mondo – Alta Badia: Slalom M (1a manche): 1a manche",
+    "c": "Altri sport",
+    "s": "Sci alpino",
+    "i": 1797870600000,
+    "d": 150,
+    "tv": [
+     "Eurosport",
+     "Rai Sport"
+    ]
+   },
+   {
+    "t": "Coppa del Mondo – Alta Badia: Slalom M (2a manche): 2a manche",
+    "c": "Altri sport",
+    "s": "Sci alpino",
+    "i": 1797881400000,
+    "d": 150,
+    "tv": [
+     "Eurosport",
+     "Rai Sport"
+    ]
+   },
+   {
+    "t": "Serie B: Verona vs Cremonese",
+    "c": "Calcio",
+    "s": "Serie B",
+    "i": 1797922800000,
+    "d": 150,
+    "tv": [
+     "LAB Channel",
+     "DAZN Italia"
     ]
    }
   ]
