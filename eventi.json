@@ -4296,139 +4296,11 @@
    ]
   }
  ],
- "sky_at": 1797289200000,
+ "sky_at": 1797375600000,
  "sport": {
-  "aggiornato": "2026-12-15T14:16:18+01:00",
+  "aggiornato": "2026-12-16T07:57:24+01:00",
   "stato": "ok",
   "eventi": [
-   {
-    "t": "Primavera 1: Genoa-Cagliari",
-    "c": "Calcio",
-    "s": "Primavera 1",
-    "i": 1797332400000,
-    "d": 150,
-    "tv": [
-     "Sportitalia"
-    ]
-   },
-   {
-    "t": "Primavera 1: Monza-Empoli",
-    "c": "Calcio",
-    "s": "Primavera 1",
-    "i": 1797339600000,
-    "d": 150,
-    "tv": [
-     "Sportitalia"
-    ]
-   },
-   {
-    "t": "Eurocup: Balkan-BC Roma",
-    "c": "Basket",
-    "s": "Eurocup",
-    "i": 1797354000000,
-    "d": 150,
-    "tv": [
-     "Sky Sport Basket",
-     "Sky Sport 1"
-    ]
-   },
-   {
-    "t": "Serie B: Pisa vs Ascoli",
-    "c": "Calcio",
-    "s": "Serie B",
-    "i": 1797354000000,
-    "d": 150,
-    "tv": [
-     "LAB Channel",
-     "DAZN Italia"
-    ]
-   },
-   {
-    "t": "Eurocup: Derthona Tortona-Aris",
-    "c": "Basket",
-    "s": "Eurocup",
-    "i": 1797359400000,
-    "d": 150,
-    "tv": [
-     "Sky Sport Mix"
-    ]
-   },
-   {
-    "t": "Eurolega: Fenerbahce-Hapoel Tel Aviv",
-    "c": "Basket",
-    "s": "Eurolega",
-    "i": 1797360300000,
-    "d": 150,
-    "tv": [
-     "Sky Sport Max"
-    ]
-   },
-   {
-    "t": "Eurocup: Napoli Basketball-WKS Slask Wroclaw",
-    "c": "Basket",
-    "s": "Eurocup",
-    "i": 1797361200000,
-    "d": 150,
-    "tv": [
-     "Sky Sport Arena"
-    ]
-   },
-   {
-    "t": "Serie B: Cesena vs Palermo",
-    "c": "Calcio",
-    "s": "Serie B",
-    "i": 1797361200000,
-    "d": 150,
-    "tv": [
-     "LAB Channel",
-     "DAZN Italia"
-    ]
-   },
-   {
-    "t": "Eurolega: Virtus Bologna-Asvel",
-    "c": "Basket",
-    "s": "Eurolega",
-    "i": 1797363000000,
-    "d": 150,
-    "tv": [
-     "Sky Sport Basket",
-     "Sky Sport 1"
-    ]
-   },
-   {
-    "t": "Coppa Italia: Bologna-Palermo",
-    "c": "Calcio",
-    "s": "Coppa Italia",
-    "i": 1797364800000,
-    "d": 150,
-    "tv": [
-     "Mediaset Infinity",
-     "Italia 1"
-    ]
-   },
-   {
-    "t": "Serie B: Südtirol vs Verona",
-    "c": "Calcio",
-    "s": "Serie B",
-    "i": 1797368400000,
-    "d": 150,
-    "tv": [
-     "Fox Soccer Plus",
-     "fuboTV",
-     "FOX One"
-    ]
-   },
-   {
-    "t": "NBA: Cleveland-San Antonio",
-    "c": "Basket",
-    "s": "NBA",
-    "i": 1797382800000,
-    "d": 150,
-    "tv": [
-     "Sky Sport Basket",
-     "Sky Sport 1"
-    ]
-   },
    {
     "t": "NBA: Portland-Denver",
     "c": "Basket",
@@ -4804,8 +4676,10 @@
     "i": 1797622200000,
     "d": 150,
     "tv": [
+     "RAI Sport 1",
      "Rai Sport",
      "SKY Go Italia",
+     "RaiPlay",
      "NOW TV"
     ]
    },
@@ -5156,8 +5030,9 @@
     "i": 1797735600000,
     "d": 150,
     "tv": [
-     "LAB Channel",
-     "DAZN Italia"
+     "Fox Soccer Plus",
+     "fuboTV",
+     "FOX One"
     ]
    },
    {
@@ -5178,7 +5053,8 @@
     "i": 1797755400000,
     "d": 150,
     "tv": [
-     "Eurosport"
+     "Eurosport",
+     "HBO Max"
     ]
    },
    {
@@ -5188,7 +5064,8 @@
     "i": 1797759000000,
     "d": 150,
     "tv": [
-     "Eurosport"
+     "Eurosport",
+     "HBO Max"
     ]
    },
    {
@@ -5198,7 +5075,8 @@
     "i": 1797766200000,
     "d": 150,
     "tv": [
-     "Eurosport"
+     "Eurosport",
+     "HBO Max"
     ]
    },
    {
@@ -5249,6 +5127,7 @@
     "d": 150,
     "tv": [
      "Eurosport",
+     "HBO Max",
      "Rai Sport"
     ]
    },
@@ -5504,10 +5383,11 @@
     "t": "Coppa del Mondo – Alta Badia: Slalom M (1a manche): 1a manche",
     "c": "Altri sport",
     "s": "Sci alpino",
-    "i": 1797870600000,
+    "i": 1797871500000,
     "d": 150,
     "tv": [
      "Eurosport",
+     "HBO Max",
      "Rai Sport"
     ]
    },
@@ -5515,10 +5395,11 @@
     "t": "Coppa del Mondo – Alta Badia: Slalom M (2a manche): 2a manche",
     "c": "Altri sport",
     "s": "Sci alpino",
-    "i": 1797881400000,
+    "i": 1797883200000,
     "d": 150,
     "tv": [
      "Eurosport",
+     "HBO Max",
      "Rai Sport"
     ]
    },
@@ -5531,6 +5412,40 @@
     "tv": [
      "LAB Channel",
      "DAZN Italia"
+    ]
+   },
+   {
+    "t": "Coppa del Mondo – Courchevel: Slalom F (1a manche): 1a manche",
+    "c": "Altri sport",
+    "s": "Sci alpino",
+    "i": 1797957000000,
+    "d": 150,
+    "tv": [
+     "Eurosport",
+     "HBO Max",
+     "Rai Sport"
+    ]
+   },
+   {
+    "t": "Coppa Italia: Finale",
+    "c": "Altri sport",
+    "s": "Pallanuoto maschile",
+    "i": 1797962400000,
+    "d": 150,
+    "tv": [
+     "Rai Sport"
+    ]
+   },
+   {
+    "t": "Coppa del Mondo – Courchevel: Slalom F (2a manche): 2a manche",
+    "c": "Altri sport",
+    "s": "Sci alpino",
+    "i": 1797967800000,
+    "d": 150,
+    "tv": [
+     "Eurosport",
+     "HBO Max",
+     "Rai Sport"
     ]
    }
   ]
