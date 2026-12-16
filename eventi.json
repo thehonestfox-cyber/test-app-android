@@ -2529,63 +2529,63 @@
    },
    {
     "r": 19,
-    "h": "Alaves",
-    "a": "Real Sociedad Real S.",
-    "s": 1799596800000
-   },
-   {
-    "r": 19,
-    "h": "Athletic Bilbao Athletic B.",
-    "a": "Villarreal",
-    "s": 1799596800000
+    "h": "Elche",
+    "a": "Getafe",
+    "s": 1799438400000
    },
    {
     "r": 19,
     "h": "Atletico Madrid Atletico M.",
     "a": "Racing Santander Racing S.",
-    "s": 1799596800000
+    "s": 1799499600000
    },
    {
     "r": 19,
     "h": "Deportivo La Coruna Deportivo L.",
     "a": "Rayo Vallecano Rayo V.",
-    "s": 1799596800000
-   },
-   {
-    "r": 19,
-    "h": "Elche",
-    "a": "Getafe",
-    "s": 1799596800000
-   },
-   {
-    "r": 19,
-    "h": "Espanyol",
-    "a": "Betis Siviglia Betis S.",
-    "s": 1799596800000
-   },
-   {
-    "r": 19,
-    "h": "Osasuna",
-    "a": "Barcellona",
-    "s": 1799596800000
-   },
-   {
-    "r": 19,
-    "h": "Real Madrid",
-    "a": "Levante",
-    "s": 1799596800000
-   },
-   {
-    "r": 19,
-    "h": "Siviglia",
-    "a": "Celta Vigo",
-    "s": 1799596800000
+    "s": 1799507700000
    },
    {
     "r": 19,
     "h": "Valencia",
     "a": "Malaga",
-    "s": 1799596800000
+    "s": 1799515800000
+   },
+   {
+    "r": 19,
+    "h": "Real Madrid",
+    "a": "Levante",
+    "s": 1799524800000
+   },
+   {
+    "r": 19,
+    "h": "Alaves",
+    "a": "Real Sociedad Real S.",
+    "s": 1799586000000
+   },
+   {
+    "r": 19,
+    "h": "Espanyol",
+    "a": "Betis Siviglia Betis S.",
+    "s": 1799594100000
+   },
+   {
+    "r": 19,
+    "h": "Athletic Bilbao Athletic B.",
+    "a": "Villarreal",
+    "s": 1799602200000
+   },
+   {
+    "r": 19,
+    "h": "Osasuna",
+    "a": "Barcellona",
+    "s": 1799611200000
+   },
+   {
+    "r": 19,
+    "h": "Siviglia",
+    "a": "Celta Vigo",
+    "s": 1799697600000
    },
    {
     "r": 20,
@@ -4298,39 +4298,9 @@
  ],
  "sky_at": 1797375600000,
  "sport": {
-  "aggiornato": "2026-12-16T07:57:24+01:00",
+  "aggiornato": "2026-12-16T18:54:21+01:00",
   "stato": "ok",
   "eventi": [
-   {
-    "t": "NBA: Portland-Denver",
-    "c": "Basket",
-    "s": "NBA",
-    "i": 1797393600000,
-    "d": 150,
-    "tv": [
-     "Sky Sport Basket"
-    ]
-   },
-   {
-    "t": "Primavera 1: Lecce-Como",
-    "c": "Calcio",
-    "s": "Primavera 1",
-    "i": 1797415200000,
-    "d": 150,
-    "tv": [
-     "Sportitalia"
-    ]
-   },
-   {
-    "t": "Primavera 1: Cesena-Inter",
-    "c": "Calcio",
-    "s": "Primavera 1",
-    "i": 1797426000000,
-    "d": 150,
-    "tv": [
-     "Sportitalia"
-    ]
-   },
    {
     "t": "Primavera 1: Atalanta-Juventus",
     "c": "Calcio",
@@ -4420,8 +4390,7 @@
     "i": 1797451200000,
     "d": 150,
     "tv": [
-     "Mediaset Infinity",
-     "Italia 1"
+     "Mediaset Infinity"
     ]
    },
    {
@@ -4432,6 +4401,18 @@
     "d": 150,
     "tv": [
      "Sky Sport Basket"
+    ]
+   },
+   {
+    "t": "Coppa del Mondo: Val Gardena. Discesa Libera M",
+    "c": "Altri sport",
+    "s": "Sci alpino",
+    "i": 1797505200000,
+    "d": 150,
+    "tv": [
+     "Eurosport",
+     "HBO Max",
+     "Rai 2"
     ]
    },
    {
@@ -4463,16 +4444,6 @@
     "tv": [
      "Sky Sport Max",
      "Sky Sport 1"
-    ]
-   },
-   {
-    "t": "Saudi League: Al Hilal-Abha",
-    "c": "Calcio",
-    "s": "Saudi League",
-    "i": 1797528600000,
-    "d": 150,
-    "tv": [
-     "Sportitalia"
     ]
    },
    {
@@ -4524,7 +4495,12 @@
     "i": 1797537600000,
     "d": 150,
     "tv": [
-     "Sky Sport Calcio"
+     "Sky Sport Calcio",
+     "Sky Sport 253"
+    ],
+    "sky_tv": [
+     "Sky Sport Calcio",
+     "Sky Sport 253"
     ]
    },
    {
@@ -5024,15 +5000,24 @@
     ]
    },
    {
+    "t": "Trofeo de Campeones de La Liga Profesional: Belgrano-River Plate",
+    "c": "Calcio",
+    "s": "Trofeo de Campeones de La Liga Profesional",
+    "i": 1797719400000,
+    "d": 150,
+    "tv": [
+     "Sportitalia"
+    ]
+   },
+   {
     "t": "Serie B: Benevento vs Pisa",
     "c": "Calcio",
     "s": "Serie B",
     "i": 1797735600000,
     "d": 150,
     "tv": [
-     "Fox Soccer Plus",
-     "fuboTV",
-     "FOX One"
+     "LAB Channel",
+     "DAZN Italia"
     ]
    },
    {
@@ -5408,6 +5393,28 @@
     "c": "Calcio",
     "s": "Serie B",
     "i": 1797922800000,
+    "d": 150,
+    "tv": [
+     "LAB Channel",
+     "DAZN Italia"
+    ]
+   },
+   {
+    "t": "Serie B: Benevento vs Pisa",
+    "c": "Calcio",
+    "s": "Serie B",
+    "i": 1797930000000,
+    "d": 150,
+    "tv": [
+     "LAB Channel",
+     "DAZN Italia"
+    ]
+   },
+   {
+    "t": "Serie B: Palermo vs Virtus Entella",
+    "c": "Calcio",
+    "s": "Serie B",
+    "i": 1797937200000,
     "d": 150,
     "tv": [
      "LAB Channel",
