@@ -3,12 +3,6 @@
   "A": [
    {
     "r": 15,
-    "h": "Como",
-    "a": "Bologna",
-    "s": 1797104700000
-   },
-   {
-    "r": 15,
     "h": "Lazio",
     "a": "Roma",
     "s": 1797161400000
@@ -2217,12 +2211,6 @@
   "ES": [
    {
     "r": 16,
-    "h": "Betis Siviglia Betis S.",
-    "a": "Racing Santander Racing S.",
-    "s": 1797105600000
-   },
-   {
-    "r": 16,
     "h": "Atletico Madrid Atletico M.",
     "a": "Valencia",
     "s": 1797166800000
@@ -4142,40 +4130,9 @@
  ],
  "sky_at": 1797462000000,
  "sport": {
-  "aggiornato": "2026-12-17T18:45:46+01:00",
+  "aggiornato": "2026-12-17T23:01:02+01:00",
   "stato": "ok",
   "eventi": [
-   {
-    "t": "Primavera 1: Hellas Verona-Sassuolo",
-    "c": "Calcio",
-    "s": "Primavera 1",
-    "i": 1797519600000,
-    "d": 150,
-    "tv": [
-     "Sportitalia"
-    ]
-   },
-   {
-    "t": "CEV Champions League: Istanbul-Scandicci",
-    "c": "Volley",
-    "s": "CEV Champions League femminile",
-    "i": 1797526800000,
-    "d": 150,
-    "tv": [
-     "Sky Sport Max",
-     "Sky Sport 1"
-    ]
-   },
-   {
-    "t": "Eurolega: Fenerbahce-Maccabi Tel Aviv",
-    "c": "Basket",
-    "s": "Eurolega",
-    "i": 1797534000000,
-    "d": 150,
-    "tv": [
-     "Sky Sport Basket"
-    ]
-   },
    {
     "t": "CEV Champions League: Milano-Fenerbahce",
     "c": "Volley",
