@@ -4274,19 +4274,9 @@
  ],
  "sky_at": 1797462000000,
  "sport": {
-  "aggiornato": "2026-12-17T00:50:54+01:00",
+  "aggiornato": "2026-12-17T06:54:22+01:00",
   "stato": "ok",
   "eventi": [
-   {
-    "t": "NBA: Minnesota Timberwolves-Los Angeles Lakers",
-    "c": "Basket",
-    "s": "NBA",
-    "i": 1797474600000,
-    "d": 150,
-    "tv": [
-     "Sky Sport Basket"
-    ]
-   },
    {
     "t": "Coppa del Mondo: Val Gardena. Discesa Libera M",
     "c": "Altri sport",
@@ -4911,9 +4901,8 @@
     "i": 1797742800000,
     "d": 150,
     "tv": [
-     "Fox Soccer Plus",
-     "fuboTV",
-     "FOX One"
+     "LAB Channel",
+     "DAZN Italia"
     ]
    },
    {
@@ -5170,8 +5159,9 @@
     "i": 1797789600000,
     "d": 150,
     "tv": [
-     "LAB Channel",
-     "DAZN Italia"
+     "Fox Soccer Plus",
+     "fuboTV",
+     "FOX One"
     ]
    },
    {
@@ -5222,8 +5212,9 @@
     "i": 1797796800000,
     "d": 150,
     "tv": [
-     "LAB Channel",
-     "DAZN Italia"
+     "Fox Soccer Plus",
+     "fuboTV",
+     "FOX One"
     ]
    },
    {
@@ -5244,9 +5235,10 @@
     "i": 1797804000000,
     "d": 150,
     "tv": [
-     "LAB Channel",
-     "DAZN",
-     "DAZN Italia"
+     "Fox Soccer Plus",
+     "fuboTV",
+     "FOX One",
+     "DAZN"
     ]
    },
    {
@@ -5280,8 +5272,9 @@
     "i": 1797922800000,
     "d": 150,
     "tv": [
-     "LAB Channel",
-     "DAZN Italia"
+     "Fox Soccer Plus",
+     "fuboTV",
+     "FOX One"
     ]
    },
    {
@@ -5291,8 +5284,9 @@
     "i": 1797930000000,
     "d": 150,
     "tv": [
-     "LAB Channel",
-     "DAZN Italia"
+     "Fox Soccer Plus",
+     "fuboTV",
+     "FOX One"
     ]
    },
    {
@@ -5302,8 +5296,9 @@
     "i": 1797937200000,
     "d": 150,
     "tv": [
-     "LAB Channel",
-     "DAZN Italia"
+     "Fox Soccer Plus",
+     "fuboTV",
+     "FOX One"
     ]
    },
    {
