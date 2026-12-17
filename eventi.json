@@ -3,12 +3,6 @@
   "A": [
    {
     "r": 15,
-    "h": "Udinese",
-    "a": "Frosinone",
-    "s": 1797018300000
-   },
-   {
-    "r": 15,
     "h": "Cagliari",
     "a": "Venezia",
     "s": 1797084000000
@@ -1627,18 +1621,6 @@
   "C": [
    {
     "r": 18,
-    "h": "Crotone",
-    "a": "Scafatese",
-    "s": 1797017400000
-   },
-   {
-    "r": 18,
-    "h": "Salernitana",
-    "a": "Audace Cerignola",
-    "s": 1797017400000
-   },
-   {
-    "r": 18,
     "h": "Atalanta Under 23",
     "a": "Pianese",
     "s": 1797082200000
@@ -2347,12 +2329,6 @@
    }
   ],
   "ES": [
-   {
-    "r": 16,
-    "h": "Elche",
-    "a": "Siviglia",
-    "s": 1797019200000
-   },
    {
     "r": 16,
     "h": "Levante",
@@ -4296,103 +4272,11 @@
    ]
   }
  ],
- "sky_at": 1797375600000,
+ "sky_at": 1797462000000,
  "sport": {
-  "aggiornato": "2026-12-16T18:54:21+01:00",
+  "aggiornato": "2026-12-17T00:50:54+01:00",
   "stato": "ok",
   "eventi": [
-   {
-    "t": "Primavera 1: Atalanta-Juventus",
-    "c": "Calcio",
-    "s": "Primavera 1",
-    "i": 1797433200000,
-    "d": 150,
-    "tv": [
-     "Sportitalia"
-    ]
-   },
-   {
-    "t": "Eurocup: Ankara-Umana Reyer Venezia",
-    "c": "Basket",
-    "s": "Eurocup",
-    "i": 1797438600000,
-    "d": 150,
-    "tv": [
-     "Sky Sport Arena"
-    ]
-   },
-   {
-    "t": "Eurolega: Besiktas-Olimpia Milano",
-    "c": "Basket",
-    "s": "Eurolega",
-    "i": 1797440400000,
-    "d": 150,
-    "tv": [
-     "Sky Sport Basket"
-    ]
-   },
-   {
-    "t": "Primavera 1: Milan-Parma",
-    "c": "Calcio",
-    "s": "Primavera 1",
-    "i": 1797440400000,
-    "d": 150,
-    "tv": [
-     "Sportitalia"
-    ]
-   },
-   {
-    "t": "CEV Champions League: Rzeszow-Conegliano",
-    "c": "Volley",
-    "s": "CEV Champions League femminile",
-    "i": 1797440400000,
-    "d": 150,
-    "tv": [
-     "Sky Sport Max",
-     "Sky Sport 1"
-    ]
-   },
-   {
-    "t": "Serie A2: Fortitudo Bologna-Pesaro",
-    "c": "Basket",
-    "s": "Serie A2",
-    "i": 1797447600000,
-    "d": 150,
-    "tv": [
-     "Rai Sport"
-    ]
-   },
-   {
-    "t": "Eurocup: Maxima Roma-Tenerife",
-    "c": "Basket",
-    "s": "Eurocup",
-    "i": 1797449400000,
-    "d": 150,
-    "tv": [
-     "Sky Sport Basket"
-    ]
-   },
-   {
-    "t": "CEV Champions League: Novara-Dresdner",
-    "c": "Volley",
-    "s": "CEV Champions League femminile",
-    "i": 1797449400000,
-    "d": 150,
-    "tv": [
-     "Sky Sport Max",
-     "Sky Sport 1"
-    ]
-   },
-   {
-    "t": "Coppa Italia: Napoli-Fiorentina",
-    "c": "Calcio",
-    "s": "Coppa Italia",
-    "i": 1797451200000,
-    "d": 150,
-    "tv": [
-     "Mediaset Infinity"
-    ]
-   },
    {
     "t": "NBA: Minnesota Timberwolves-Los Angeles Lakers",
     "c": "Basket",
@@ -5027,8 +4911,9 @@
     "i": 1797742800000,
     "d": 150,
     "tv": [
-     "LAB Channel",
-     "DAZN Italia"
+     "Fox Soccer Plus",
+     "fuboTV",
+     "FOX One"
     ]
    },
    {
@@ -5448,6 +5333,30 @@
     "c": "Altri sport",
     "s": "Sci alpino",
     "i": 1797967800000,
+    "d": 150,
+    "tv": [
+     "Eurosport",
+     "HBO Max",
+     "Rai Sport"
+    ]
+   },
+   {
+    "t": "Coppa del Mondo – Madonna di Campiglio: Slalom M (1a manche): 1a manche",
+    "c": "Altri sport",
+    "s": "Sci alpino",
+    "i": 1798044300000,
+    "d": 150,
+    "tv": [
+     "Eurosport",
+     "HBO Max",
+     "Rai Sport"
+    ]
+   },
+   {
+    "t": "Coppa del Mondo – Madonna di Campiglio: Slalom M (2a manche): 2a manche",
+    "c": "Altri sport",
+    "s": "Sci alpino",
+    "i": 1798056000000,
     "d": 150,
     "tv": [
      "Eurosport",
