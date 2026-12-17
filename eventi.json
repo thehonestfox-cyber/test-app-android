@@ -3,18 +3,6 @@
   "A": [
    {
     "r": 15,
-    "h": "Cagliari",
-    "a": "Venezia",
-    "s": 1797084000000
-   },
-   {
-    "r": 15,
-    "h": "Lecce",
-    "a": "Sassuolo",
-    "s": 1797094800000
-   },
-   {
-    "r": 15,
     "h": "Como",
     "a": "Bologna",
     "s": 1797104700000
@@ -1439,36 +1427,6 @@
   "B": [
    {
     "r": 17,
-    "h": "Juve Stabia",
-    "a": "Padova",
-    "s": 1797084000000
-   },
-   {
-    "r": 17,
-    "h": "Mantova",
-    "a": "Benevento",
-    "s": 1797084000000
-   },
-   {
-    "r": 17,
-    "h": "Pisa",
-    "a": "Ascoli",
-    "s": 1797084000000
-   },
-   {
-    "r": 17,
-    "h": "Cesena",
-    "a": "Palermo",
-    "s": 1797092100000
-   },
-   {
-    "r": 17,
-    "h": "Sampdoria",
-    "a": "L.R. Vicenza",
-    "s": 1797100200000
-   },
-   {
-    "r": 17,
     "h": "Cremonese",
     "a": "Carrarese",
     "s": 1797170400000
@@ -1619,42 +1577,6 @@
    }
   ],
   "C": [
-   {
-    "r": 18,
-    "h": "Albinoleffe",
-    "a": "Lecco",
-    "s": 1797093000000
-   },
-   {
-    "r": 18,
-    "h": "Casarano",
-    "a": "Cosenza",
-    "s": 1797093000000
-   },
-   {
-    "r": 18,
-    "h": "Foggia",
-    "a": "Altamura",
-    "s": 1797093000000
-   },
-   {
-    "r": 18,
-    "h": "Ospitaletto F.",
-    "a": "Giana Erminio",
-    "s": 1797093000000
-   },
-   {
-    "r": 18,
-    "h": "Ostiamare",
-    "a": "Campobasso",
-    "s": 1797093000000
-   },
-   {
-    "r": 18,
-    "h": "Renate",
-    "a": "Pro Vercelli",
-    "s": 1797093000000
-   },
    {
     "r": 18,
     "h": "Carpi",
@@ -2293,18 +2215,6 @@
    }
   ],
   "ES": [
-   {
-    "r": 16,
-    "h": "Villarreal",
-    "a": "Rayo Vallecano Rayo V.",
-    "s": 1797088500000
-   },
-   {
-    "r": 16,
-    "h": "Malaga",
-    "a": "Barcellona",
-    "s": 1797096600000
-   },
    {
     "r": 16,
     "h": "Betis Siviglia Betis S.",
@@ -4232,31 +4142,9 @@
  ],
  "sky_at": 1797462000000,
  "sport": {
-  "aggiornato": "2026-12-17T12:31:02+01:00",
+  "aggiornato": "2026-12-17T18:45:46+01:00",
   "stato": "ok",
   "eventi": [
-   {
-    "t": "Coppa del Mondo: Val Gardena. Discesa Libera M",
-    "c": "Altri sport",
-    "s": "Sci alpino",
-    "i": 1797505200000,
-    "d": 150,
-    "tv": [
-     "Eurosport",
-     "HBO Max",
-     "Rai 2"
-    ]
-   },
-   {
-    "t": "Primavera 1: Roma-Albinoleffe",
-    "c": "Calcio",
-    "s": "Primavera 1",
-    "i": 1797505200000,
-    "d": 150,
-    "tv": [
-     "Sportitalia"
-    ]
-   },
    {
     "t": "Primavera 1: Hellas Verona-Sassuolo",
     "c": "Calcio",
@@ -4282,14 +4170,14 @@
     "t": "Eurolega: Fenerbahce-Maccabi Tel Aviv",
     "c": "Basket",
     "s": "Eurolega",
-    "i": 1797529500000,
+    "i": 1797534000000,
     "d": 150,
     "tv": [
      "Sky Sport Basket"
     ]
    },
    {
-    "t": "CEV Champions League: Milano-Istanbul",
+    "t": "CEV Champions League: Milano-Fenerbahce",
     "c": "Volley",
     "s": "CEV Champions League femminile",
     "i": 1797535800000,
@@ -4302,11 +4190,10 @@
     "t": "Eurolega: Real Madrid-Valencia",
     "c": "Basket",
     "s": "Eurolega",
-    "i": 1797536700000,
+    "i": 1797536400000,
     "d": 150,
     "tv": [
-     "Sky Sport Mix",
-     "Sky Sport Basket"
+     "Sky Sport Mix"
     ]
    },
    {
@@ -4374,17 +4261,8 @@
     "i": 1797615000000,
     "d": 150,
     "tv": [
+     "Sky Sport Basket",
      "Sky Sport 1"
-    ]
-   },
-   {
-    "t": "Eurolega: Efes-Olimpia Milano",
-    "c": "Basket",
-    "s": "Eurolega",
-    "i": 1797615000000,
-    "d": 150,
-    "tv": [
-     "Sky Sport Basket"
     ]
    },
    {
@@ -4423,7 +4301,7 @@
     ]
    },
    {
-    "t": "Bundesliga: FC Bayern Monaco-Werder Brema",
+    "t": "Bundesliga: Bayern Monaco-Werder Brema",
     "c": "Calcio",
     "s": "Bundesliga",
     "i": 1797622200000,
@@ -4451,6 +4329,7 @@
     "i": 1797622200000,
     "d": 150,
     "tv": [
+     "Sky Sport 254",
      "SKY Go Italia",
      "NOW TV"
     ]
@@ -4462,6 +4341,7 @@
     "i": 1797622200000,
     "d": 150,
     "tv": [
+     "Sky Sport 256",
      "SKY Go Italia",
      "NOW TV"
     ]
@@ -4473,6 +4353,8 @@
     "i": 1797622200000,
     "d": 150,
     "tv": [
+     "Sky Sport 253",
+     "Sky Sport Mix",
      "SKY Go Italia",
      "NOW TV"
     ]
@@ -4485,6 +4367,7 @@
     "d": 150,
     "tv": [
      "RAI Sport 1",
+     "Sky Sport 255",
      "Rai Sport",
      "SKY Go Italia",
      "RaiPlay",
@@ -4498,7 +4381,8 @@
     "i": 1797622200000,
     "d": 150,
     "tv": [
-     "Sky Sport Mix",
+     "Sky Sport 252",
+     "Sky Sport 1",
      "SKY Go Italia",
      "NOW TV"
     ]
@@ -4510,8 +4394,7 @@
     "i": 1797623100000,
     "d": 150,
     "tv": [
-     "Sky Sport Basket",
-     "Sky Sport 1"
+     "Sky Sport Basket"
     ]
    },
    {
@@ -4584,7 +4467,7 @@
     ]
    },
    {
-    "t": "Bundesliga 2: St. Pauli-Hertha",
+    "t": "Bundesliga 2: FC St. Pauli-Hertha BSC",
     "c": "Calcio",
     "s": "Bundesliga 2",
     "i": 1797681600000,
@@ -4714,7 +4597,7 @@
     ]
    },
    {
-    "t": "Bundesliga: Bayer Leverkusen-Eintracht",
+    "t": "Bundesliga: Bayer Leverkusen-Eintracht Francoforte",
     "c": "Calcio",
     "s": "Bundesliga",
     "i": 1797690600000,
@@ -4761,6 +4644,16 @@
     "d": 150,
     "tv": [
      "Sky Sport Calcio"
+    ]
+   },
+   {
+    "t": "Serie C: Pescara-Latina",
+    "c": "Calcio",
+    "s": "Serie C",
+    "i": 1797697800000,
+    "d": 150,
+    "tv": [
+     "Sky Sport Mix"
     ]
    },
    {
@@ -4823,6 +4716,7 @@
     "d": 150,
     "tv": [
      "Sky Sport 251",
+     "Sky Sport Uno",
      "Sky Sport Calcio",
      "DAZN",
      "Sky Sport 1",
@@ -4886,6 +4780,16 @@
     ]
    },
    {
+    "t": "Primavera 1: Juventus-Fiorentina",
+    "c": "Calcio",
+    "s": "Primavera 1",
+    "i": 1797760800000,
+    "d": 150,
+    "tv": [
+     "Sportitalia"
+    ]
+   },
+   {
     "t": "Coppa del Mondo – Saint Moritz: Slalom Gigante F (2a manche): 2a manche",
     "c": "Altri sport",
     "s": "Sci alpino",
@@ -4937,6 +4841,16 @@
     ]
    },
    {
+    "t": "FA Women’s Super League: Manchester City-Everton",
+    "c": "Calcio",
+    "s": "FA Women’s Super League femminile",
+    "i": 1797768000000,
+    "d": 150,
+    "tv": [
+     "Sky Sport Mix"
+    ]
+   },
+   {
     "t": "Coppa del Mondo – Alta Badia: Slalom Gigante M (2a manche): 2a manche",
     "c": "Altri sport",
     "s": "Sci alpino",
@@ -4979,7 +4893,7 @@
     ]
    },
    {
-    "t": "Premier League: Nottingham F.-Everton",
+    "t": "Premier League: Nottingham Forest-Everton",
     "c": "Calcio",
     "s": "Premier League",
     "i": 1797775200000,
@@ -5019,7 +4933,7 @@
     ]
    },
    {
-    "t": "Bundesliga: Friburgo-Stoccarda",
+    "t": "Bundesliga: SC Friburgo-VfB Stoccarda",
     "c": "Calcio",
     "s": "Bundesliga",
     "i": 1797777000000,
@@ -5133,7 +5047,7 @@
     ]
    },
    {
-    "t": "Bundesliga: Schalke-Borussia M.",
+    "t": "Bundesliga: Schalke 04-Borussia Moenchengladbach",
     "c": "Calcio",
     "s": "Bundesliga",
     "i": 1797791400000,
@@ -5191,10 +5105,39 @@
     "i": 1797804000000,
     "d": 150,
     "tv": [
-     "Fox Soccer Plus",
-     "fuboTV",
-     "FOX One",
-     "DAZN"
+     "LAB Channel",
+     "DAZN",
+     "DAZN Italia"
+    ]
+   },
+   {
+    "t": "Primavera 1: Lazio-Hellas Verona",
+    "c": "Calcio",
+    "s": "Primavera 1",
+    "i": 1797847200000,
+    "d": 150,
+    "tv": [
+     "Sportitalia"
+    ]
+   },
+   {
+    "t": "Primavera 1: Sassuolo-Roma",
+    "c": "Calcio",
+    "s": "Primavera 1",
+    "i": 1797854400000,
+    "d": 150,
+    "tv": [
+     "Sportitalia"
+    ]
+   },
+   {
+    "t": "Primavera 1: Albinoleffe-Torino",
+    "c": "Calcio",
+    "s": "Primavera 1",
+    "i": 1797861600000,
+    "d": 150,
+    "tv": [
+     "Sportitalia"
     ]
    },
    {
@@ -5210,6 +5153,16 @@
     ]
    },
    {
+    "t": "Saudi League: All Ittihad-Al Shabab",
+    "c": "Calcio",
+    "s": "Saudi League",
+    "i": 1797872400000,
+    "d": 150,
+    "tv": [
+     "Sportitalia"
+    ]
+   },
+   {
     "t": "Coppa del Mondo – Alta Badia: Slalom M (2a manche): 2a manche",
     "c": "Altri sport",
     "s": "Sci alpino",
@@ -5222,14 +5175,25 @@
     ]
    },
    {
+    "t": "NBA: Cleveland Cavaliers-New York Knicks",
+    "c": "Basket",
+    "s": "NBA",
+    "i": 1797897600000,
+    "d": 150,
+    "tv": [
+     "Sky Sport Basket"
+    ]
+   },
+   {
     "t": "Serie B: Verona vs Cremonese",
     "c": "Calcio",
     "s": "Serie B",
     "i": 1797922800000,
     "d": 150,
     "tv": [
-     "LAB Channel",
-     "DAZN Italia"
+     "Fox Soccer Plus",
+     "fuboTV",
+     "FOX One"
     ]
    },
    {
@@ -5267,6 +5231,16 @@
     ]
    },
    {
+    "t": "Eurolega: Besiktas-Fenerbahce",
+    "c": "Basket",
+    "s": "Eurolega",
+    "i": 1797958800000,
+    "d": 150,
+    "tv": [
+     "Sky Sport Basket"
+    ]
+   },
+   {
     "t": "Coppa Italia: Finale",
     "c": "Altri sport",
     "s": "Pallanuoto maschile",
@@ -5289,6 +5263,46 @@
     ]
    },
    {
+    "t": "Eurocup: San Pablo Burgos-Derthona Tortona",
+    "c": "Basket",
+    "s": "Eurocup",
+    "i": 1797967800000,
+    "d": 150,
+    "tv": [
+     "Sky Sport Mix"
+    ]
+   },
+   {
+    "t": "Eurolega: Virtus Bologna-Real Madrid",
+    "c": "Basket",
+    "s": "Eurolega",
+    "i": 1797967800000,
+    "d": 150,
+    "tv": [
+     "Sky Sport Basket"
+    ]
+   },
+   {
+    "t": "NBA: Oklahoma City Thunder-Detroit Pistons",
+    "c": "Basket",
+    "s": "NBA",
+    "i": 1797987600000,
+    "d": 150,
+    "tv": [
+     "Sky Sport Basket"
+    ]
+   },
+   {
+    "t": "NBA: Golden State Warriors-Dallas Mavericks",
+    "c": "Basket",
+    "s": "NBA",
+    "i": 1797996600000,
+    "d": 150,
+    "tv": [
+     "Sky Sport Basket"
+    ]
+   },
+   {
     "t": "Coppa del Mondo – Madonna di Campiglio: Slalom M (1a manche): 1a manche",
     "c": "Altri sport",
     "s": "Sci alpino",
@@ -5298,6 +5312,26 @@
      "Eurosport",
      "HBO Max",
      "Rai Sport"
+    ]
+   },
+   {
+    "t": "Eurocup: Tofas-Napoli Basketball",
+    "c": "Basket",
+    "s": "Eurocup",
+    "i": 1798045200000,
+    "d": 150,
+    "tv": [
+     "Sky Sport Basket"
+    ]
+   },
+   {
+    "t": "Eurolega: Olimpia Milano-Paris",
+    "c": "Basket",
+    "s": "Eurolega",
+    "i": 1798054200000,
+    "d": 150,
+    "tv": [
+     "Sky Sport Basket"
     ]
    },
    {
