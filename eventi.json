@@ -3,18 +3,6 @@
   "A": [
    {
     "r": 15,
-    "h": "Inter",
-    "a": "Torino",
-    "s": 1797170400000
-   },
-   {
-    "r": 15,
-    "h": "Parma",
-    "a": "Fiorentina",
-    "s": 1797181200000
-   },
-   {
-    "r": 15,
     "h": "Napoli",
     "a": "Milan",
     "s": 1797191100000
@@ -1415,30 +1403,6 @@
   "B": [
    {
     "r": 17,
-    "h": "Cremonese",
-    "a": "Carrarese",
-    "s": 1797170400000
-   },
-   {
-    "r": 17,
-    "h": "Südtirol",
-    "a": "Hellas Verona",
-    "s": 1797170400000
-   },
-   {
-    "r": 17,
-    "h": "Virtus Entella",
-    "a": "Arezzo",
-    "s": 1797170400000
-   },
-   {
-    "r": 17,
-    "h": "Avellino",
-    "a": "Empoli",
-    "s": 1797178500000
-   },
-   {
-    "r": 17,
     "h": "Modena",
     "a": "Catanzaro",
     "s": 1797186600000
@@ -1565,42 +1529,6 @@
    }
   ],
   "C": [
-   {
-    "r": 18,
-    "h": "Bari",
-    "a": "Monopoli",
-    "s": 1797179400000
-   },
-   {
-    "r": 18,
-    "h": "Ravenna",
-    "a": "Grosseto",
-    "s": 1797179400000
-   },
-   {
-    "r": 18,
-    "h": "Reggiana",
-    "a": "Pescara",
-    "s": 1797179400000
-   },
-   {
-    "r": 18,
-    "h": "Savoia",
-    "a": "Catania",
-    "s": 1797179400000
-   },
-   {
-    "r": 18,
-    "h": "Spezia",
-    "a": "Guidonia M.",
-    "s": 1797179400000
-   },
-   {
-    "r": 18,
-    "h": "Vis Pesaro",
-    "a": "Vado",
-    "s": 1797179400000
-   },
    {
     "r": 18,
     "h": "Barletta",
@@ -2155,18 +2083,6 @@
    }
   ],
   "ES": [
-   {
-    "r": 16,
-    "h": "Deportivo La Coruna Deportivo L.",
-    "a": "Athletic Bilbao Athletic B.",
-    "s": 1797174900000
-   },
-   {
-    "r": 16,
-    "h": "Real Sociedad Real S.",
-    "a": "Getafe",
-    "s": 1797183000000
-   },
    {
     "r": 16,
     "h": "Real Madrid",
@@ -4073,31 +3989,9 @@
  ],
  "sky_at": 1797548400000,
  "sport": {
-  "aggiornato": "2026-12-18T08:52:19+01:00",
+  "aggiornato": "2026-12-18T18:43:23+01:00",
   "stato": "ok",
   "eventi": [
-   {
-    "t": "Coppa del Mondo: Saint Moritz. Super G F",
-    "c": "Altri sport",
-    "s": "Sci alpino",
-    "i": 1797586200000,
-    "d": 150,
-    "tv": [
-     "Eurosport",
-     "Rai 2"
-    ]
-   },
-   {
-    "t": "Coppa del Mondo: Val Gardena. Super G M",
-    "c": "Altri sport",
-    "s": "Sci alpino",
-    "i": 1797591600000,
-    "d": 150,
-    "tv": [
-     "Eurosport",
-     "Rai 2"
-    ]
-   },
    {
     "t": "Qualificazioni Europei: Pallamano Qualificazioni Europei 2026 Femminile Semifinali 1",
     "c": "Altri sport",
@@ -4270,11 +4164,7 @@
     "i": 1797625800000,
     "d": 150,
     "tv": [
-     "Sky Sport 251",
-     "Sky Sport Calcio",
-     "DAZN Italia",
-     "SKY Go Italia",
-     "NOW TV"
+     "TeleXitos"
     ]
    },
    {
@@ -4517,9 +4407,12 @@
     "i": 1797699600000,
     "d": 150,
     "tv": [
-     "DAZN",
-     "DAZN Italia",
-     "DAZN1"
+     "Paramount+",
+     "fuboTV",
+     "Peacock",
+     "Telemundo Deportes En Vivo",
+     "UNIVERSO",
+     "DAZN"
     ]
    },
    {
@@ -4569,14 +4462,14 @@
     "i": 1797709500000,
     "d": 150,
     "tv": [
-     "Sky Sport 251",
-     "Sky Sport Uno",
-     "Sky Sport Calcio",
+     "Paramount+",
+     "fuboTV",
+     "Peacock",
+     "Telemundo",
+     "Telemundo Deportes En Vivo",
      "DAZN",
-     "Sky Sport 1",
-     "DAZN Italia",
-     "SKY Go Italia",
-     "NOW TV"
+     "Sky Sport Calcio",
+     "Sky Sport 1"
     ]
    },
    {
@@ -4607,9 +4500,8 @@
     "i": 1797742800000,
     "d": 150,
     "tv": [
-     "Fox Soccer Plus",
-     "fuboTV",
-     "FOX One"
+     "LAB Channel",
+     "DAZN Italia"
     ]
    },
    {
@@ -4804,16 +4696,7 @@
     "i": 1797778800000,
     "d": 150,
     "tv": [
-     "Sky Sport Basket"
-    ]
-   },
-   {
-    "t": "Serie A: Umana Reyer Venezia-Armani Olimpia Milano",
-    "c": "Basket",
-    "s": "Serie A",
-    "i": 1797778800000,
-    "d": 150,
-    "tv": [
+     "Sky Sport Basket",
      "Cielo"
     ]
    },
@@ -5099,8 +4982,9 @@
     "i": 1797937200000,
     "d": 150,
     "tv": [
-     "LAB Channel",
-     "DAZN Italia"
+     "Fox Soccer Plus",
+     "fuboTV",
+     "FOX One"
     ]
    },
    {
@@ -5189,6 +5073,16 @@
     ]
    },
    {
+    "t": "Supercoppa Italiana: Inter-Lazio",
+    "c": "Calcio",
+    "s": "Supercoppa Italiana",
+    "i": 1797968700000,
+    "d": 150,
+    "tv": [
+     "Canale 5"
+    ]
+   },
+   {
     "t": "NBA: Oklahoma City Thunder-Detroit Pistons",
     "c": "Basket",
     "s": "NBA",
@@ -5237,17 +5131,8 @@
     "i": 1798045200000,
     "d": 150,
     "tv": [
+     "Sky Sport Basket",
      "Sky Sport 1"
-    ]
-   },
-   {
-    "t": "Eurocup: Tofas-Napoli Basketball",
-    "c": "Basket",
-    "s": "Eurocup",
-    "i": 1798045200000,
-    "d": 150,
-    "tv": [
-     "Sky Sport Basket"
     ]
    },
    {
