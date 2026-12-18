@@ -3,12 +3,6 @@
   "A": [
    {
     "r": 15,
-    "h": "Lazio",
-    "a": "Roma",
-    "s": 1797161400000
-   },
-   {
-    "r": 15,
     "h": "Inter",
     "a": "Torino",
     "s": 1797170400000
@@ -1573,54 +1567,6 @@
   "C": [
    {
     "r": 18,
-    "h": "Carpi",
-    "a": "Trento",
-    "s": 1797161400000
-   },
-   {
-    "r": 18,
-    "h": "Juventus Next Gen",
-    "a": "Folgore Caratese",
-    "s": 1797161400000
-   },
-   {
-    "r": 18,
-    "h": "Arzignano V.",
-    "a": "Dolomiti Bellunesi",
-    "s": 1797168600000
-   },
-   {
-    "r": 18,
-    "h": "Cittadella",
-    "a": "Alcione Milano",
-    "s": 1797168600000
-   },
-   {
-    "r": 18,
-    "h": "Gubbio",
-    "a": "Sambenedettese",
-    "s": 1797168600000
-   },
-   {
-    "r": 18,
-    "h": "Novara",
-    "a": "Union Brescia",
-    "s": 1797168600000
-   },
-   {
-    "r": 18,
-    "h": "Pergolettese",
-    "a": "Desenzano",
-    "s": 1797168600000
-   },
-   {
-    "r": 18,
-    "h": "Potenza",
-    "a": "Giugliano",
-    "s": 1797168600000
-   },
-   {
-    "r": 18,
     "h": "Bari",
     "a": "Monopoli",
     "s": 1797179400000
@@ -2209,12 +2155,6 @@
    }
   ],
   "ES": [
-   {
-    "r": 16,
-    "h": "Atletico Madrid Atletico M.",
-    "a": "Valencia",
-    "s": 1797166800000
-   },
    {
     "r": 16,
     "h": "Deportivo La Coruna Deportivo L.",
@@ -4133,7 +4073,7 @@
  ],
  "sky_at": 1797548400000,
  "sport": {
-  "aggiornato": "2026-12-18T02:17:51+01:00",
+  "aggiornato": "2026-12-18T08:52:19+01:00",
   "stato": "ok",
   "eventi": [
    {
@@ -4667,8 +4607,9 @@
     "i": 1797742800000,
     "d": 150,
     "tv": [
-     "LAB Channel",
-     "DAZN Italia"
+     "Fox Soccer Plus",
+     "fuboTV",
+     "FOX One"
     ]
    },
    {
@@ -5136,9 +5077,8 @@
     "i": 1797922800000,
     "d": 150,
     "tv": [
-     "Fox Soccer Plus",
-     "fuboTV",
-     "FOX One"
+     "LAB Channel",
+     "DAZN Italia"
     ]
    },
    {
