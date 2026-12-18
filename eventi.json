@@ -3,12 +3,6 @@
   "A": [
    {
     "r": 15,
-    "h": "Napoli",
-    "a": "Milan",
-    "s": 1797191100000
-   },
-   {
-    "r": 15,
     "h": "Atalanta",
     "a": "Genoa",
     "s": 1797269400000
@@ -1402,12 +1396,6 @@
   ],
   "B": [
    {
-    "r": 17,
-    "h": "Modena",
-    "a": "Catanzaro",
-    "s": 1797186600000
-   },
-   {
     "r": 18,
     "h": "Hellas Verona",
     "a": "Cremonese",
@@ -2080,15 +2068,39 @@
     "h": "Salernitana",
     "a": "Foggia",
     "s": 1799696700000
+   },
+   {
+    "r": 22,
+    "h": "Scafatese",
+    "a": "Casertana",
+    "s": 1800041400000
+   },
+   {
+    "r": 22,
+    "h": "Vado",
+    "a": "Reggiana",
+    "s": 1800041400000
+   },
+   {
+    "r": 22,
+    "h": "Casarano",
+    "a": "Bari",
+    "s": 1800106200000
+   },
+   {
+    "r": 22,
+    "h": "Pianese",
+    "a": "Guidonia M.",
+    "s": 1800106200000
+   },
+   {
+    "r": 22,
+    "h": "Barletta",
+    "a": "Crotone",
+    "s": 1800117000000
    }
   ],
   "ES": [
-   {
-    "r": 16,
-    "h": "Real Madrid",
-    "a": "Osasuna",
-    "s": 1797192000000
-   },
    {
     "r": 16,
     "h": "Espanyol",
@@ -3989,55 +4001,9 @@
  ],
  "sky_at": 1797548400000,
  "sport": {
-  "aggiornato": "2026-12-18T18:43:23+01:00",
+  "aggiornato": "2026-12-18T23:00:13+01:00",
   "stato": "ok",
   "eventi": [
-   {
-    "t": "Qualificazioni Europei: Pallamano Qualificazioni Europei 2026 Femminile Semifinali 1",
-    "c": "Altri sport",
-    "s": "Pallamano femminile",
-    "i": 1797612300000,
-    "d": 150,
-    "tv": [
-     "Sky Sport Max"
-    ]
-   },
-   {
-    "t": "Eurolega: Anadolu Efes-Olimpia Milano",
-    "c": "Basket",
-    "s": "Eurolega",
-    "i": 1797615000000,
-    "d": 150,
-    "tv": [
-     "Sky Sport Basket",
-     "Sky Sport 1"
-    ]
-   },
-   {
-    "t": "Bundesliga 2: Norimberga-Osnabruck",
-    "c": "Calcio",
-    "s": "Bundesliga 2",
-    "i": 1797615000000,
-    "d": 150,
-    "tv": [
-     "Sky Sport Mix"
-    ]
-   },
-   {
-    "t": "Serie A: Frosinone vs Lazio",
-    "c": "Calcio",
-    "s": "Serie A",
-    "i": 1797615000000,
-    "d": 150,
-    "tv": [
-     "Sky Sport 251",
-     "Sky Sport Calcio",
-     "DAZN",
-     "DAZN Italia",
-     "SKY Go Italia",
-     "NOW TV"
-    ]
-   },
    {
     "t": "Qualificazioni Europei: Pallamano Qualificazioni Europei 2026 Femminile Semifinali 2",
     "c": "Altri sport",
@@ -4164,7 +4130,12 @@
     "i": 1797625800000,
     "d": 150,
     "tv": [
-     "TeleXitos"
+     "Sky Sport 251",
+     "Sky Sport Calcio",
+     "DAZN",
+     "DAZN Italia",
+     "SKY Go Italia",
+     "NOW TV"
     ]
    },
    {
@@ -4206,8 +4177,9 @@
     "i": 1797679800000,
     "d": 150,
     "tv": [
-     "LAB Channel",
-     "DAZN Italia"
+     "Fox Soccer Plus",
+     "fuboTV",
+     "FOX One"
     ]
    },
    {
@@ -4251,13 +4223,64 @@
     ]
    },
    {
-    "t": "Serie C: Sorrento-Potenza",
+    "t": "Serie C: Alcione vs Juventus II",
     "c": "Calcio",
     "s": "Serie C",
     "i": 1797687000000,
     "d": 150,
     "tv": [
-     "Sky Sport Calcio"
+     "Sky Sport 254",
+     "SKY Go Italia",
+     "NOW TV"
+    ]
+   },
+   {
+    "t": "Serie C: Cosenza vs Barletta",
+    "c": "Calcio",
+    "s": "Serie C",
+    "i": 1797687000000,
+    "d": 150,
+    "tv": [
+     "Sky Sport 255",
+     "SKY Go Italia",
+     "NOW TV"
+    ]
+   },
+   {
+    "t": "Serie C: Pianese vs Spezia",
+    "c": "Calcio",
+    "s": "Serie C",
+    "i": 1797687000000,
+    "d": 150,
+    "tv": [
+     "Sky Sport 252",
+     "SKY Go Italia",
+     "NOW TV"
+    ]
+   },
+   {
+    "t": "Serie C: Sassari Torres vs Vis Pesaro",
+    "c": "Calcio",
+    "s": "Serie C",
+    "i": 1797687000000,
+    "d": 150,
+    "tv": [
+     "Sky Sport 256",
+     "SKY Go Italia",
+     "NOW TV"
+    ]
+   },
+   {
+    "t": "Serie C: Sorrento vs Potenza Calcio",
+    "c": "Calcio",
+    "s": "Serie C",
+    "i": 1797687000000,
+    "d": 150,
+    "tv": [
+     "Sky Sport 251",
+     "Sky Sport Calcio",
+     "SKY Go Italia",
+     "NOW TV"
     ]
    },
    {
@@ -4331,13 +4354,15 @@
     ]
    },
    {
-    "t": "Serie B: Vicenza-Sudtirol",
+    "t": "Serie B: Vicenza vs Südtirol",
     "c": "Calcio",
     "s": "Serie B",
     "i": 1797688800000,
     "d": 150,
     "tv": [
-     "DAZN"
+     "LAB Channel",
+     "DAZN",
+     "DAZN Italia"
     ]
    },
    {
@@ -4407,12 +4432,9 @@
     "i": 1797699600000,
     "d": 150,
     "tv": [
-     "Paramount+",
-     "fuboTV",
-     "Peacock",
-     "Telemundo Deportes En Vivo",
-     "UNIVERSO",
-     "DAZN"
+     "DAZN",
+     "DAZN Italia",
+     "DAZN1"
     ]
    },
    {
@@ -4462,14 +4484,14 @@
     "i": 1797709500000,
     "d": 150,
     "tv": [
-     "Paramount+",
-     "fuboTV",
-     "Peacock",
-     "Telemundo",
-     "Telemundo Deportes En Vivo",
-     "DAZN",
+     "Sky Sport 251",
+     "Sky Sport Uno",
      "Sky Sport Calcio",
-     "Sky Sport 1"
+     "DAZN",
+     "Sky Sport 1",
+     "DAZN Italia",
+     "SKY Go Italia",
+     "NOW TV"
     ]
    },
    {
@@ -4548,13 +4570,15 @@
     ]
    },
    {
-    "t": "Serie A: Fiorentina-Bologna",
+    "t": "Serie A: Fiorentina vs Bologna",
     "c": "Calcio",
     "s": "Serie A",
     "i": 1797766200000,
     "d": 150,
     "tv": [
-     "DAZN"
+     "DAZN",
+     "DAZN Italia",
+     "DAZN1"
     ]
    },
    {
@@ -4982,9 +5006,8 @@
     "i": 1797937200000,
     "d": 150,
     "tv": [
-     "Fox Soccer Plus",
-     "fuboTV",
-     "FOX One"
+     "LAB Channel",
+     "DAZN Italia"
     ]
    },
    {
