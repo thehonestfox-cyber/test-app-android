@@ -4128,57 +4128,11 @@
    ]
   }
  ],
- "sky_at": 1797462000000,
+ "sky_at": 1797548400000,
  "sport": {
-  "aggiornato": "2026-12-17T23:01:02+01:00",
+  "aggiornato": "2026-12-18T02:17:51+01:00",
   "stato": "ok",
   "eventi": [
-   {
-    "t": "CEV Champions League: Milano-Fenerbahce",
-    "c": "Volley",
-    "s": "CEV Champions League femminile",
-    "i": 1797535800000,
-    "d": 150,
-    "tv": [
-     "Sky Sport Arena"
-    ]
-   },
-   {
-    "t": "Eurolega: Real Madrid-Valencia",
-    "c": "Basket",
-    "s": "Eurolega",
-    "i": 1797536400000,
-    "d": 150,
-    "tv": [
-     "Sky Sport Mix"
-    ]
-   },
-   {
-    "t": "UEFA Conference League: Atalanta-Mjallby",
-    "c": "Calcio",
-    "s": "UEFA Conference League",
-    "i": 1797537600000,
-    "d": 150,
-    "tv": [
-     "Sky",
-     "Sky Sport 1"
-    ]
-   },
-   {
-    "t": "UEFA Conference League: Panathinaikos-Brighton",
-    "c": "Calcio",
-    "s": "UEFA Conference League",
-    "i": 1797537600000,
-    "d": 150,
-    "tv": [
-     "Sky Sport Calcio",
-     "Sky Sport 253"
-    ],
-    "sky_tv": [
-     "Sky Sport Calcio",
-     "Sky Sport 253"
-    ]
-   },
    {
     "t": "Coppa del Mondo: Saint Moritz. Super G F",
     "c": "Altri sport",
@@ -5068,6 +5022,16 @@
     ]
    },
    {
+    "t": "NBA: Cleveland Cavaliers-New York Knicks",
+    "c": "Basket",
+    "s": "NBA",
+    "i": 1797811200000,
+    "d": 150,
+    "tv": [
+     "Sky Sport 1"
+    ]
+   },
+   {
     "t": "Primavera 1: Lazio-Hellas Verona",
     "c": "Calcio",
     "s": "Primavera 1",
@@ -5132,6 +5096,17 @@
     ]
    },
    {
+    "t": "Premier League: Chelsea-Aston Villa",
+    "c": "Calcio",
+    "s": "Premier League",
+    "i": 1797883200000,
+    "d": 150,
+    "tv": [
+     "Sky Sport 1",
+     "Sky Sport Calcio"
+    ]
+   },
+   {
     "t": "NBA: Cleveland Cavaliers-New York Knicks",
     "c": "Basket",
     "s": "NBA",
@@ -5139,6 +5114,16 @@
     "d": 150,
     "tv": [
      "Sky Sport Basket"
+    ]
+   },
+   {
+    "t": "NBA: Oklahoma City Thunder-Detroit Pistons",
+    "c": "Basket",
+    "s": "NBA",
+    "i": 1797901200000,
+    "d": 150,
+    "tv": [
+     "Sky Sport 1"
     ]
    },
    {
@@ -5198,6 +5183,16 @@
     ]
    },
    {
+    "t": "Supercoppa Italiana: Erice-Salerno",
+    "c": "Altri sport",
+    "s": "Pallamano femminile",
+    "i": 1797960600000,
+    "d": 150,
+    "tv": [
+     "Sky Sport Arena"
+    ]
+   },
+   {
     "t": "Coppa Italia: Finale",
     "c": "Altri sport",
     "s": "Pallanuoto maschile",
@@ -5220,6 +5215,16 @@
     ]
    },
    {
+    "t": "Supercoppa Italiana: Cassano M.-Siracusa",
+    "c": "Altri sport",
+    "s": "Pallamano maschile",
+    "i": 1797967800000,
+    "d": 150,
+    "tv": [
+     "Sky Sport Arena"
+    ]
+   },
+   {
     "t": "Eurocup: San Pablo Burgos-Derthona Tortona",
     "c": "Basket",
     "s": "Eurocup",
@@ -5236,7 +5241,8 @@
     "i": 1797967800000,
     "d": 150,
     "tv": [
-     "Sky Sport Basket"
+     "Sky Sport Basket",
+     "Sky Sport 1"
     ]
    },
    {
@@ -5260,6 +5266,16 @@
     ]
    },
    {
+    "t": "Eurolega: Dubai Basketball-Panathinaikos",
+    "c": "Basket",
+    "s": "Eurolega",
+    "i": 1798041600000,
+    "d": 150,
+    "tv": [
+     "Sky Sport Arena"
+    ]
+   },
+   {
     "t": "Coppa del Mondo – Madonna di Campiglio: Slalom M (1a manche): 1a manche",
     "c": "Altri sport",
     "s": "Sci alpino",
@@ -5269,6 +5285,16 @@
      "Eurosport",
      "HBO Max",
      "Rai Sport"
+    ]
+   },
+   {
+    "t": "Eurocup: Tofas-Napoli",
+    "c": "Basket",
+    "s": "Eurocup",
+    "i": 1798045200000,
+    "d": 150,
+    "tv": [
+     "Sky Sport 1"
     ]
    },
    {
@@ -5282,13 +5308,24 @@
     ]
    },
    {
+    "t": "Eurocup: Reyer Venezia-Maxima Roma",
+    "c": "Basket",
+    "s": "Eurocup",
+    "i": 1798052400000,
+    "d": 150,
+    "tv": [
+     "Sky Sport Arena"
+    ]
+   },
+   {
     "t": "Eurolega: Olimpia Milano-Paris",
     "c": "Basket",
     "s": "Eurolega",
     "i": 1798054200000,
     "d": 150,
     "tv": [
-     "Sky Sport Basket"
+     "Sky Sport Basket",
+     "Sky Sport 1"
     ]
    },
    {
