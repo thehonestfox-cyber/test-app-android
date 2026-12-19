@@ -3999,145 +3999,11 @@
    ]
   }
  ],
- "sky_at": 1797548400000,
+ "sky_at": 1797634800000,
  "sport": {
-  "aggiornato": "2026-12-18T23:00:13+01:00",
+  "aggiornato": "2026-12-19T00:26:37+01:00",
   "stato": "ok",
   "eventi": [
-   {
-    "t": "Qualificazioni Europei: Pallamano Qualificazioni Europei 2026 Femminile Semifinali 2",
-    "c": "Altri sport",
-    "s": "Pallamano femminile",
-    "i": 1797622200000,
-    "d": 150,
-    "tv": [
-     "Sky Sport Max"
-    ]
-   },
-   {
-    "t": "Bundesliga: Bayern Monaco-Werder Brema",
-    "c": "Calcio",
-    "s": "Bundesliga",
-    "i": 1797622200000,
-    "d": 150,
-    "tv": [
-     "Sky Sport Arena"
-    ]
-   },
-   {
-    "t": "Serie B: Verona vs Cremonese",
-    "c": "Calcio",
-    "s": "Serie B",
-    "i": 1797622200000,
-    "d": 150,
-    "tv": [
-     "LAB Channel",
-     "DAZN",
-     "DAZN Italia"
-    ]
-   },
-   {
-    "t": "Serie C: Grosseto vs Forlì",
-    "c": "Calcio",
-    "s": "Serie C",
-    "i": 1797622200000,
-    "d": 150,
-    "tv": [
-     "Sky Sport 254",
-     "SKY Go Italia",
-     "NOW TV"
-    ]
-   },
-   {
-    "t": "Serie C: Monopoli vs Picerno",
-    "c": "Calcio",
-    "s": "Serie C",
-    "i": 1797622200000,
-    "d": 150,
-    "tv": [
-     "Sky Sport 256",
-     "SKY Go Italia",
-     "NOW TV"
-    ]
-   },
-   {
-    "t": "Serie C: Sambenedettese vs Ostia Mare Lidocalcio",
-    "c": "Calcio",
-    "s": "Serie C",
-    "i": 1797622200000,
-    "d": 150,
-    "tv": [
-     "Sky Sport 253",
-     "Sky Sport Mix",
-     "SKY Go Italia",
-     "NOW TV"
-    ]
-   },
-   {
-    "t": "Serie C: Scafatese vs Savoia",
-    "c": "Calcio",
-    "s": "Serie C",
-    "i": 1797622200000,
-    "d": 150,
-    "tv": [
-     "RAI Sport 1",
-     "Sky Sport 255",
-     "Rai Sport",
-     "SKY Go Italia",
-     "RaiPlay",
-     "NOW TV"
-    ]
-   },
-   {
-    "t": "Serie C: Team Altamura vs Salernitana",
-    "c": "Calcio",
-    "s": "Serie C",
-    "i": 1797622200000,
-    "d": 150,
-    "tv": [
-     "Sky Sport 252",
-     "Sky Sport 1",
-     "SKY Go Italia",
-     "NOW TV"
-    ]
-   },
-   {
-    "t": "Eurolega: Barcellona-Virtus Bologna",
-    "c": "Basket",
-    "s": "Eurolega",
-    "i": 1797623100000,
-    "d": 150,
-    "tv": [
-     "Sky Sport Basket"
-    ]
-   },
-   {
-    "t": "Serie A: Lecce vs Internazionale",
-    "c": "Calcio",
-    "s": "Serie A",
-    "i": 1797623100000,
-    "d": 150,
-    "tv": [
-     "DAZN",
-     "DAZN Italia",
-     "DAZN1"
-    ]
-   },
-   {
-    "t": "Serie A: Frosinone vs Lazio",
-    "c": "Calcio",
-    "s": "Serie A",
-    "i": 1797625800000,
-    "d": 150,
-    "tv": [
-     "Sky Sport 251",
-     "Sky Sport Calcio",
-     "DAZN",
-     "DAZN Italia",
-     "SKY Go Italia",
-     "NOW TV"
-    ]
-   },
    {
     "t": "Coppa del Mondo: Saint Moritz. Super G F",
     "c": "Altri sport",
@@ -4177,9 +4043,8 @@
     "i": 1797679800000,
     "d": 150,
     "tv": [
-     "Fox Soccer Plus",
-     "fuboTV",
-     "FOX One"
+     "LAB Channel",
+     "DAZN Italia"
     ]
    },
    {
@@ -4511,8 +4376,9 @@
     "i": 1797735600000,
     "d": 150,
     "tv": [
-     "LAB Channel",
-     "DAZN Italia"
+     "Fox Soccer Plus",
+     "fuboTV",
+     "FOX One"
     ]
    },
    {
@@ -4674,13 +4540,15 @@
     ]
    },
    {
-    "t": "Serie A: Torino-Cagliari",
+    "t": "Serie A: Torino vs Cagliari",
     "c": "Calcio",
     "s": "Serie A",
     "i": 1797775200000,
     "d": 150,
     "tv": [
-     "DAZN"
+     "DAZN",
+     "DAZN Italia",
+     "DAZN1"
     ]
    },
    {
@@ -5006,8 +4874,9 @@
     "i": 1797937200000,
     "d": 150,
     "tv": [
-     "LAB Channel",
-     "DAZN Italia"
+     "Fox Soccer Plus",
+     "fuboTV",
+     "FOX One"
     ]
    },
    {
@@ -5200,6 +5069,86 @@
     "tv": [
      "LAB Channel",
      "DAZN Italia"
+    ]
+   },
+   {
+    "t": "NBA: Minnesota Timberwolves-Oklahoma City Thunder",
+    "c": "Basket",
+    "s": "NBA",
+    "i": 1798160400000,
+    "d": 150,
+    "tv": [
+     "Sky Sport 1"
+    ]
+   },
+   {
+    "t": "NBA: Golden State Warriors-Denver Nuggets",
+    "c": "Basket",
+    "s": "NBA",
+    "i": 1798169400000,
+    "d": 150,
+    "tv": [
+     "Sky Sport 1"
+    ]
+   },
+   {
+    "t": "NBA: New York Knicks-San Antonio Spurs",
+    "c": "Basket",
+    "s": "NBA",
+    "i": 1798218000000,
+    "d": 150,
+    "tv": [
+     "Sky Sport 1"
+    ]
+   },
+   {
+    "t": "NBA: New York-San Antonio",
+    "c": "Basket",
+    "s": "NBA",
+    "i": 1798218000000,
+    "d": 150,
+    "tv": [
+     "Sky Sport Basket"
+    ]
+   },
+   {
+    "t": "NBA: Boston Celtics-Miami Heat",
+    "c": "Basket",
+    "s": "NBA",
+    "i": 1798227000000,
+    "d": 150,
+    "tv": [
+     "Sky Sport 1"
+    ]
+   },
+   {
+    "t": "NBA: Boston-Miami",
+    "c": "Basket",
+    "s": "NBA",
+    "i": 1798227000000,
+    "d": 150,
+    "tv": [
+     "Sky Sport Basket"
+    ]
+   },
+   {
+    "t": "NBA: L.A. Lakers-Philadelphia",
+    "c": "Basket",
+    "s": "NBA",
+    "i": 1798236000000,
+    "d": 150,
+    "tv": [
+     "Sky Sport Basket"
+    ]
+   },
+   {
+    "t": "NBA: L.A. Lakers-Philadelphia 76ers",
+    "c": "Basket",
+    "s": "NBA",
+    "i": 1798236000000,
+    "d": 150,
+    "tv": [
+     "Sky Sport 1"
     ]
    }
   ]
