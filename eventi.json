@@ -4041,82 +4041,11 @@
    ]
   }
  ],
- "sky_at": 1797634800000,
+ "sky_at": 1797721200000,
  "sport": {
-  "aggiornato": "2026-12-19T20:43:48+01:00",
+  "aggiornato": "2026-12-19T23:53:08+01:00",
   "stato": "ok",
   "eventi": [
-   {
-    "t": "Serie A: Milan vs Como",
-    "c": "Calcio",
-    "s": "Serie A",
-    "i": 1797699600000,
-    "d": 150,
-    "tv": [
-     "DAZN",
-     "DAZN Italia",
-     "DAZN1"
-    ]
-   },
-   {
-    "t": "Bundesliga: RB Lipsia-Borussia Dortmund",
-    "c": "Calcio",
-    "s": "Bundesliga",
-    "i": 1797701400000,
-    "d": 150,
-    "tv": [
-     "Sky Sport Arena"
-    ]
-   },
-   {
-    "t": "Premier League: Liverpool-Tottenham",
-    "c": "Calcio",
-    "s": "Premier League",
-    "i": 1797701400000,
-    "d": 150,
-    "tv": [
-     "Sky Sport 1"
-    ]
-   },
-   {
-    "t": "Serie B: Ascoli vs Modena",
-    "c": "Calcio",
-    "s": "Serie B",
-    "i": 1797705000000,
-    "d": 150,
-    "tv": [
-     "LAB Channel",
-     "DAZN",
-     "DAZN Italia"
-    ]
-   },
-   {
-    "t": "Serie A1: Brescia-Chieri",
-    "c": "Volley",
-    "s": "Serie A1 femminile",
-    "i": 1797708600000,
-    "d": 150,
-    "tv": [
-     "Rai Sport"
-    ]
-   },
-   {
-    "t": "Serie A: Roma vs Juventus",
-    "c": "Calcio",
-    "s": "Serie A",
-    "i": 1797709500000,
-    "d": 150,
-    "tv": [
-     "Sky Sport 251",
-     "Sky Sport Uno",
-     "Sky Sport Calcio",
-     "DAZN",
-     "Sky Sport 1",
-     "DAZN Italia",
-     "SKY Go Italia",
-     "NOW TV"
-    ]
-   },
    {
     "t": "Trofeo de Campeones de La Liga Profesional: Belgrano-River Plate",
     "c": "Calcio",
@@ -4205,33 +4134,43 @@
     ]
    },
    {
-    "t": "Serie C: Desenzano-Cittadella",
+    "t": "Serie C: Desenzano Calvina vs Cittadella",
     "c": "Calcio",
     "s": "Serie C",
     "i": 1797766200000,
     "d": 150,
     "tv": [
-     "Sky Sport Calcio"
+     "Sky Sport 258",
+     "Sky Sport Calcio",
+     "SKY Go Italia",
+     "NOW TV"
     ]
    },
    {
-    "t": "Serie C: Dolomiti Bellunesi-Pergolettese",
+    "t": "Serie C: Dolomiti Bellunesi vs Pergolettese",
     "c": "Calcio",
     "s": "Serie C",
     "i": 1797766200000,
     "d": 150,
     "tv": [
-     "Sky Sport Arena"
+     "Sky Sport 259",
+     "Sky Sport Arena",
+     "SKY Go Italia",
+     "NOW TV"
     ]
    },
    {
-    "t": "Serie C: Inter U23-Casarano",
+    "t": "Serie C: Inter II vs Casarano",
     "c": "Calcio",
     "s": "Serie C",
     "i": 1797766200000,
     "d": 150,
     "tv": [
-     "Sky Sport 1"
+     "Sky Sport 257",
+     "Sky Sport Uno",
+     "Sky Sport 1",
+     "SKY Go Italia",
+     "NOW TV"
     ]
    },
    {
@@ -4257,13 +4196,29 @@
     ]
    },
    {
-    "t": "Serie C: Catania-Foggia",
+    "t": "Serie C: Catania vs Foggia",
     "c": "Calcio",
     "s": "Serie C",
     "i": 1797773400000,
     "d": 150,
     "tv": [
-     "Sky Sport 1"
+     "Sky Sport 251",
+     "Sky Sport Uno",
+     "Sky Sport 1",
+     "SKY Go Italia",
+     "NOW TV"
+    ]
+   },
+   {
+    "t": "Serie C: Folgore Caratese vs Ospitaletto",
+    "c": "Calcio",
+    "s": "Serie C",
+    "i": 1797773400000,
+    "d": 150,
+    "tv": [
+     "Sky Sport 256",
+     "SKY Go Italia",
+     "NOW TV"
     ]
    },
    {
@@ -4406,15 +4361,18 @@
     ]
    },
    {
-    "t": "Serie A: Genoa-Udinese",
+    "t": "Serie A: Genoa vs Udinese",
     "c": "Calcio",
     "s": "Serie A",
     "i": 1797786000000,
     "d": 150,
     "tv": [
-     "Sky",
+     "Sky Sport 251",
+     "Sky Sport Calcio",
      "DAZN",
-     "Sky Sport Calcio"
+     "DAZN Italia",
+     "SKY Go Italia",
+     "NOW TV"
     ]
    },
    {
@@ -4470,13 +4428,15 @@
     ]
    },
    {
-    "t": "Serie A: Atalanta-Napoli",
+    "t": "Serie A: Atalanta vs Napoli",
     "c": "Calcio",
     "s": "Serie A",
     "i": 1797795900000,
     "d": 150,
     "tv": [
-     "DAZN"
+     "DAZN",
+     "DAZN Italia",
+     "DAZN1"
     ]
    },
    {
@@ -4646,8 +4606,9 @@
     "i": 1797937200000,
     "d": 150,
     "tv": [
-     "LAB Channel",
-     "DAZN Italia"
+     "Fox Soccer Plus",
+     "fuboTV",
+     "FOX One"
     ]
    },
    {
@@ -4843,6 +4804,17 @@
     ]
    },
    {
+    "t": "Serie B: Benevento vs Pisa",
+    "c": "Calcio",
+    "s": "Serie B",
+    "i": 1798106400000,
+    "d": 150,
+    "tv": [
+     "LAB Channel",
+     "DAZN Italia"
+    ]
+   },
+   {
     "t": "NBA: Minnesota Timberwolves-Oklahoma City Thunder",
     "c": "Basket",
     "s": "NBA",
@@ -4927,6 +4899,28 @@
     "c": "Calcio",
     "s": "Serie B",
     "i": 1798301700000,
+    "d": 150,
+    "tv": [
+     "LAB Channel",
+     "DAZN Italia"
+    ]
+   },
+   {
+    "t": "Serie B: Modena vs Palermo",
+    "c": "Calcio",
+    "s": "Serie B",
+    "i": 1798371000000,
+    "d": 150,
+    "tv": [
+     "LAB Channel",
+     "DAZN Italia"
+    ]
+   },
+   {
+    "t": "Serie B: Arezzo vs Vicenza",
+    "c": "Calcio",
+    "s": "Serie B",
+    "i": 1798380000000,
     "d": 150,
     "tv": [
      "LAB Channel",
