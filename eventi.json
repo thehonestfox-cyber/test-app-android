@@ -2083,8 +2083,32 @@
    },
    {
     "r": 22,
+    "h": "Arzignano V.",
+    "a": "Ospitaletto F.",
+    "s": 1800106200000
+   },
+   {
+    "r": 22,
+    "h": "Atalanta Under 23",
+    "a": "Livorno",
+    "s": 1800106200000
+   },
+   {
+    "r": 22,
     "h": "Casarano",
     "a": "Bari",
+    "s": 1800106200000
+   },
+   {
+    "r": 22,
+    "h": "Ostiamare",
+    "a": "Vis Pesaro",
+    "s": 1800106200000
+   },
+   {
+    "r": 22,
+    "h": "Pergolettese",
+    "a": "Juventus Next Gen",
     "s": 1800106200000
    },
    {
@@ -2098,6 +2122,18 @@
     "h": "Barletta",
     "a": "Crotone",
     "s": 1800117000000
+   },
+   {
+    "r": 22,
+    "h": "Sorrento",
+    "a": "Giugliano",
+    "s": 1800117000000
+   },
+   {
+    "r": 22,
+    "h": "Inter Under 23",
+    "a": "Picerno",
+    "s": 1800185400000
    }
   ],
   "ES": [
@@ -4001,238 +4037,9 @@
  ],
  "sky_at": 1797634800000,
  "sport": {
-  "aggiornato": "2026-12-19T11:35:51+01:00",
+  "aggiornato": "2026-12-19T18:07:19+01:00",
   "stato": "ok",
   "eventi": [
-   {
-    "t": "Coppa del Mondo: Saint Moritz. Super G F",
-    "c": "Altri sport",
-    "s": "Sci alpino",
-    "i": 1797672600000,
-    "d": 150,
-    "tv": [
-     "Eurosport",
-     "Rai 2"
-    ]
-   },
-   {
-    "t": "Primavera 1: Empoli-Genoa",
-    "c": "Calcio",
-    "s": "Primavera 1",
-    "i": 1797674400000,
-    "d": 150,
-    "tv": [
-     "Sportitalia"
-    ]
-   },
-   {
-    "t": "Coppa del Mondo: Val Gardena. Discesa Libera M",
-    "c": "Altri sport",
-    "s": "Sci alpino",
-    "i": 1797678000000,
-    "d": 150,
-    "tv": [
-     "Eurosport",
-     "Rai 2"
-    ]
-   },
-   {
-    "t": "Serie B: Verona vs Cremonese",
-    "c": "Calcio",
-    "s": "Serie B",
-    "i": 1797679800000,
-    "d": 150,
-    "tv": [
-     "LAB Channel",
-     "DAZN Italia"
-    ]
-   },
-   {
-    "t": "Bundesliga 2: FC St. Pauli-Hertha BSC",
-    "c": "Calcio",
-    "s": "Bundesliga 2",
-    "i": 1797681600000,
-    "d": 150,
-    "tv": [
-     "Sky Sport Mix"
-    ]
-   },
-   {
-    "t": "Primavera 1: Inter-Milan",
-    "c": "Calcio",
-    "s": "Primavera 1",
-    "i": 1797681600000,
-    "d": 150,
-    "tv": [
-     "Sportitalia"
-    ]
-   },
-   {
-    "t": "Premier League: Brentford-Newcastle",
-    "c": "Calcio",
-    "s": "Premier League",
-    "i": 1797683400000,
-    "d": 150,
-    "tv": [
-     "Sky Sport 1"
-    ]
-   },
-   {
-    "t": "United Rugby Championship: Zebre-Benetton Rugby",
-    "c": "Altri sport",
-    "s": "Rugby",
-    "i": 1797687000000,
-    "d": 150,
-    "tv": [
-     "Sky Sport Arena"
-    ]
-   },
-   {
-    "t": "Serie C: Alcione vs Juventus II",
-    "c": "Calcio",
-    "s": "Serie C",
-    "i": 1797687000000,
-    "d": 150,
-    "tv": [
-     "Sky Sport 254",
-     "SKY Go Italia",
-     "NOW TV"
-    ]
-   },
-   {
-    "t": "Serie C: Cosenza vs Barletta",
-    "c": "Calcio",
-    "s": "Serie C",
-    "i": 1797687000000,
-    "d": 150,
-    "tv": [
-     "Sky Sport 255",
-     "SKY Go Italia",
-     "NOW TV"
-    ]
-   },
-   {
-    "t": "Serie C: Pianese vs Spezia",
-    "c": "Calcio",
-    "s": "Serie C",
-    "i": 1797687000000,
-    "d": 150,
-    "tv": [
-     "Sky Sport 252",
-     "SKY Go Italia",
-     "NOW TV"
-    ]
-   },
-   {
-    "t": "Serie C: Sassari Torres vs Vis Pesaro",
-    "c": "Calcio",
-    "s": "Serie C",
-    "i": 1797687000000,
-    "d": 150,
-    "tv": [
-     "Sky Sport 256",
-     "SKY Go Italia",
-     "NOW TV"
-    ]
-   },
-   {
-    "t": "Serie C: Sorrento vs Potenza Calcio",
-    "c": "Calcio",
-    "s": "Serie C",
-    "i": 1797687000000,
-    "d": 150,
-    "tv": [
-     "Sky Sport 251",
-     "Sky Sport Calcio",
-     "SKY Go Italia",
-     "NOW TV"
-    ]
-   },
-   {
-    "t": "Primavera 1: Bologna-Cesena",
-    "c": "Calcio",
-    "s": "Primavera 1",
-    "i": 1797688800000,
-    "d": 150,
-    "tv": [
-     "Sportitalia"
-    ]
-   },
-   {
-    "t": "Serie A: Sassuolo vs Parma",
-    "c": "Calcio",
-    "s": "Serie A",
-    "i": 1797688800000,
-    "d": 150,
-    "tv": [
-     "Paramount+",
-     "Peacock",
-     "ESPN2 Mexico",
-     "Disney+ Premium Caribbean",
-     "DAZN",
-     "DAZN Canada"
-    ]
-   },
-   {
-    "t": "Serie B: Benevento vs Pisa",
-    "c": "Calcio",
-    "s": "Serie B",
-    "i": 1797688800000,
-    "d": 150,
-    "tv": [
-     "LAB Channel",
-     "DAZN",
-     "DAZN Italia"
-    ]
-   },
-   {
-    "t": "Serie B: Calcio Padova vs Cesena",
-    "c": "Calcio",
-    "s": "Serie B",
-    "i": 1797688800000,
-    "d": 150,
-    "tv": [
-     "LAB Channel",
-     "DAZN",
-     "DAZN Italia"
-    ]
-   },
-   {
-    "t": "Serie B: Carrarese vs Avellino",
-    "c": "Calcio",
-    "s": "Serie B",
-    "i": 1797688800000,
-    "d": 150,
-    "tv": [
-     "LAB Channel",
-     "DAZN",
-     "DAZN Italia"
-    ]
-   },
-   {
-    "t": "Serie B: Juve Stabia vs Mantova",
-    "c": "Calcio",
-    "s": "Serie B",
-    "i": 1797688800000,
-    "d": 150,
-    "tv": [
-     "LAB Channel",
-     "DAZN",
-     "DAZN Italia"
-    ]
-   },
-   {
-    "t": "Serie B: Vicenza vs Südtirol",
-    "c": "Calcio",
-    "s": "Serie B",
-    "i": 1797688800000,
-    "d": 150,
-    "tv": [
-     "LAB Channel",
-     "DAZN",
-     "DAZN Italia"
-    ]
-   },
    {
     "t": "Bundesliga: Bayer Leverkusen-Eintracht Francoforte",
     "c": "Calcio",
@@ -4264,33 +4071,77 @@
     ]
    },
    {
-    "t": "Serie B: Empoli-Sampdoria",
+    "t": "Serie B: Empoli vs Sampdoria",
     "c": "Calcio",
     "s": "Serie B",
     "i": 1797696900000,
     "d": 150,
     "tv": [
-     "DAZN"
+     "LAB Channel",
+     "DAZN",
+     "DAZN Italia"
     ]
    },
    {
-    "t": "Serie C: Audace Cerignola-Bari",
+    "t": "Serie C: Audace Cerignola vs Bari 1908",
     "c": "Calcio",
     "s": "Serie C",
     "i": 1797697800000,
     "d": 150,
     "tv": [
-     "Sky Sport Calcio"
+     "Sky Sport 251",
+     "Sky Sport Calcio",
+     "SKY Go Italia",
+     "NOW TV"
     ]
    },
    {
-    "t": "Serie C: Pescara-Latina",
+    "t": "Serie C: Campobasso vs Reggiana",
     "c": "Calcio",
     "s": "Serie C",
     "i": 1797697800000,
     "d": 150,
     "tv": [
-     "Sky Sport Mix"
+     "Sky Sport 253",
+     "SKY Go Italia",
+     "NOW TV"
+    ]
+   },
+   {
+    "t": "Serie C: Casertana vs Crotone",
+    "c": "Calcio",
+    "s": "Serie C",
+    "i": 1797697800000,
+    "d": 150,
+    "tv": [
+     "Sky Sport 255",
+     "SKY Go Italia",
+     "NOW TV"
+    ]
+   },
+   {
+    "t": "Serie C: Livorno vs Gubbio",
+    "c": "Calcio",
+    "s": "Serie C",
+    "i": 1797697800000,
+    "d": 150,
+    "tv": [
+     "Sky Sport 254",
+     "SKY Go Italia",
+     "NOW TV"
+    ]
+   },
+   {
+    "t": "Serie C: Pescara vs Latina",
+    "c": "Calcio",
+    "s": "Serie C",
+    "i": 1797697800000,
+    "d": 150,
+    "tv": [
+     "Sky Sport 252",
+     "Sky Sport Mix",
+     "SKY Go Italia",
+     "NOW TV"
     ]
    },
    {
@@ -4300,12 +4151,9 @@
     "i": 1797699600000,
     "d": 150,
     "tv": [
-     "Paramount+",
-     "fuboTV",
-     "Peacock",
-     "Telemundo Deportes En Vivo",
-     "UNIVERSO",
-     "DAZN"
+     "DAZN",
+     "DAZN Italia",
+     "DAZN1"
     ]
    },
    {
@@ -4329,13 +4177,15 @@
     ]
    },
    {
-    "t": "Serie B: Ascoli-Modena",
+    "t": "Serie B: Ascoli vs Modena",
     "c": "Calcio",
     "s": "Serie B",
     "i": 1797705000000,
     "d": 150,
     "tv": [
-     "DAZN"
+     "LAB Channel",
+     "DAZN",
+     "DAZN Italia"
     ]
    },
    {
@@ -4355,14 +4205,14 @@
     "i": 1797709500000,
     "d": 150,
     "tv": [
-     "Paramount+",
-     "fuboTV",
-     "Peacock",
-     "Telemundo",
-     "Telemundo Deportes En Vivo",
-     "DAZN",
+     "Sky Sport 251",
+     "Sky Sport Uno",
      "Sky Sport Calcio",
-     "Sky Sport 1"
+     "DAZN",
+     "Sky Sport 1",
+     "DAZN Italia",
+     "SKY Go Italia",
+     "NOW TV"
     ]
    },
    {
@@ -4447,12 +4297,9 @@
     "i": 1797766200000,
     "d": 150,
     "tv": [
-     "Paramount+",
-     "fuboTV",
-     "Peacock",
-     "Telemundo Deportes En Vivo",
-     "UNIVERSO",
-     "DAZN"
+     "DAZN",
+     "DAZN Italia",
+     "DAZN1"
     ]
    },
    {
@@ -4554,32 +4401,33 @@
     "i": 1797775200000,
     "d": 150,
     "tv": [
-     "Paramount+",
-     "Peacock",
-     "ESPN Mexico",
-     "Disney+ Premium Caribbean",
      "DAZN",
-     "DAZN Canada"
+     "DAZN Italia",
+     "DAZN1"
     ]
    },
    {
-    "t": "Serie A: Venezia-Monza",
+    "t": "Serie A: Venezia vs Monza",
     "c": "Calcio",
     "s": "Serie A",
     "i": 1797775200000,
     "d": 150,
     "tv": [
-     "DAZN"
+     "DAZN",
+     "DAZN Italia",
+     "DAZN2"
     ]
    },
    {
-    "t": "Serie B: Catanzaro-Arezzo",
+    "t": "Serie B: Catanzaro vs Arezzo",
     "c": "Calcio",
     "s": "Serie B",
     "i": 1797775200000,
     "d": 150,
     "tv": [
-     "DAZN"
+     "LAB Channel",
+     "DAZN",
+     "DAZN Italia"
     ]
    },
    {
@@ -4601,6 +4449,18 @@
     "tv": [
      "Sky Sport Basket",
      "Cielo"
+    ]
+   },
+   {
+    "t": "Serie B: Palermo vs Virtus Entella",
+    "c": "Calcio",
+    "s": "Serie B",
+    "i": 1797783300000,
+    "d": 150,
+    "tv": [
+     "LAB Channel",
+     "DAZN",
+     "DAZN Italia"
     ]
    },
    {
@@ -4747,7 +4607,6 @@
     "d": 150,
     "tv": [
      "LAB Channel",
-     "DAZN",
      "DAZN Italia"
     ]
    },
@@ -5077,9 +4936,8 @@
     "i": 1798099200000,
     "d": 150,
     "tv": [
-     "Fox Soccer Plus",
-     "fuboTV",
-     "FOX One"
+     "LAB Channel",
+     "DAZN Italia"
     ]
    },
    {
@@ -5160,6 +5018,17 @@
     "d": 150,
     "tv": [
      "Sky Sport 1"
+    ]
+   },
+   {
+    "t": "Serie B: Avellino vs Juve Stabia",
+    "c": "Calcio",
+    "s": "Serie B",
+    "i": 1798301700000,
+    "d": 150,
+    "tv": [
+     "LAB Channel",
+     "DAZN Italia"
     ]
    }
   ]
