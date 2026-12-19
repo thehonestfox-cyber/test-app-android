@@ -4001,7 +4001,7 @@
  ],
  "sky_at": 1797634800000,
  "sport": {
-  "aggiornato": "2026-12-19T05:12:01+01:00",
+  "aggiornato": "2026-12-19T11:35:51+01:00",
   "stato": "ok",
   "eventi": [
    {
@@ -4165,9 +4165,12 @@
     "i": 1797688800000,
     "d": 150,
     "tv": [
+     "Paramount+",
+     "Peacock",
+     "ESPN2 Mexico",
+     "Disney+ Premium Caribbean",
      "DAZN",
-     "DAZN Italia",
-     "DAZN1"
+     "DAZN Canada"
     ]
    },
    {
@@ -4297,9 +4300,12 @@
     "i": 1797699600000,
     "d": 150,
     "tv": [
-     "DAZN",
-     "DAZN Italia",
-     "DAZN1"
+     "Paramount+",
+     "fuboTV",
+     "Peacock",
+     "Telemundo Deportes En Vivo",
+     "UNIVERSO",
+     "DAZN"
     ]
    },
    {
@@ -4349,14 +4355,14 @@
     "i": 1797709500000,
     "d": 150,
     "tv": [
-     "Sky Sport 251",
-     "Sky Sport Uno",
-     "Sky Sport Calcio",
+     "Paramount+",
+     "fuboTV",
+     "Peacock",
+     "Telemundo",
+     "Telemundo Deportes En Vivo",
      "DAZN",
-     "Sky Sport 1",
-     "DAZN Italia",
-     "SKY Go Italia",
-     "NOW TV"
+     "Sky Sport Calcio",
+     "Sky Sport 1"
     ]
    },
    {
@@ -4441,9 +4447,12 @@
     "i": 1797766200000,
     "d": 150,
     "tv": [
-     "DAZN",
-     "DAZN Italia",
-     "DAZN1"
+     "Paramount+",
+     "fuboTV",
+     "Peacock",
+     "Telemundo Deportes En Vivo",
+     "UNIVERSO",
+     "DAZN"
     ]
    },
    {
@@ -4545,9 +4554,12 @@
     "i": 1797775200000,
     "d": 150,
     "tv": [
+     "Paramount+",
+     "Peacock",
+     "ESPN Mexico",
+     "Disney+ Premium Caribbean",
      "DAZN",
-     "DAZN Italia",
-     "DAZN1"
+     "DAZN Canada"
     ]
    },
    {
@@ -4712,9 +4724,8 @@
     "i": 1797796800000,
     "d": 150,
     "tv": [
-     "Fox Soccer Plus",
-     "fuboTV",
-     "FOX One"
+     "LAB Channel",
+     "DAZN Italia"
     ]
    },
    {
@@ -5066,8 +5077,9 @@
     "i": 1798099200000,
     "d": 150,
     "tv": [
-     "LAB Channel",
-     "DAZN Italia"
+     "Fox Soccer Plus",
+     "fuboTV",
+     "FOX One"
     ]
    },
    {
