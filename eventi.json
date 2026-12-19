@@ -2,18 +2,6 @@
  "fixtures": {
   "A": [
    {
-    "r": 15,
-    "h": "Atalanta",
-    "a": "Genoa",
-    "s": 1797269400000
-   },
-   {
-    "r": 15,
-    "h": "Juventus",
-    "a": "Monza",
-    "s": 1797277500000
-   },
-   {
     "r": 16,
     "h": "Frosinone",
     "a": "Lazio",
@@ -1518,18 +1506,6 @@
   ],
   "C": [
    {
-    "r": 18,
-    "h": "Barletta",
-    "a": "Sorrento",
-    "s": 1797276600000
-   },
-   {
-    "r": 18,
-    "h": "Latina",
-    "a": "Livorno",
-    "s": 1797277500000
-   },
-   {
     "r": 19,
     "h": "Altamura",
     "a": "Salernitana",
@@ -2125,6 +2101,18 @@
    },
    {
     "r": 22,
+    "h": "Pineto",
+    "a": "Perugia",
+    "s": 1800117000000
+   },
+   {
+    "r": 22,
+    "h": "Ravenna",
+    "a": "Pescara",
+    "s": 1800117000000
+   },
+   {
+    "r": 22,
     "h": "Sorrento",
     "a": "Giugliano",
     "s": 1800117000000
@@ -2134,15 +2122,33 @@
     "h": "Inter Under 23",
     "a": "Picerno",
     "s": 1800185400000
+   },
+   {
+    "r": 22,
+    "h": "Cavese",
+    "a": "Salernitana",
+    "s": 1800192600000
+   },
+   {
+    "r": 22,
+    "h": "Gubbio",
+    "a": "Campobasso",
+    "s": 1800192600000
+   },
+   {
+    "r": 22,
+    "h": "Torres",
+    "a": "Grosseto",
+    "s": 1800192600000
+   },
+   {
+    "r": 22,
+    "h": "Savoia",
+    "a": "Altamura",
+    "s": 1800203400000
    }
   ],
   "ES": [
-   {
-    "r": 16,
-    "h": "Espanyol",
-    "a": "Celta Vigo",
-    "s": 1797278400000
-   },
    {
     "r": 17,
     "h": "Siviglia",
@@ -4037,113 +4043,9 @@
  ],
  "sky_at": 1797634800000,
  "sport": {
-  "aggiornato": "2026-12-19T18:07:19+01:00",
+  "aggiornato": "2026-12-19T20:43:48+01:00",
   "stato": "ok",
   "eventi": [
-   {
-    "t": "Bundesliga: Bayer Leverkusen-Eintracht Francoforte",
-    "c": "Calcio",
-    "s": "Bundesliga",
-    "i": 1797690600000,
-    "d": 150,
-    "tv": [
-     "Sky Sport Mix"
-    ]
-   },
-   {
-    "t": "Premier League: Bournemouth-Coventry City",
-    "c": "Calcio",
-    "s": "Premier League",
-    "i": 1797692400000,
-    "d": 150,
-    "tv": [
-     "Sky Sport Max"
-    ]
-   },
-   {
-    "t": "Premier League: Manchester City-Hull City",
-    "c": "Calcio",
-    "s": "Premier League",
-    "i": 1797692400000,
-    "d": 150,
-    "tv": [
-     "Sky Sport 1"
-    ]
-   },
-   {
-    "t": "Serie B: Empoli vs Sampdoria",
-    "c": "Calcio",
-    "s": "Serie B",
-    "i": 1797696900000,
-    "d": 150,
-    "tv": [
-     "LAB Channel",
-     "DAZN",
-     "DAZN Italia"
-    ]
-   },
-   {
-    "t": "Serie C: Audace Cerignola vs Bari 1908",
-    "c": "Calcio",
-    "s": "Serie C",
-    "i": 1797697800000,
-    "d": 150,
-    "tv": [
-     "Sky Sport 251",
-     "Sky Sport Calcio",
-     "SKY Go Italia",
-     "NOW TV"
-    ]
-   },
-   {
-    "t": "Serie C: Campobasso vs Reggiana",
-    "c": "Calcio",
-    "s": "Serie C",
-    "i": 1797697800000,
-    "d": 150,
-    "tv": [
-     "Sky Sport 253",
-     "SKY Go Italia",
-     "NOW TV"
-    ]
-   },
-   {
-    "t": "Serie C: Casertana vs Crotone",
-    "c": "Calcio",
-    "s": "Serie C",
-    "i": 1797697800000,
-    "d": 150,
-    "tv": [
-     "Sky Sport 255",
-     "SKY Go Italia",
-     "NOW TV"
-    ]
-   },
-   {
-    "t": "Serie C: Livorno vs Gubbio",
-    "c": "Calcio",
-    "s": "Serie C",
-    "i": 1797697800000,
-    "d": 150,
-    "tv": [
-     "Sky Sport 254",
-     "SKY Go Italia",
-     "NOW TV"
-    ]
-   },
-   {
-    "t": "Serie C: Pescara vs Latina",
-    "c": "Calcio",
-    "s": "Serie C",
-    "i": 1797697800000,
-    "d": 150,
-    "tv": [
-     "Sky Sport 252",
-     "Sky Sport Mix",
-     "SKY Go Italia",
-     "NOW TV"
-    ]
-   },
    {
     "t": "Serie A: Milan vs Como",
     "c": "Calcio",
