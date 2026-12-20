@@ -3,10 +3,10 @@
     <color name="echo_settings_surface">#191A21</color>
     <color name="echo_settings_row">#282932</color>
     <color name="echo_settings_text">#DFDFEA</color>
-    <color name="echo_settings_tonal">#BDC5DB</color>
-    <color name="echo_settings_on_tonal">#283042</color>
-    <color name="echo_settings_accent">#DFBEDD</color>
-    <color name="echo_settings_on_accent">#362038</color>
+    <color name="echo_settings_tonal">@color/pez_switch_track</color>
+    <color name="echo_settings_on_tonal">@color/pez_switch_thumb</color>
+    <color name="echo_settings_accent">@color/pez_switch_track</color>
+    <color name="echo_settings_on_accent">@color/pez_switch_thumb</color>
 
     <color name="echo_events_panel">#0D0E13</color>
     <color name="echo_events_text">#CECED9</color>

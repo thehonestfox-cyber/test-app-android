@@ -1,7 +1,6 @@
 package it.pez8
 
 import java.text.Normalizer
-import java.time.ZoneId
 import org.json.JSONArray
 
 /** Una partita presa dai siti ufficiali delle leghe. [start] = inizio in millisecondi; [round] = giornata (0 = non nota). */
@@ -15,8 +14,6 @@ data class SkyMatch(val teams: String, val channels: List<String>)
  * l'app scarica eventi.json (vedi [LiveFixtures]). Qui restano solo i nomi e la scelta della giornata in corso.
  */
 object FixtureParsers {
-    val ROME: ZoneId = ZoneId.of("Europe/Rome")
-
     /** Dopo questo tempo dall'inizio una partita si considera finita. */
     const val FINISH_MS = 3 * 3_600_000L
 

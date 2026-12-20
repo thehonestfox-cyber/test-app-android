@@ -44,7 +44,6 @@ object XtreamHls {
         val user = m.groupValues[3]
         val pass = m.groupValues[4]
         val id = m.groupValues[5]
-        val ext = m.groupValues[6]
         if (user.lowercase() in nonLiveSegs || pass.lowercase() in nonLiveSegs) return url
         // Se non c'è "/live/", converti solo quando la base è l'host radice e l'ID è numerico
         // (evita di riscrivere CDN normali come https://cdn.../content/ch01/master.m3u8!)

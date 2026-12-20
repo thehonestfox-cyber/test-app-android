@@ -168,18 +168,6 @@
         <item name="pezSettingsSurface">?attr/colorSurfaceContainerLowest</item>
     </style>
 
-    <!-- Giallo PEZ8 predefinito, anche sui dispositivi con colori dinamici. -->
-    <style name="PezDefaultYellow" parent="">
-        <item name="colorPrimary">@color/pez_default_primary</item>
-        <item name="colorOnPrimary">@color/pez_default_on_primary</item>
-        <item name="colorPrimaryContainer">@color/pez_switch_track</item>
-        <item name="colorOnPrimaryContainer">@color/pez_switch_thumb</item>
-        <item name="colorSecondary">@color/pez_default_primary</item>
-        <item name="colorOnSecondary">@color/pez_default_on_primary</item>
-        <item name="colorSecondaryContainer">@color/pez_switch_track</item>
-        <item name="colorOnSecondaryContainer">@color/pez_switch_thumb</item>
-    </style>
-
     <!-- Solo switch di base: i selettori Material mantengono spento/disabilitato neutri.
          Da acceso: primary = pista, onPrimary = cursore, primaryContainer = cursore premuto. -->
     <style name="PezHomeSwitch" parent="">

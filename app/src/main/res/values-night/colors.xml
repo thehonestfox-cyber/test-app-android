@@ -1,15 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Palette DAZN - tema scuro: sfondo nero, selezione grigio chiaro -->
-    <color name="pez_default_primary">#D8E100</color>
-    <color name="pez_default_on_primary">#2F3200</color>
     <color name="pez_switch_track">#737800</color>
     <color name="pez_background">#000000</color>
     <color name="pez_surface">#000000</color>
     <color name="pez_toolbar">#0C161C</color>            <!-- barra del titolo (grigio scuro DAZN) -->
     <color name="pez_card_menu">#1B262D</color>          <!-- card, menu e finestre -->
     <color name="pez_card_match">#0C161C</color>         <!-- card delle partite -->
-    <color name="pez_tile">#2A3640</color>               <!-- rettangoli della home (colore unico) -->
     <color name="pez_text">#FFFFFF</color>
     <color name="pez_text_secondary">#C4CBD0</color>
     <!-- SchemeContent dal seme app_color di Echo Expressive 854, per dispositivi senza colori dinamici. -->
@@ -31,7 +28,6 @@
     <color name="pez_outline_variant">#2A3640</color>
     <color name="pez_menu_sheet">#0D0E12</color>   <!-- sfondo della scheda del menu -->
     <color name="pez_menu_divider">#1AFFFFFF</color> <!-- linea AppBarOutline di Echo Expressive -->
-    <color name="pez_settings_card">#0D0E13</color> <!-- contenitore arrotondato impostazioni -->
 
     <color name="pez_custom_primary">@color/pez_custom_pearl</color>
     <color name="pez_custom_on_primary">@color/pez_custom_black</color>

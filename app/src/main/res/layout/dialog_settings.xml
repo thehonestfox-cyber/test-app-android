@@ -227,6 +227,23 @@
                     app:icon="@drawable/ic_person" />
             </com.google.android.material.button.MaterialButtonGroup>
 
+            <!-- Icona social come in Echo: per ora solo visiva, senza destinazione. -->
+            <com.google.android.material.button.MaterialButton
+                style="@style/Widget.Material3Expressive.Button.IconButton.Tonal"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center_horizontal"
+                android:layout_marginTop="12dp"
+                android:padding="4dp"
+                android:clickable="false"
+                android:longClickable="false"
+                android:focusable="false"
+                android:contentDescription="@string/github"
+                app:backgroundTint="@color/pez_switch_track"
+                app:icon="@drawable/ic_github"
+                app:iconTint="@color/pez_switch_thumb"
+                app:iconSize="32dp" />
+
             <TextView
                 android:id="@+id/menuVersion"
                 android:layout_width="match_parent"
