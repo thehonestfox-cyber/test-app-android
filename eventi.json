@@ -4043,19 +4043,9 @@
  ],
  "sky_at": 1797721200000,
  "sport": {
-  "aggiornato": "2026-12-19T23:53:08+01:00",
+  "aggiornato": "2026-12-20T02:49:29+01:00",
   "stato": "ok",
   "eventi": [
-   {
-    "t": "Trofeo de Campeones de La Liga Profesional: Belgrano-River Plate",
-    "c": "Calcio",
-    "s": "Trofeo de Campeones de La Liga Profesional",
-    "i": 1797719400000,
-    "d": 150,
-    "tv": [
-     "Sportitalia"
-    ]
-   },
    {
     "t": "Serie B: Benevento vs Pisa",
     "c": "Calcio",
@@ -4606,9 +4596,8 @@
     "i": 1797937200000,
     "d": 150,
     "tv": [
-     "Fox Soccer Plus",
-     "fuboTV",
-     "FOX One"
+     "LAB Channel",
+     "DAZN Italia"
     ]
    },
    {
@@ -4799,8 +4788,9 @@
     "i": 1798099200000,
     "d": 150,
     "tv": [
-     "LAB Channel",
-     "DAZN Italia"
+     "Fox Soccer Plus",
+     "fuboTV",
+     "FOX One"
     ]
    },
    {
@@ -4895,6 +4885,56 @@
     ]
    },
    {
+    "t": "NBA: Minnesota-Oklahoma City",
+    "c": "Basket",
+    "s": "NBA",
+    "i": 1798246800000,
+    "d": 150,
+    "tv": [
+     "Sky Sport Basket"
+    ]
+   },
+   {
+    "t": "NBA: Golden State Warriors-Denver Nuggets",
+    "c": "Basket",
+    "s": "NBA",
+    "i": 1798255800000,
+    "d": 150,
+    "tv": [
+     "Sky Sport Basket"
+    ]
+   },
+   {
+    "t": "Premier League: Aston Villa-Leeds United",
+    "c": "Calcio",
+    "s": "Premier League",
+    "i": 1798288200000,
+    "d": 150,
+    "tv": [
+     "Sky Sport Calcio"
+    ]
+   },
+   {
+    "t": "Premier League: Tottenham-Bournemouth",
+    "c": "Calcio",
+    "s": "Premier League",
+    "i": 1798297200000,
+    "d": 150,
+    "tv": [
+     "Sky Sport Calcio"
+    ]
+   },
+   {
+    "t": "Serie A1: Macerata-San Giovanni in Marignano",
+    "c": "Volley",
+    "s": "Serie A1 femminile",
+    "i": 1798297200000,
+    "d": 150,
+    "tv": [
+     "Rai Sport"
+    ]
+   },
+   {
     "t": "Serie B: Avellino vs Juve Stabia",
     "c": "Calcio",
     "s": "Serie B",
@@ -4902,7 +4942,50 @@
     "d": 150,
     "tv": [
      "LAB Channel",
+     "DAZN",
      "DAZN Italia"
+    ]
+   },
+   {
+    "t": "Premier League: Hull City-Liverpool",
+    "c": "Calcio",
+    "s": "Premier League",
+    "i": 1798306200000,
+    "d": 150,
+    "tv": [
+     "Sky Sport Calcio",
+     "Sky Sport 1"
+    ]
+   },
+   {
+    "t": "SuperLega: Civitanova-Verona",
+    "c": "Volley",
+    "s": "SuperLega",
+    "i": 1798306200000,
+    "d": 150,
+    "tv": [
+     "Rai Sport"
+    ]
+   },
+   {
+    "t": "Serie A: Virtus Bologna-Derthona Tortona",
+    "c": "Basket",
+    "s": "Serie A",
+    "i": 1798311600000,
+    "d": 150,
+    "tv": [
+     "Sky Sport Basket"
+    ]
+   },
+   {
+    "t": "Premier League: Newcastle-Manchester City",
+    "c": "Calcio",
+    "s": "Premier League",
+    "i": 1798315200000,
+    "d": 150,
+    "tv": [
+     "Sky Sport Calcio",
+     "Sky Sport 1"
     ]
    },
    {
