@@ -2173,6 +2173,12 @@
    },
    {
     "r": 22,
+    "h": "Spezia",
+    "a": "Sambenedettese",
+    "s": 1800192600000
+   },
+   {
+    "r": 22,
     "h": "Torres",
     "a": "Grosseto",
     "s": 1800192600000
@@ -2197,9 +2203,27 @@
    },
    {
     "r": 22,
+    "h": "Folgore Caratese",
+    "a": "Pro Vercelli",
+    "s": 1800203400000
+   },
+   {
+    "r": 22,
+    "h": "Lecco",
+    "a": "Trento",
+    "s": 1800203400000
+   },
+   {
+    "r": 22,
     "h": "Savoia",
     "a": "Altamura",
     "s": 1800203400000
+   },
+   {
+    "r": 22,
+    "h": "Monopoli",
+    "a": "Potenza",
+    "s": 1800301500000
    }
   ],
   "ES": [
@@ -4097,42 +4121,9 @@
  ],
  "sky_at": 1797721200000,
  "sport": {
-  "aggiornato": "2026-12-20T18:24:24+01:00",
+  "aggiornato": "2026-12-20T20:08:41+01:00",
   "stato": "ok",
   "eventi": [
-   {
-    "t": "Bundesliga: SC Friburgo-VfB Stoccarda",
-    "c": "Calcio",
-    "s": "Bundesliga",
-    "i": 1797777000000,
-    "d": 150,
-    "tv": [
-     "Sky Sport Mix"
-    ]
-   },
-   {
-    "t": "Serie A: Reyer Venezia-Olimpia Milano",
-    "c": "Basket",
-    "s": "Serie A",
-    "i": 1797778800000,
-    "d": 150,
-    "tv": [
-     "Sky Sport Basket",
-     "Cielo"
-    ]
-   },
-   {
-    "t": "Serie B: Palermo vs Virtus Entella",
-    "c": "Calcio",
-    "s": "Serie B",
-    "i": 1797783300000,
-    "d": 150,
-    "tv": [
-     "LAB Channel",
-     "DAZN",
-     "DAZN Italia"
-    ]
-   },
    {
     "t": "Premier League: Arsenal-Manchester United",
     "c": "Calcio",
@@ -4174,18 +4165,15 @@
     ]
    },
    {
-    "t": "Serie A: Genoa vs Udinese",
+    "t": "Serie A: Genoa-Udinese",
     "c": "Calcio",
     "s": "Serie A",
     "i": 1797786000000,
     "d": 150,
     "tv": [
-     "Sky Sport 251",
-     "Sky Sport Calcio",
+     "Sky",
      "DAZN",
-     "DAZN Italia",
-     "SKY Go Italia",
-     "NOW TV"
+     "Sky Sport Calcio"
     ]
    },
    {
@@ -4282,6 +4270,7 @@
     "d": 150,
     "tv": [
      "LAB Channel",
+     "DAZN",
      "DAZN Italia"
     ]
    },
@@ -4397,9 +4386,8 @@
     "i": 1797922800000,
     "d": 150,
     "tv": [
-     "Fox Soccer Plus",
-     "fuboTV",
-     "FOX One"
+     "LAB Channel",
+     "DAZN Italia"
     ]
    },
    {
@@ -4628,6 +4616,17 @@
     ]
    },
    {
+    "t": "Serie B: Verona vs Cremonese",
+    "c": "Calcio",
+    "s": "Serie B",
+    "i": 1798113600000,
+    "d": 150,
+    "tv": [
+     "LAB Channel",
+     "DAZN Italia"
+    ]
+   },
+   {
     "t": "NBA: Minnesota Timberwolves-Oklahoma City Thunder",
     "c": "Basket",
     "s": "NBA",
@@ -4824,6 +4823,28 @@
    },
    {
     "t": "Serie B: Arezzo vs Vicenza",
+    "c": "Calcio",
+    "s": "Serie B",
+    "i": 1798380000000,
+    "d": 150,
+    "tv": [
+     "LAB Channel",
+     "DAZN Italia"
+    ]
+   },
+   {
+    "t": "Serie B: Catanzaro vs Empoli",
+    "c": "Calcio",
+    "s": "Serie B",
+    "i": 1798380000000,
+    "d": 150,
+    "tv": [
+     "LAB Channel",
+     "DAZN Italia"
+    ]
+   },
+   {
+    "t": "Serie B: Cremonese vs Ascoli",
     "c": "Calcio",
     "s": "Serie B",
     "i": 1798380000000,
