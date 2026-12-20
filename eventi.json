@@ -4043,42 +4043,9 @@
  ],
  "sky_at": 1797721200000,
  "sport": {
-  "aggiornato": "2026-12-20T02:49:29+01:00",
+  "aggiornato": "2026-12-20T13:19:59+01:00",
   "stato": "ok",
   "eventi": [
-   {
-    "t": "Serie B: Benevento vs Pisa",
-    "c": "Calcio",
-    "s": "Serie B",
-    "i": 1797735600000,
-    "d": 150,
-    "tv": [
-     "LAB Channel",
-     "DAZN Italia"
-    ]
-   },
-   {
-    "t": "Serie B: Verona vs Cremonese",
-    "c": "Calcio",
-    "s": "Serie B",
-    "i": 1797742800000,
-    "d": 150,
-    "tv": [
-     "LAB Channel",
-     "DAZN Italia"
-    ]
-   },
-   {
-    "t": "Coppa del Mondo – Saint Moritz: Slalom Gigante F (1a manche): 1a manche",
-    "c": "Altri sport",
-    "s": "Sci alpino",
-    "i": 1797755400000,
-    "d": 150,
-    "tv": [
-     "Eurosport",
-     "HBO Max"
-    ]
-   },
    {
     "t": "Coppa del Mondo – Alta Badia: Slalom Gigante M (1a manche): 1a manche",
     "c": "Altri sport",
@@ -4574,8 +4541,9 @@
     "i": 1797922800000,
     "d": 150,
     "tv": [
-     "LAB Channel",
-     "DAZN Italia"
+     "Fox Soccer Plus",
+     "fuboTV",
+     "FOX One"
     ]
    },
    {
@@ -4788,9 +4756,8 @@
     "i": 1798099200000,
     "d": 150,
     "tv": [
-     "Fox Soccer Plus",
-     "fuboTV",
-     "FOX One"
+     "LAB Channel",
+     "DAZN Italia"
     ]
    },
    {
