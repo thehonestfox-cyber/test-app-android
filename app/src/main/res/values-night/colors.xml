@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Palette DAZN - tema scuro: sfondo nero, selezione grigio chiaro -->
+    <color name="pez_default_primary">#D8E100</color>
+    <color name="pez_default_on_primary">#2F3200</color>
     <color name="pez_switch_track">#737800</color>
     <color name="pez_background">#000000</color>
     <color name="pez_surface">#000000</color>

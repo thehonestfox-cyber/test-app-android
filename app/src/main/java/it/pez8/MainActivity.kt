@@ -618,15 +618,20 @@ class MainActivity : AppCompatActivity() {
         "custom" -> prefs.getInt("custom_accent_color", Color.BLACK)
         "pearl" -> getColor(R.color.pez_custom_pearl)
         "black" -> Color.BLACK
-        else -> getColor(R.color.pez_echo_seed)
+        "echo" -> getColor(R.color.pez_echo_seed)
+        else -> getColor(R.color.pez_home_glow)
     }
 
+    private fun useDefaultYellow() = !customAccentOn() ||
+        prefs.getString("accent_key", null) !in setOf("custom", "black", "pearl", "echo")
+
     private fun applyColorOverlays() {
+        val defaultYellow = useDefaultYellow()
         if (DynamicColors.isDynamicColorAvailable()) {
-            val options = DynamicColorsOptions.Builder()
-            if (customAccentOn()) options.setContentBasedSource(selectedAccentColor())
+            val seed = if (defaultYellow) getColor(R.color.pez_home_glow) else selectedAccentColor()
+            val options = DynamicColorsOptions.Builder().setContentBasedSource(seed)
             DynamicColors.applyToActivityIfAvailable(this, options.build())
-        } else if (customAccentOn()) {
+        } else if (!defaultYellow) {
             val style = when (prefs.getString("accent_key", null)) {
                 "custom" -> R.style.PezAccentCustom
                 "pearl" -> R.style.PezAccentPearl
@@ -635,6 +640,7 @@ class MainActivity : AppCompatActivity() {
             }
             style?.let { theme.applyStyle(it, true) }
         }
+        if (defaultYellow) theme.applyStyle(R.style.PezDefaultYellow, true)
         if (pitchBlackOn() && nightNow() == Configuration.UI_MODE_NIGHT_YES) {
             theme.applyStyle(R.style.PezPitchBlack, true)
         }
@@ -5448,7 +5454,7 @@ class MainActivity : AppCompatActivity() {
         enabled: Boolean = true,
         onChange: (Boolean) -> Unit
     ): View {
-        val useHomeSwitch = !customAccentOn() || prefs.getString("accent_key", null) !in setOf("custom", "black", "pearl", "echo")
+        val useHomeSwitch = useDefaultYellow()
         val switchContext = if (useHomeSwitch) androidx.appcompat.view.ContextThemeWrapper(this, R.style.PezHomeSwitch) else this
         val sw = MaterialSwitch(switchContext).apply {
             // La riga riceve il tocco: propaga la pressione anche al selettore del cursore.
@@ -5523,7 +5529,11 @@ class MainActivity : AppCompatActivity() {
             item.setOnClickListener {
                 if (!active) {
                     prefs.edit().putString("custom_accent_colors", savedAccentColors().joinToString(","))
-                        .putString("accent_key", if (color == getColor(R.color.pez_echo_seed)) "echo" else "custom")
+                        .putString("accent_key", when (color) {
+                            getColor(R.color.pez_home_glow) -> "yellow"
+                            getColor(R.color.pez_echo_seed) -> "echo"
+                            else -> "custom"
+                        })
                         .putInt("custom_accent_color", color)
                         .putInt("custom_accent_on_color", contrastingInk(color)).apply()
                     refreshAccentTheme()
@@ -5576,7 +5586,7 @@ class MainActivity : AppCompatActivity() {
         val stored = prefs.getString("custom_accent_colors", null)
         val colors = stored?.split(',')?.mapNotNull { it.toIntOrNull() }
             ?: listOf(getColor(R.color.pez_echo_seed), Color.BLACK, getColor(R.color.pez_custom_pearl))
-        return (listOf(selectedAccentColor()) + colors).distinct()
+        return (listOf(selectedAccentColor(), getColor(R.color.pez_home_glow)) + colors).distinct()
     }
 
     private fun saveAccentColors(colors: List<Int>) {
@@ -5624,7 +5634,7 @@ class MainActivity : AppCompatActivity() {
 
             addView(expressiveSwitchRow(
                 title = "Colore Tema Personalizzato",
-                subtitle = "Usa un colore del tema personalizzato anziché il tema di sistema.",
+                subtitle = "Scegli un colore personalizzato al posto del giallo PEZ8.",
                 checked = customAccentOn()
             ) { on ->
                 prefs.edit().putBoolean("custom_accent", on).apply()

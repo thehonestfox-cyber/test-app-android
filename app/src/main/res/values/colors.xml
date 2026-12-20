@@ -2,6 +2,8 @@
 <resources>
     <!-- Giallo delle sfumature; gli switch usano tonalità derivate, non il giallo pieno. -->
     <color name="pez_home_glow">#F6FF00</color>
+    <color name="pez_default_primary">#5F6300</color>
+    <color name="pez_default_on_primary">#FFFFFF</color>
     <color name="pez_switch_track">#5F6300</color>
     <color name="pez_switch_thumb">#FCFFA6</color>
     <color name="pez_switch_thumb_pressed">#E3EC00</color>
