@@ -2101,6 +2101,12 @@
    },
    {
     "r": 22,
+    "h": "Novara",
+    "a": "Renate",
+    "s": 1800117000000
+   },
+   {
+    "r": 22,
     "h": "Pineto",
     "a": "Perugia",
     "s": 1800117000000
@@ -2119,6 +2125,24 @@
    },
    {
     "r": 22,
+    "h": "Treviso",
+    "a": "Alcione Milano",
+    "s": 1800117000000
+   },
+   {
+    "r": 22,
+    "h": "Desenzano",
+    "a": "Union Brescia",
+    "s": 1800185400000
+   },
+   {
+    "r": 22,
+    "h": "Dolomiti Bellunesi",
+    "a": "Giana Erminio",
+    "s": 1800185400000
+   },
+   {
+    "r": 22,
     "h": "Inter Under 23",
     "a": "Picerno",
     "s": 1800185400000
@@ -2131,8 +2155,20 @@
    },
    {
     "r": 22,
+    "h": "Forlì",
+    "a": "Latina",
+    "s": 1800192600000
+   },
+   {
+    "r": 22,
     "h": "Gubbio",
     "a": "Campobasso",
+    "s": 1800192600000
+   },
+   {
+    "r": 22,
+    "h": "Lumezzane",
+    "a": "Cittadella",
     "s": 1800192600000
    },
    {
@@ -2140,6 +2176,24 @@
     "h": "Torres",
     "a": "Grosseto",
     "s": 1800192600000
+   },
+   {
+    "r": 22,
+    "h": "Audace Cerignola",
+    "a": "Foggia",
+    "s": 1800203400000
+   },
+   {
+    "r": 22,
+    "h": "Carpi",
+    "a": "Albinoleffe",
+    "s": 1800203400000
+   },
+   {
+    "r": 22,
+    "h": "Cosenza",
+    "a": "Catania",
+    "s": 1800203400000
    },
    {
     "r": 22,
@@ -4043,207 +4097,9 @@
  ],
  "sky_at": 1797721200000,
  "sport": {
-  "aggiornato": "2026-12-20T13:19:59+01:00",
+  "aggiornato": "2026-12-20T18:24:24+01:00",
   "stato": "ok",
   "eventi": [
-   {
-    "t": "Coppa del Mondo – Alta Badia: Slalom Gigante M (1a manche): 1a manche",
-    "c": "Altri sport",
-    "s": "Sci alpino",
-    "i": 1797759000000,
-    "d": 150,
-    "tv": [
-     "Eurosport",
-     "HBO Max"
-    ]
-   },
-   {
-    "t": "Primavera 1: Juventus-Fiorentina",
-    "c": "Calcio",
-    "s": "Primavera 1",
-    "i": 1797760800000,
-    "d": 150,
-    "tv": [
-     "Sportitalia"
-    ]
-   },
-   {
-    "t": "Coppa del Mondo – Saint Moritz: Slalom Gigante F (2a manche): 2a manche",
-    "c": "Altri sport",
-    "s": "Sci alpino",
-    "i": 1797766200000,
-    "d": 150,
-    "tv": [
-     "Eurosport",
-     "HBO Max"
-    ]
-   },
-   {
-    "t": "Serie A: Fiorentina vs Bologna",
-    "c": "Calcio",
-    "s": "Serie A",
-    "i": 1797766200000,
-    "d": 150,
-    "tv": [
-     "DAZN",
-     "DAZN Italia",
-     "DAZN1"
-    ]
-   },
-   {
-    "t": "Serie C: Desenzano Calvina vs Cittadella",
-    "c": "Calcio",
-    "s": "Serie C",
-    "i": 1797766200000,
-    "d": 150,
-    "tv": [
-     "Sky Sport 258",
-     "Sky Sport Calcio",
-     "SKY Go Italia",
-     "NOW TV"
-    ]
-   },
-   {
-    "t": "Serie C: Dolomiti Bellunesi vs Pergolettese",
-    "c": "Calcio",
-    "s": "Serie C",
-    "i": 1797766200000,
-    "d": 150,
-    "tv": [
-     "Sky Sport 259",
-     "Sky Sport Arena",
-     "SKY Go Italia",
-     "NOW TV"
-    ]
-   },
-   {
-    "t": "Serie C: Inter II vs Casarano",
-    "c": "Calcio",
-    "s": "Serie C",
-    "i": 1797766200000,
-    "d": 150,
-    "tv": [
-     "Sky Sport 257",
-     "Sky Sport Uno",
-     "Sky Sport 1",
-     "SKY Go Italia",
-     "NOW TV"
-    ]
-   },
-   {
-    "t": "FA Women’s Super League: Manchester City-Everton",
-    "c": "Calcio",
-    "s": "FA Women’s Super League femminile",
-    "i": 1797768000000,
-    "d": 150,
-    "tv": [
-     "Sky Sport Mix"
-    ]
-   },
-   {
-    "t": "Coppa del Mondo – Alta Badia: Slalom Gigante M (2a manche): 2a manche",
-    "c": "Altri sport",
-    "s": "Sci alpino",
-    "i": 1797769800000,
-    "d": 150,
-    "tv": [
-     "Eurosport",
-     "HBO Max",
-     "Rai Sport"
-    ]
-   },
-   {
-    "t": "Serie C: Catania vs Foggia",
-    "c": "Calcio",
-    "s": "Serie C",
-    "i": 1797773400000,
-    "d": 150,
-    "tv": [
-     "Sky Sport 251",
-     "Sky Sport Uno",
-     "Sky Sport 1",
-     "SKY Go Italia",
-     "NOW TV"
-    ]
-   },
-   {
-    "t": "Serie C: Folgore Caratese vs Ospitaletto",
-    "c": "Calcio",
-    "s": "Serie C",
-    "i": 1797773400000,
-    "d": 150,
-    "tv": [
-     "Sky Sport 256",
-     "SKY Go Italia",
-     "NOW TV"
-    ]
-   },
-   {
-    "t": "Serie A Elite: Padova-Roma",
-    "c": "Altri sport",
-    "s": "Rugby",
-    "i": 1797775200000,
-    "d": 150,
-    "tv": [
-     "Rai Sport"
-    ]
-   },
-   {
-    "t": "Premier League: Brighton-Ipswich",
-    "c": "Calcio",
-    "s": "Premier League",
-    "i": 1797775200000,
-    "d": 150,
-    "tv": [
-     "Sky Sport Calcio"
-    ]
-   },
-   {
-    "t": "Premier League: Nottingham Forest-Everton",
-    "c": "Calcio",
-    "s": "Premier League",
-    "i": 1797775200000,
-    "d": 150,
-    "tv": [
-     "Sky Sport Arena"
-    ]
-   },
-   {
-    "t": "Serie A: Torino vs Cagliari",
-    "c": "Calcio",
-    "s": "Serie A",
-    "i": 1797775200000,
-    "d": 150,
-    "tv": [
-     "DAZN",
-     "DAZN Italia",
-     "DAZN1"
-    ]
-   },
-   {
-    "t": "Serie A: Venezia vs Monza",
-    "c": "Calcio",
-    "s": "Serie A",
-    "i": 1797775200000,
-    "d": 150,
-    "tv": [
-     "DAZN",
-     "DAZN Italia",
-     "DAZN2"
-    ]
-   },
-   {
-    "t": "Serie B: Catanzaro vs Arezzo",
-    "c": "Calcio",
-    "s": "Serie B",
-    "i": 1797775200000,
-    "d": 150,
-    "tv": [
-     "LAB Channel",
-     "DAZN",
-     "DAZN Italia"
-    ]
-   },
    {
     "t": "Bundesliga: SC Friburgo-VfB Stoccarda",
     "c": "Calcio",
