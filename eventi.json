@@ -4119,149 +4119,11 @@
    ]
   }
  ],
- "sky_at": 1797721200000,
+ "sky_at": 1797807600000,
  "sport": {
-  "aggiornato": "2026-12-20T20:08:41+01:00",
+  "aggiornato": "2026-12-21T00:17:49+01:00",
   "stato": "ok",
   "eventi": [
-   {
-    "t": "Premier League: Arsenal-Manchester United",
-    "c": "Calcio",
-    "s": "Premier League",
-    "i": 1797784200000,
-    "d": 150,
-    "tv": [
-     "Sky Sport 1"
-    ]
-   },
-   {
-    "t": "Serie C: Guidonia Montecelio-Ravenna",
-    "c": "Calcio",
-    "s": "Serie C",
-    "i": 1797784200000,
-    "d": 150,
-    "tv": [
-     "Sky Sport Arena"
-    ]
-   },
-   {
-    "t": "Serie C: Lecco-Renate",
-    "c": "Calcio",
-    "s": "Serie C",
-    "i": 1797784200000,
-    "d": 150,
-    "tv": [
-     "Sky Sport Mix"
-    ]
-   },
-   {
-    "t": "Qualificazioni Europei: Pallamano Qualificazioni Europei 2026 Femminile Finale",
-    "c": "Altri sport",
-    "s": "Pallamano femminile",
-    "i": 1797786000000,
-    "d": 150,
-    "tv": [
-     "Sky Sport Max"
-    ]
-   },
-   {
-    "t": "Serie A: Genoa-Udinese",
-    "c": "Calcio",
-    "s": "Serie A",
-    "i": 1797786000000,
-    "d": 150,
-    "tv": [
-     "Sky",
-     "DAZN",
-     "Sky Sport Calcio"
-    ]
-   },
-   {
-    "t": "SuperLega: Modena-Milano",
-    "c": "Volley",
-    "s": "SuperLega",
-    "i": 1797786000000,
-    "d": 150,
-    "tv": [
-     "Rai Sport"
-    ]
-   },
-   {
-    "t": "Serie B: Verona vs Cremonese",
-    "c": "Calcio",
-    "s": "Serie B",
-    "i": 1797789600000,
-    "d": 150,
-    "tv": [
-     "LAB Channel",
-     "DAZN Italia"
-    ]
-   },
-   {
-    "t": "Serie A: Reggio Emilia-Virtus Bologna",
-    "c": "Basket",
-    "s": "Serie A",
-    "i": 1797791400000,
-    "d": 150,
-    "tv": [
-     "Sky Sport Basket",
-     "Sky Sport 1"
-    ]
-   },
-   {
-    "t": "Bundesliga: Schalke 04-Borussia Moenchengladbach",
-    "c": "Calcio",
-    "s": "Bundesliga",
-    "i": 1797791400000,
-    "d": 150,
-    "tv": [
-     "Sky Sport Arena"
-    ]
-   },
-   {
-    "t": "Serie A2: Avellino-Livorno",
-    "c": "Basket",
-    "s": "Serie A2",
-    "i": 1797795900000,
-    "d": 150,
-    "tv": [
-     "Rai Sport"
-    ]
-   },
-   {
-    "t": "Serie A: Atalanta vs Napoli",
-    "c": "Calcio",
-    "s": "Serie A",
-    "i": 1797795900000,
-    "d": 150,
-    "tv": [
-     "DAZN",
-     "DAZN Italia",
-     "DAZN1"
-    ]
-   },
-   {
-    "t": "Serie B: Benevento vs Pisa",
-    "c": "Calcio",
-    "s": "Serie B",
-    "i": 1797796800000,
-    "d": 150,
-    "tv": [
-     "LAB Channel",
-     "DAZN Italia"
-    ]
-   },
-   {
-    "t": "NBA: Toronto Raptors-Houston Rockets",
-    "c": "Basket",
-    "s": "NBA",
-    "i": 1797798600000,
-    "d": 150,
-    "tv": [
-     "Sky Sport Basket",
-     "Sky Sport 1"
-    ]
-   },
    {
     "t": "Serie B: Palermo vs Virtus Entella",
     "c": "Calcio",
@@ -4270,7 +4132,6 @@
     "d": 150,
     "tv": [
      "LAB Channel",
-     "DAZN",
      "DAZN Italia"
     ]
    },
@@ -4818,7 +4679,29 @@
     "d": 150,
     "tv": [
      "LAB Channel",
+     "DAZN",
      "DAZN Italia"
+    ]
+   },
+   {
+    "t": "United Rugby Championship: Benetton Rugby-Zebre",
+    "c": "Altri sport",
+    "s": "Rugby",
+    "i": 1798378200000,
+    "d": 150,
+    "tv": [
+     "Sky Sport Arena"
+    ]
+   },
+   {
+    "t": "Premier League: Coventry City-Chelsea",
+    "c": "Calcio",
+    "s": "Premier League",
+    "i": 1798380000000,
+    "d": 150,
+    "tv": [
+     "Sky Sport Calcio",
+     "Sky Sport 1"
     ]
    },
    {
@@ -4829,6 +4712,7 @@
     "d": 150,
     "tv": [
      "LAB Channel",
+     "DAZN",
      "DAZN Italia"
     ]
    },
@@ -4840,6 +4724,7 @@
     "d": 150,
     "tv": [
      "LAB Channel",
+     "DAZN",
      "DAZN Italia"
     ]
    },
@@ -4851,7 +4736,110 @@
     "d": 150,
     "tv": [
      "LAB Channel",
+     "DAZN",
      "DAZN Italia"
+    ]
+   },
+   {
+    "t": "Serie B: Mantova-Padova",
+    "c": "Calcio",
+    "s": "Serie B",
+    "i": 1798380000000,
+    "d": 150,
+    "tv": [
+     "DAZN"
+    ]
+   },
+   {
+    "t": "Serie B: Sudtirol-Carrarese",
+    "c": "Calcio",
+    "s": "Serie B",
+    "i": 1798380000000,
+    "d": 150,
+    "tv": [
+     "DAZN"
+    ]
+   },
+   {
+    "t": "Serie B: Virtus Entella-Benevento",
+    "c": "Calcio",
+    "s": "Serie B",
+    "i": 1798380000000,
+    "d": 150,
+    "tv": [
+     "DAZN"
+    ]
+   },
+   {
+    "t": "Serie A1: Firenze-Scandicci",
+    "c": "Volley",
+    "s": "Serie A1 femminile",
+    "i": 1798381800000,
+    "d": 150,
+    "tv": [
+     "Rai Sport"
+    ]
+   },
+   {
+    "t": "Serie A: Olimpia Milano-Maxima Roma",
+    "c": "Basket",
+    "s": "Serie A",
+    "i": 1798383600000,
+    "d": 150,
+    "tv": [
+     "Sky Sport Basket"
+    ]
+   },
+   {
+    "t": "Serie B: Cesena-Pisa",
+    "c": "Calcio",
+    "s": "Serie B",
+    "i": 1798388100000,
+    "d": 150,
+    "tv": [
+     "DAZN"
+    ]
+   },
+   {
+    "t": "Premier League: Manchester United-Nottingham Forest",
+    "c": "Calcio",
+    "s": "Premier League",
+    "i": 1798389000000,
+    "d": 150,
+    "tv": [
+     "Sky Sport Calcio",
+     "Sky Sport 1"
+    ]
+   },
+   {
+    "t": "Serie B: Sampdoria-Hellas Verona",
+    "c": "Calcio",
+    "s": "Serie B",
+    "i": 1798396200000,
+    "d": 150,
+    "tv": [
+     "DAZN"
+    ]
+   },
+   {
+    "t": "Premier League: Crystal Palace-Arsenal",
+    "c": "Calcio",
+    "s": "Premier League",
+    "i": 1798398000000,
+    "d": 150,
+    "tv": [
+     "Sky Sport Calcio",
+     "Sky Sport 1"
+    ]
+   },
+   {
+    "t": "United Rugby Championship: Munster-Leinster",
+    "c": "Altri sport",
+    "s": "Rugby",
+    "i": 1798400700000,
+    "d": 150,
+    "tv": [
+     "Sky Sport Arena"
     ]
    }
   ]
