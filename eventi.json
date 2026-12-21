@@ -4121,29 +4121,9 @@
  ],
  "sky_at": 1797807600000,
  "sport": {
-  "aggiornato": "2026-12-21T05:24:26+01:00",
+  "aggiornato": "2026-12-21T16:26:54+01:00",
   "stato": "ok",
   "eventi": [
-   {
-    "t": "Primavera 1: Lazio-Hellas Verona",
-    "c": "Calcio",
-    "s": "Primavera 1",
-    "i": 1797847200000,
-    "d": 150,
-    "tv": [
-     "Sportitalia"
-    ]
-   },
-   {
-    "t": "Primavera 1: Sassuolo-Roma",
-    "c": "Calcio",
-    "s": "Primavera 1",
-    "i": 1797854400000,
-    "d": 150,
-    "tv": [
-     "Sportitalia"
-    ]
-   },
    {
     "t": "Primavera 1: Albinoleffe-Torino",
     "c": "Calcio",
@@ -4820,6 +4800,39 @@
     "d": 150,
     "tv": [
      "Sky Sport Arena"
+    ]
+   },
+   {
+    "t": "Serie B: Modena vs Palermo",
+    "c": "Calcio",
+    "s": "Serie B",
+    "i": 1798410600000,
+    "d": 150,
+    "tv": [
+     "LAB Channel",
+     "DAZN Italia"
+    ]
+   },
+   {
+    "t": "Serie B: Cesena vs Pisa",
+    "c": "Calcio",
+    "s": "Serie B",
+    "i": 1798417800000,
+    "d": 150,
+    "tv": [
+     "LAB Channel",
+     "DAZN Italia"
+    ]
+   },
+   {
+    "t": "Serie B: Sampdoria vs Verona",
+    "c": "Calcio",
+    "s": "Serie B",
+    "i": 1798425000000,
+    "d": 150,
+    "tv": [
+     "LAB Channel",
+     "DAZN Italia"
     ]
    }
   ]
