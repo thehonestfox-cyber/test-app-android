@@ -4121,30 +4121,9 @@
  ],
  "sky_at": 1797807600000,
  "sport": {
-  "aggiornato": "2026-12-21T00:17:49+01:00",
+  "aggiornato": "2026-12-21T05:24:26+01:00",
   "stato": "ok",
   "eventi": [
-   {
-    "t": "Serie B: Palermo vs Virtus Entella",
-    "c": "Calcio",
-    "s": "Serie B",
-    "i": 1797804000000,
-    "d": 150,
-    "tv": [
-     "LAB Channel",
-     "DAZN Italia"
-    ]
-   },
-   {
-    "t": "NBA: Cleveland Cavaliers-New York Knicks",
-    "c": "Basket",
-    "s": "NBA",
-    "i": 1797811200000,
-    "d": 150,
-    "tv": [
-     "Sky Sport 1"
-    ]
-   },
    {
     "t": "Primavera 1: Lazio-Hellas Verona",
     "c": "Calcio",
@@ -4472,8 +4451,9 @@
     "i": 1798106400000,
     "d": 150,
     "tv": [
-     "LAB Channel",
-     "DAZN Italia"
+     "Fox Soccer Plus",
+     "fuboTV",
+     "FOX One"
     ]
    },
    {
