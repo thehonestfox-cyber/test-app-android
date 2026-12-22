@@ -1502,6 +1502,66 @@
     "h": "Sampdoria",
     "a": "Hellas Verona",
     "s": 1798396200000
+   },
+   {
+    "r": 20,
+    "h": "Cesena",
+    "a": "Modena",
+    "s": 1799503200000
+   },
+   {
+    "r": 20,
+    "h": "Juve Stabia",
+    "a": "Sampdoria",
+    "s": 1799503200000
+   },
+   {
+    "r": 20,
+    "h": "L.R. Vicenza",
+    "a": "Virtus Entella",
+    "s": 1799503200000
+   },
+   {
+    "r": 20,
+    "h": "Mantova",
+    "a": "Carrarese",
+    "s": 1799503200000
+   },
+   {
+    "r": 20,
+    "h": "Padova",
+    "a": "Cremonese",
+    "s": 1799503200000
+   },
+   {
+    "r": 20,
+    "h": "Südtirol",
+    "a": "Benevento",
+    "s": 1799503200000
+   },
+   {
+    "r": 20,
+    "h": "Palermo",
+    "a": "Empoli",
+    "s": 1799511300000
+   },
+   {
+    "r": 20,
+    "h": "Arezzo",
+    "a": "Hellas Verona",
+    "s": 1799519400000
+   },
+   {
+    "r": 20,
+    "h": "Ascoli",
+    "a": "Catanzaro",
+    "s": 1799589600000
+   },
+   {
+    "r": 20,
+    "h": "Pisa",
+    "a": "Avellino",
+    "s": 1799597700000
    }
   ],
   "C": [
@@ -4119,66 +4179,11 @@
    ]
   }
  ],
- "sky_at": 1797807600000,
+ "sky_at": 1797894000000,
  "sport": {
-  "aggiornato": "2026-12-21T16:26:54+01:00",
+  "aggiornato": "2026-12-22T01:37:58+01:00",
   "stato": "ok",
   "eventi": [
-   {
-    "t": "Primavera 1: Albinoleffe-Torino",
-    "c": "Calcio",
-    "s": "Primavera 1",
-    "i": 1797861600000,
-    "d": 150,
-    "tv": [
-     "Sportitalia"
-    ]
-   },
-   {
-    "t": "Coppa del Mondo – Alta Badia: Slalom M (1a manche): 1a manche",
-    "c": "Altri sport",
-    "s": "Sci alpino",
-    "i": 1797871500000,
-    "d": 150,
-    "tv": [
-     "Eurosport",
-     "HBO Max",
-     "Rai Sport"
-    ]
-   },
-   {
-    "t": "Saudi League: All Ittihad-Al Shabab",
-    "c": "Calcio",
-    "s": "Saudi League",
-    "i": 1797872400000,
-    "d": 150,
-    "tv": [
-     "Sportitalia"
-    ]
-   },
-   {
-    "t": "Coppa del Mondo – Alta Badia: Slalom M (2a manche): 2a manche",
-    "c": "Altri sport",
-    "s": "Sci alpino",
-    "i": 1797883200000,
-    "d": 150,
-    "tv": [
-     "Eurosport",
-     "HBO Max",
-     "Rai Sport"
-    ]
-   },
-   {
-    "t": "Premier League: Chelsea-Aston Villa",
-    "c": "Calcio",
-    "s": "Premier League",
-    "i": 1797883200000,
-    "d": 150,
-    "tv": [
-     "Sky Sport 1",
-     "Sky Sport Calcio"
-    ]
-   },
    {
     "t": "NBA: Cleveland Cavaliers-New York Knicks",
     "c": "Basket",
@@ -4236,7 +4241,7 @@
     "t": "Coppa del Mondo – Courchevel: Slalom F (1a manche): 1a manche",
     "c": "Altri sport",
     "s": "Sci alpino",
-    "i": 1797957000000,
+    "i": 1797957900000,
     "d": 150,
     "tv": [
      "Eurosport",
@@ -4275,18 +4280,6 @@
     ]
    },
    {
-    "t": "Coppa del Mondo – Courchevel: Slalom F (2a manche): 2a manche",
-    "c": "Altri sport",
-    "s": "Sci alpino",
-    "i": 1797967800000,
-    "d": 150,
-    "tv": [
-     "Eurosport",
-     "HBO Max",
-     "Rai Sport"
-    ]
-   },
-   {
     "t": "Supercoppa Italiana: Cassano M.-Siracusa",
     "c": "Altri sport",
     "s": "Pallamano maschile",
@@ -4315,6 +4308,18 @@
     "tv": [
      "Sky Sport Basket",
      "Sky Sport 1"
+    ]
+   },
+   {
+    "t": "Coppa del Mondo – Courchevel: Slalom F (2a manche): 2a manche",
+    "c": "Altri sport",
+    "s": "Sci alpino",
+    "i": 1797968700000,
+    "d": 150,
+    "tv": [
+     "Eurosport",
+     "HBO Max",
+     "Rai Sport"
     ]
    },
    {
@@ -4825,6 +4830,16 @@
     ]
    },
    {
+    "t": "NBA: Boston-Cleveland",
+    "c": "Basket",
+    "s": "NBA",
+    "i": 1798419600000,
+    "d": 150,
+    "tv": [
+     "Sky Sport 1"
+    ]
+   },
+   {
     "t": "Serie B: Sampdoria vs Verona",
     "c": "Calcio",
     "s": "Serie B",
@@ -4833,6 +4848,50 @@
     "tv": [
      "LAB Channel",
      "DAZN Italia"
+    ]
+   },
+   {
+    "t": "NBA: Denver-Minnesota",
+    "c": "Basket",
+    "s": "NBA",
+    "i": 1798428600000,
+    "d": 150,
+    "tv": [
+     "Sky Sport 1"
+    ]
+   },
+   {
+    "t": "Coppa del Mondo – Gosau: Slalom Gigante F (1a manche): 1a manche",
+    "c": "Altri sport",
+    "s": "Sci alpino",
+    "i": 1798448400000,
+    "d": 150,
+    "tv": [
+     "Eurosport",
+     "HBO Max"
+    ]
+   },
+   {
+    "t": "Coppa del Mondo: Bormio. Discesa Libera M",
+    "c": "Altri sport",
+    "s": "Sci alpino",
+    "i": 1798453800000,
+    "d": 150,
+    "tv": [
+     "Eurosport",
+     "HBO Max",
+     "Rai 2"
+    ]
+   },
+   {
+    "t": "Coppa del Mondo – Gosau: Slalom Gigante F (2a manche): 2a manche",
+    "c": "Altri sport",
+    "s": "Sci alpino",
+    "i": 1798459200000,
+    "d": 150,
+    "tv": [
+     "Eurosport",
+     "HBO Max"
     ]
    }
   ]
