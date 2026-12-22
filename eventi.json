@@ -309,8 +309,8 @@
    },
    {
     "r": 21,
-    "h": "Genoa",
-    "a": "Parma",
+    "h": "Fiorentina",
+    "a": "Sassuolo",
     "s": 1800712800000
    },
    {
@@ -333,8 +333,8 @@
    },
    {
     "r": 21,
-    "h": "Fiorentina",
-    "a": "Sassuolo",
+    "h": "Genoa",
+    "a": "Parma",
     "s": 1800790200000
    },
    {
@@ -2427,12 +2427,6 @@
    },
    {
     "r": 19,
-    "h": "Valencia",
-    "a": "Malaga",
-    "s": 1799515800000
-   },
-   {
-    "r": 19,
     "h": "Real Madrid",
     "a": "Levante",
     "s": 1799524800000
@@ -2447,6 +2441,12 @@
     "r": 19,
     "h": "Espanyol",
     "a": "Betis Siviglia Betis S.",
+    "s": 1799594100000
+   },
+   {
+    "r": 19,
+    "h": "Valencia",
+    "a": "Malaga",
     "s": 1799594100000
    },
    {
@@ -4181,41 +4181,9 @@
  ],
  "sky_at": 1797894000000,
  "sport": {
-  "aggiornato": "2026-12-22T04:05:28+01:00",
+  "aggiornato": "2026-12-22T12:06:25+01:00",
   "stato": "ok",
   "eventi": [
-   {
-    "t": "NBA: Oklahoma City Thunder-Detroit Pistons",
-    "c": "Basket",
-    "s": "NBA",
-    "i": 1797901200000,
-    "d": 150,
-    "tv": [
-     "Sky Sport 1"
-    ]
-   },
-   {
-    "t": "Serie B: Verona vs Cremonese",
-    "c": "Calcio",
-    "s": "Serie B",
-    "i": 1797922800000,
-    "d": 150,
-    "tv": [
-     "LAB Channel",
-     "DAZN Italia"
-    ]
-   },
-   {
-    "t": "Serie B: Benevento vs Pisa",
-    "c": "Calcio",
-    "s": "Serie B",
-    "i": 1797930000000,
-    "d": 150,
-    "tv": [
-     "LAB Channel",
-     "DAZN Italia"
-    ]
-   },
    {
     "t": "Serie B: Palermo vs Virtus Entella",
     "c": "Calcio",
@@ -4223,8 +4191,9 @@
     "i": 1797937200000,
     "d": 150,
     "tv": [
-     "LAB Channel",
-     "DAZN Italia"
+     "Fox Soccer Plus",
+     "fuboTV",
+     "FOX One"
     ]
    },
    {
@@ -4835,7 +4804,8 @@
     "i": 1798425000000,
     "d": 150,
     "tv": [
-     "Fox Soccer Plus"
+     "LAB Channel",
+     "DAZN Italia"
     ]
    },
    {
@@ -4880,6 +4850,17 @@
     "tv": [
      "Eurosport",
      "HBO Max"
+    ]
+   },
+   {
+    "t": "Serie B: Modena vs Palermo",
+    "c": "Calcio",
+    "s": "Serie B",
+    "i": 1798504200000,
+    "d": 150,
+    "tv": [
+     "LAB Channel",
+     "DAZN Italia"
     ]
    }
   ]
