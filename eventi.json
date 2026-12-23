@@ -4179,106 +4179,11 @@
    ]
   }
  ],
- "sky_at": 1797894000000,
+ "sky_at": 1797980400000,
  "sport": {
-  "aggiornato": "2026-12-22T19:55:01+01:00",
+  "aggiornato": "2026-12-23T00:43:20+01:00",
   "stato": "ok",
   "eventi": [
-   {
-    "t": "Coppa del Mondo – Courchevel: Slalom F (1a manche): 1a manche",
-    "c": "Altri sport",
-    "s": "Sci alpino",
-    "i": 1797957900000,
-    "d": 150,
-    "tv": [
-     "Eurosport",
-     "HBO Max",
-     "Rai Sport"
-    ]
-   },
-   {
-    "t": "Eurolega: Besiktas-Fenerbahce",
-    "c": "Basket",
-    "s": "Eurolega",
-    "i": 1797958800000,
-    "d": 150,
-    "tv": [
-     "Sky Sport Basket"
-    ]
-   },
-   {
-    "t": "Supercoppa Italiana: Erice-Salerno",
-    "c": "Altri sport",
-    "s": "Pallamano femminile",
-    "i": 1797960600000,
-    "d": 150,
-    "tv": [
-     "Sky Sport Arena"
-    ]
-   },
-   {
-    "t": "Coppa Italia: Finale",
-    "c": "Altri sport",
-    "s": "Pallanuoto maschile",
-    "i": 1797962400000,
-    "d": 150,
-    "tv": [
-     "Rai Sport"
-    ]
-   },
-   {
-    "t": "Supercoppa Italiana: Cassano M.-Siracusa",
-    "c": "Altri sport",
-    "s": "Pallamano maschile",
-    "i": 1797967800000,
-    "d": 150,
-    "tv": [
-     "Sky Sport Arena"
-    ]
-   },
-   {
-    "t": "Eurocup: San Pablo Burgos-Derthona Tortona",
-    "c": "Basket",
-    "s": "Eurocup",
-    "i": 1797967800000,
-    "d": 150,
-    "tv": [
-     "Sky Sport Mix"
-    ]
-   },
-   {
-    "t": "Eurolega: Virtus Bologna-Real Madrid",
-    "c": "Basket",
-    "s": "Eurolega",
-    "i": 1797967800000,
-    "d": 150,
-    "tv": [
-     "Sky Sport Basket",
-     "Sky Sport 1"
-    ]
-   },
-   {
-    "t": "Coppa del Mondo – Courchevel: Slalom F (2a manche): 2a manche",
-    "c": "Altri sport",
-    "s": "Sci alpino",
-    "i": 1797968700000,
-    "d": 150,
-    "tv": [
-     "Eurosport",
-     "HBO Max",
-     "Rai Sport"
-    ]
-   },
-   {
-    "t": "Supercoppa Italiana: Inter-Lazio",
-    "c": "Calcio",
-    "s": "Supercoppa Italiana",
-    "i": 1797968700000,
-    "d": 150,
-    "tv": [
-     "Canale 5"
-    ]
-   },
    {
     "t": "NBA: Oklahoma City Thunder-Detroit Pistons",
     "c": "Basket",
@@ -4760,9 +4665,8 @@
     "i": 1798410600000,
     "d": 150,
     "tv": [
-     "Fox Soccer Plus",
-     "fuboTV",
-     "FOX One"
+     "LAB Channel",
+     "DAZN Italia"
     ]
    },
    {
@@ -4772,8 +4676,9 @@
     "i": 1798417800000,
     "d": 150,
     "tv": [
-     "LAB Channel",
-     "DAZN Italia"
+     "Fox Soccer Plus",
+     "fuboTV",
+     "FOX One"
     ]
    },
    {
@@ -4853,6 +4758,26 @@
     ]
    },
    {
+    "t": "NBA: Boston-Cleveland",
+    "c": "Basket",
+    "s": "NBA",
+    "i": 1798506000000,
+    "d": 150,
+    "tv": [
+     "Sky Sport Basket"
+    ]
+   },
+   {
+    "t": "NBA: Dallas-Miami",
+    "c": "Basket",
+    "s": "NBA",
+    "i": 1798506000000,
+    "d": 150,
+    "tv": [
+     "Sky Sport 1"
+    ]
+   },
+   {
     "t": "Serie B: Cesena vs Pisa",
     "c": "Calcio",
     "s": "Serie B",
@@ -4864,6 +4789,26 @@
     ]
    },
    {
+    "t": "NBA: Denver-Minnesota",
+    "c": "Basket",
+    "s": "NBA",
+    "i": 1798515000000,
+    "d": 150,
+    "tv": [
+     "Sky Sport Basket"
+    ]
+   },
+   {
+    "t": "NBA: L.A. Lakers-Houston",
+    "c": "Basket",
+    "s": "NBA",
+    "i": 1798515000000,
+    "d": 150,
+    "tv": [
+     "Sky Sport 1"
+    ]
+   },
+   {
     "t": "Serie B: Sampdoria vs Verona",
     "c": "Calcio",
     "s": "Serie B",
@@ -4872,6 +4817,120 @@
     "tv": [
      "LAB Channel",
      "DAZN Italia"
+    ]
+   },
+   {
+    "t": "Coppa del Mondo – Gosau: Slalom F (1a manche): 1a manche",
+    "c": "Altri sport",
+    "s": "Sci alpino",
+    "i": 1798534800000,
+    "d": 150,
+    "tv": [
+     "Eurosport",
+     "HBO Max"
+    ]
+   },
+   {
+    "t": "Coppa del Mondo: Bormio. Super G M",
+    "c": "Altri sport",
+    "s": "Sci alpino",
+    "i": 1798540200000,
+    "d": 150,
+    "tv": [
+     "Eurosport",
+     "HBO Max",
+     "Rai 2"
+    ]
+   },
+   {
+    "t": "Coppa del Mondo – Gosau: Slalom F (2a manche): 2a manche",
+    "c": "Altri sport",
+    "s": "Sci alpino",
+    "i": 1798545600000,
+    "d": 150,
+    "tv": [
+     "Eurosport",
+     "HBO Max"
+    ]
+   },
+   {
+    "t": "Eurolega: Fenerbahce-Panathinaikos",
+    "c": "Basket",
+    "s": "Eurolega",
+    "i": 1798566300000,
+    "d": 150,
+    "tv": [
+     "Sky Sport 1"
+    ]
+   },
+   {
+    "t": "Eurocup: Buducnost-Aquila Trento",
+    "c": "Basket",
+    "s": "Eurocup",
+    "i": 1798567200000,
+    "d": 150,
+    "tv": [
+     "Sky Sport Basket"
+    ]
+   },
+   {
+    "t": "Eurocup: Reyer Venezia-Tenerife",
+    "c": "Basket",
+    "s": "Eurocup",
+    "i": 1798570800000,
+    "d": 150,
+    "tv": [
+     "Sky Sport Mix"
+    ]
+   },
+   {
+    "t": "Amichevole: Croazia-Italia",
+    "c": "Altri sport",
+    "s": "Pallamano maschile",
+    "i": 1798572600000,
+    "d": 150,
+    "tv": [
+     "Sky Sport Max"
+    ]
+   },
+   {
+    "t": "Eurocup: Maxima Roma-Siauliai Basketball",
+    "c": "Basket",
+    "s": "Eurocup",
+    "i": 1798572600000,
+    "d": 150,
+    "tv": [
+     "Sky Sport Arena"
+    ]
+   },
+   {
+    "t": "Premier League: Tottenham-Brighton",
+    "c": "Calcio",
+    "s": "Premier League",
+    "i": 1798572600000,
+    "d": 150,
+    "tv": [
+     "Sky Sport Calcio"
+    ]
+   },
+   {
+    "t": "Eurolega: Real Madrid-Dubai Basketball",
+    "c": "Basket",
+    "s": "Eurolega",
+    "i": 1798574400000,
+    "d": 150,
+    "tv": [
+     "Sky Sport Basket"
+    ]
+   },
+   {
+    "t": "Premier League: Everton-Manchester City",
+    "c": "Calcio",
+    "s": "Premier League",
+    "i": 1798575300000,
+    "d": 150,
+    "tv": [
+     "Sky Sport 1"
     ]
    }
   ]
