@@ -4181,19 +4181,9 @@
  ],
  "sky_at": 1797980400000,
  "sport": {
-  "aggiornato": "2026-12-23T00:43:20+01:00",
+  "aggiornato": "2026-12-23T06:03:16+01:00",
   "stato": "ok",
   "eventi": [
-   {
-    "t": "NBA: Oklahoma City Thunder-Detroit Pistons",
-    "c": "Basket",
-    "s": "NBA",
-    "i": 1797987600000,
-    "d": 150,
-    "tv": [
-     "Sky Sport Basket"
-    ]
-   },
    {
     "t": "NBA: Golden State Warriors-Dallas Mavericks",
     "c": "Basket",
@@ -4665,8 +4655,9 @@
     "i": 1798410600000,
     "d": 150,
     "tv": [
-     "LAB Channel",
-     "DAZN Italia"
+     "Fox Soccer Plus",
+     "fuboTV",
+     "FOX One"
     ]
    },
    {
@@ -4676,9 +4667,8 @@
     "i": 1798417800000,
     "d": 150,
     "tv": [
-     "Fox Soccer Plus",
-     "fuboTV",
-     "FOX One"
+     "LAB Channel",
+     "DAZN Italia"
     ]
    },
    {
