@@ -3,18 +3,6 @@
   "A": [
    {
     "r": 16,
-    "h": "Frosinone",
-    "a": "Lazio",
-    "s": 1797615000000
-   },
-   {
-    "r": 16,
-    "h": "Lecce",
-    "a": "Inter",
-    "s": 1797623100000
-   },
-   {
-    "r": 16,
     "h": "Sassuolo",
     "a": "Parma",
     "s": 1797688800000
@@ -1385,12 +1373,6 @@
   "B": [
    {
     "r": 18,
-    "h": "Hellas Verona",
-    "a": "Cremonese",
-    "s": 1797622200000
-   },
-   {
-    "r": 18,
     "h": "Benevento",
     "a": "Pisa",
     "s": 1797688800000
@@ -1565,36 +1547,6 @@
    }
   ],
   "C": [
-   {
-    "r": 19,
-    "h": "Altamura",
-    "a": "Salernitana",
-    "s": 1797622200000
-   },
-   {
-    "r": 19,
-    "h": "Grosseto",
-    "a": "Forlì",
-    "s": 1797622200000
-   },
-   {
-    "r": 19,
-    "h": "Monopoli",
-    "a": "Picerno",
-    "s": 1797622200000
-   },
-   {
-    "r": 19,
-    "h": "Sambenedettese",
-    "a": "Ostiamare",
-    "s": 1797622200000
-   },
-   {
-    "r": 19,
-    "h": "Scafatese",
-    "a": "Savoia",
-    "s": 1797622200000
-   },
    {
     "r": 19,
     "h": "Alcione Milano",
@@ -4181,31 +4133,9 @@
  ],
  "sky_at": 1797980400000,
  "sport": {
-  "aggiornato": "2026-12-23T14:15:13+01:00",
+  "aggiornato": "2026-12-23T20:51:20+01:00",
   "stato": "ok",
   "eventi": [
-   {
-    "t": "Eurolega: Dubai Basketball-Panathinaikos",
-    "c": "Basket",
-    "s": "Eurolega",
-    "i": 1798041600000,
-    "d": 150,
-    "tv": [
-     "Sky Sport Arena"
-    ]
-   },
-   {
-    "t": "Coppa del Mondo – Madonna di Campiglio: Slalom M (1a manche): 1a manche",
-    "c": "Altri sport",
-    "s": "Sci alpino",
-    "i": 1798044300000,
-    "d": 150,
-    "tv": [
-     "Eurosport",
-     "HBO Max",
-     "Rai Sport"
-    ]
-   },
    {
     "t": "Eurocup: Tofas-Napoli",
     "c": "Basket",
@@ -4645,9 +4575,8 @@
     "i": 1798410600000,
     "d": 150,
     "tv": [
-     "Fox Soccer Plus",
-     "fuboTV",
-     "FOX One"
+     "LAB Channel",
+     "DAZN Italia"
     ]
    },
    {
@@ -4795,8 +4724,9 @@
     "i": 1798518600000,
     "d": 150,
     "tv": [
-     "LAB Channel",
-     "DAZN Italia"
+     "Fox Soccer Plus",
+     "fuboTV",
+     "FOX One"
     ]
    },
    {
