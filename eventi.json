@@ -4181,19 +4181,9 @@
  ],
  "sky_at": 1797980400000,
  "sport": {
-  "aggiornato": "2026-12-23T06:03:16+01:00",
+  "aggiornato": "2026-12-23T14:15:13+01:00",
   "stato": "ok",
   "eventi": [
-   {
-    "t": "NBA: Golden State Warriors-Dallas Mavericks",
-    "c": "Basket",
-    "s": "NBA",
-    "i": 1797996600000,
-    "d": 150,
-    "tv": [
-     "Sky Sport Basket"
-    ]
-   },
    {
     "t": "Eurolega: Dubai Basketball-Panathinaikos",
     "c": "Basket",
