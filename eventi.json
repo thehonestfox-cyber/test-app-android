@@ -4131,55 +4131,11 @@
    ]
   }
  ],
- "sky_at": 1797980400000,
+ "sky_at": 1798066800000,
  "sport": {
-  "aggiornato": "2026-12-23T20:51:20+01:00",
+  "aggiornato": "2026-12-24T01:02:13+01:00",
   "stato": "ok",
   "eventi": [
-   {
-    "t": "Eurocup: Tofas-Napoli",
-    "c": "Basket",
-    "s": "Eurocup",
-    "i": 1798045200000,
-    "d": 150,
-    "tv": [
-     "Sky Sport Basket",
-     "Sky Sport 1"
-    ]
-   },
-   {
-    "t": "Eurocup: Reyer Venezia-Maxima Roma",
-    "c": "Basket",
-    "s": "Eurocup",
-    "i": 1798052400000,
-    "d": 150,
-    "tv": [
-     "Sky Sport Arena"
-    ]
-   },
-   {
-    "t": "Eurolega: Olimpia Milano-Paris",
-    "c": "Basket",
-    "s": "Eurolega",
-    "i": 1798054200000,
-    "d": 150,
-    "tv": [
-     "Sky Sport Basket",
-     "Sky Sport 1"
-    ]
-   },
-   {
-    "t": "Coppa del Mondo – Madonna di Campiglio: Slalom M (2a manche): 2a manche",
-    "c": "Altri sport",
-    "s": "Sci alpino",
-    "i": 1798056000000,
-    "d": 150,
-    "tv": [
-     "Eurosport",
-     "HBO Max",
-     "Rai Sport"
-    ]
-   },
    {
     "t": "Serie B: Palermo vs Virtus Entella",
     "c": "Calcio",
@@ -4575,8 +4531,9 @@
     "i": 1798410600000,
     "d": 150,
     "tv": [
-     "LAB Channel",
-     "DAZN Italia"
+     "Fox Soccer Plus",
+     "fuboTV",
+     "FOX One"
     ]
    },
    {
@@ -4724,9 +4681,8 @@
     "i": 1798518600000,
     "d": 150,
     "tv": [
-     "Fox Soccer Plus",
-     "fuboTV",
-     "FOX One"
+     "LAB Channel",
+     "DAZN Italia"
     ]
    },
    {
@@ -4841,6 +4797,77 @@
     "d": 150,
     "tv": [
      "Sky Sport 1"
+    ]
+   },
+   {
+    "t": "NBA: Dallas-Miami",
+    "c": "Basket",
+    "s": "NBA",
+    "i": 1798592400000,
+    "d": 150,
+    "tv": [
+     "Sky Sport Basket"
+    ]
+   },
+   {
+    "t": "NBA: L.A. Lakers-Houston",
+    "c": "Basket",
+    "s": "NBA",
+    "i": 1798601400000,
+    "d": 150,
+    "tv": [
+     "Sky Sport Basket"
+    ]
+   },
+   {
+    "t": "Eurolega: Efes-Barcellona",
+    "c": "Basket",
+    "s": "Eurolega",
+    "i": 1798651800000,
+    "d": 150,
+    "tv": [
+     "Sky Sport Arena"
+    ]
+   },
+   {
+    "t": "Eurocup: Bosna Royal-Roma Basketball",
+    "c": "Basket",
+    "s": "Eurocup",
+    "i": 1798653600000,
+    "d": 150,
+    "tv": [
+     "Sky Sport Mix"
+    ]
+   },
+   {
+    "t": "Eurocup: Napoli-Neptunas Klaipeda",
+    "c": "Basket",
+    "s": "Eurocup",
+    "i": 1798657200000,
+    "d": 150,
+    "tv": [
+     "Sky Sport Max"
+    ]
+   },
+   {
+    "t": "Eurolega: Virtus Bologna-Olimpia Milano",
+    "c": "Basket",
+    "s": "Eurolega",
+    "i": 1798659000000,
+    "d": 150,
+    "tv": [
+     "Sky Sport Basket",
+     "Sky Sport 1"
+    ]
+   },
+   {
+    "t": "Premier League: Aston Villa-Liverpool",
+    "c": "Calcio",
+    "s": "Premier League",
+    "i": 1798661700000,
+    "d": 150,
+    "tv": [
+     "Sky Sport Arena"
     ]
    }
   ]
