@@ -3,12 +3,6 @@
   "A": [
    {
     "r": 16,
-    "h": "Roma",
-    "a": "Juventus",
-    "s": 1797709500000
-   },
-   {
-    "r": 16,
     "h": "Fiorentina",
     "a": "Bologna",
     "s": 1797766200000
@@ -2115,12 +2109,6 @@
   "ES": [
    {
     "r": 17,
-    "h": "Barcellona",
-    "a": "Real Sociedad Real S.",
-    "s": 1797710400000
-   },
-   {
-    "r": 17,
     "h": "Rayo Vallecano Rayo V.",
     "a": "Malaga",
     "s": 1797771600000
@@ -3987,9 +3975,9 @@
    ]
   }
  ],
- "sky_at": 1798066800000,
+ "sky_at": 1798153200000,
  "sport": {
-  "aggiornato": "2026-12-24T19:45:25+01:00",
+  "aggiornato": "2026-12-24T20:51:06+01:00",
   "stato": "ok",
   "eventi": [
    {
@@ -4698,6 +4686,28 @@
     "c": "Calcio",
     "s": "Serie B",
     "i": 1798664400000,
+    "d": 150,
+    "tv": [
+     "LAB Channel",
+     "DAZN Italia"
+    ]
+   },
+   {
+    "t": "Serie B: Cesena vs Pisa",
+    "c": "Calcio",
+    "s": "Serie B",
+    "i": 1798671600000,
+    "d": 150,
+    "tv": [
+     "LAB Channel",
+     "DAZN Italia"
+    ]
+   },
+   {
+    "t": "Serie B: Sampdoria vs Verona",
+    "c": "Calcio",
+    "s": "Serie B",
+    "i": 1798678800000,
     "d": 150,
     "tv": [
      "LAB Channel",
