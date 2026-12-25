@@ -2,12 +2,6 @@
  "fixtures": {
   "A": [
    {
-    "r": 16,
-    "h": "Atalanta",
-    "a": "Napoli",
-    "s": 1797795900000
-   },
-   {
     "r": 17,
     "h": "Cagliari",
     "a": "Genoa",
@@ -1995,24 +1989,6 @@
   "ES": [
    {
     "r": 17,
-    "h": "Alaves",
-    "a": "Elche",
-    "s": 1797787800000
-   },
-   {
-    "r": 17,
-    "h": "Getafe",
-    "a": "Levante",
-    "s": 1797787800000
-   },
-   {
-    "r": 17,
-    "h": "Deportivo La Coruna Deportivo L.",
-    "a": "Real Madrid",
-    "s": 1797796800000
-   },
-   {
-    "r": 17,
     "h": "Athletic Bilbao Athletic B.",
     "a": "Betis Siviglia Betis S.",
     "s": 1797883200000
@@ -3851,7 +3827,7 @@
  ],
  "sky_at": 1798153200000,
  "sport": {
-  "aggiornato": "2026-12-25T14:13:41+01:00",
+  "aggiornato": "2026-12-25T20:38:24+01:00",
   "stato": "ok",
   "eventi": [
    {
@@ -4283,8 +4259,9 @@
     "i": 1798504200000,
     "d": 150,
     "tv": [
-     "LAB Channel",
-     "DAZN Italia"
+     "Fox Soccer Plus",
+     "fuboTV",
+     "FOX One"
     ]
    },
    {
@@ -4541,9 +4518,8 @@
     "i": 1798664400000,
     "d": 150,
     "tv": [
-     "Fox Soccer Plus",
-     "fuboTV",
-     "FOX One"
+     "LAB Channel",
+     "DAZN Italia"
     ]
    },
    {
@@ -4658,6 +4634,16 @@
     "c": "Calcio",
     "s": "Serie A",
     "i": 1798909200000,
+    "d": 150,
+    "tv": [
+     "DAZN Italia"
+    ]
+   },
+   {
+    "t": "Serie A: Monza vs Milan",
+    "c": "Calcio",
+    "s": "Serie A",
+    "i": 1798919100000,
     "d": 150,
     "tv": [
      "DAZN Italia"
