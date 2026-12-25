@@ -3,30 +3,6 @@
   "A": [
    {
     "r": 16,
-    "h": "Fiorentina",
-    "a": "Bologna",
-    "s": 1797766200000
-   },
-   {
-    "r": 16,
-    "h": "Torino",
-    "a": "Cagliari",
-    "s": 1797775200000
-   },
-   {
-    "r": 16,
-    "h": "Venezia",
-    "a": "Monza",
-    "s": 1797775200000
-   },
-   {
-    "r": 16,
-    "h": "Genoa",
-    "a": "Udinese",
-    "s": 1797786000000
-   },
-   {
-    "r": 16,
     "h": "Atalanta",
     "a": "Napoli",
     "s": 1797795900000
@@ -1354,18 +1330,6 @@
   ],
   "B": [
    {
-    "r": 18,
-    "h": "Catanzaro",
-    "a": "Arezzo",
-    "s": 1797775200000
-   },
-   {
-    "r": 18,
-    "h": "Palermo",
-    "a": "Virtus Entella",
-    "s": 1797783300000
-   },
-   {
     "r": 19,
     "h": "Avellino",
     "a": "Juve Stabia",
@@ -1487,84 +1451,6 @@
    }
   ],
   "C": [
-   {
-    "r": 19,
-    "h": "Desenzano",
-    "a": "Cittadella",
-    "s": 1797766200000
-   },
-   {
-    "r": 19,
-    "h": "Dolomiti Bellunesi",
-    "a": "Pergolettese",
-    "s": 1797766200000
-   },
-   {
-    "r": 19,
-    "h": "Inter Under 23",
-    "a": "Casarano",
-    "s": 1797766200000
-   },
-   {
-    "r": 19,
-    "h": "Catania",
-    "a": "Foggia",
-    "s": 1797773400000
-   },
-   {
-    "r": 19,
-    "h": "Folgore Caratese",
-    "a": "Ospitaletto F.",
-    "s": 1797773400000
-   },
-   {
-    "r": 19,
-    "h": "Giana Erminio",
-    "a": "Arzignano V.",
-    "s": 1797773400000
-   },
-   {
-    "r": 19,
-    "h": "Perugia",
-    "a": "Atalanta Under 23",
-    "s": 1797773400000
-   },
-   {
-    "r": 19,
-    "h": "Pro Vercelli",
-    "a": "Albinoleffe",
-    "s": 1797773400000
-   },
-   {
-    "r": 19,
-    "h": "Union Brescia",
-    "a": "Lumezzane",
-    "s": 1797773400000
-   },
-   {
-    "r": 19,
-    "h": "Giugliano",
-    "a": "Cavese",
-    "s": 1797784200000
-   },
-   {
-    "r": 19,
-    "h": "Guidonia M.",
-    "a": "Ravenna",
-    "s": 1797784200000
-   },
-   {
-    "r": 19,
-    "h": "Lecco",
-    "a": "Renate",
-    "s": 1797784200000
-   },
-   {
-    "r": 19,
-    "h": "Treviso",
-    "a": "Carpi",
-    "s": 1797784200000
-   },
    {
     "r": 20,
     "h": "Forlì",
@@ -2107,18 +1993,6 @@
    }
   ],
   "ES": [
-   {
-    "r": 17,
-    "h": "Rayo Vallecano Rayo V.",
-    "a": "Malaga",
-    "s": 1797771600000
-   },
-   {
-    "r": 17,
-    "h": "Celta Vigo",
-    "a": "Atletico Madrid Atletico M.",
-    "s": 1797779700000
-   },
    {
     "r": 17,
     "h": "Alaves",
@@ -3977,7 +3851,7 @@
  ],
  "sky_at": 1798153200000,
  "sport": {
-  "aggiornato": "2026-12-25T11:36:44+01:00",
+  "aggiornato": "2026-12-25T14:13:41+01:00",
   "stato": "ok",
   "eventi": [
    {
@@ -4471,9 +4345,8 @@
     "i": 1798518600000,
     "d": 150,
     "tv": [
-     "Fox Soccer Plus",
-     "fuboTV",
-     "FOX One"
+     "LAB Channel",
+     "DAZN Italia"
     ]
    },
    {
@@ -4668,8 +4541,9 @@
     "i": 1798664400000,
     "d": 150,
     "tv": [
-     "LAB Channel",
-     "DAZN Italia"
+     "Fox Soccer Plus",
+     "fuboTV",
+     "FOX One"
     ]
    },
    {
@@ -4691,6 +4565,101 @@
     "d": 150,
     "tv": [
      "LAB Channel",
+     "DAZN Italia"
+    ]
+   },
+   {
+    "t": "Serie A: Cagliari vs Genoa",
+    "c": "Calcio",
+    "s": "Serie A",
+    "i": 1798889400000,
+    "d": 150,
+    "tv": [
+     "DAZN Italia"
+    ]
+   },
+   {
+    "t": "Serie C: Forlì vs Sambenedettese",
+    "c": "Calcio",
+    "s": "Serie C",
+    "i": 1798896600000,
+    "d": 150,
+    "tv": [
+     "SKY Go Italia",
+     "NOW TV"
+    ]
+   },
+   {
+    "t": "Serie C: Novara vs Juventus II",
+    "c": "Calcio",
+    "s": "Serie C",
+    "i": 1798896600000,
+    "d": 150,
+    "tv": [
+     "SKY Go Italia",
+     "NOW TV"
+    ]
+   },
+   {
+    "t": "Serie C: Pianese vs Campobasso",
+    "c": "Calcio",
+    "s": "Serie C",
+    "i": 1798896600000,
+    "d": 150,
+    "tv": [
+     "SKY Go Italia",
+     "NOW TV"
+    ]
+   },
+   {
+    "t": "Serie C: Sassari Torres vs Livorno",
+    "c": "Calcio",
+    "s": "Serie C",
+    "i": 1798896600000,
+    "d": 150,
+    "tv": [
+     "SKY Go Italia",
+     "NOW TV"
+    ]
+   },
+   {
+    "t": "Serie C: Sorrento vs Salernitana",
+    "c": "Calcio",
+    "s": "Serie C",
+    "i": 1798896600000,
+    "d": 150,
+    "tv": [
+     "SKY Go Italia",
+     "NOW TV"
+    ]
+   },
+   {
+    "t": "Serie A: Fiorentina vs Lazio",
+    "c": "Calcio",
+    "s": "Serie A",
+    "i": 1798898400000,
+    "d": 150,
+    "tv": [
+     "DAZN Italia"
+    ]
+   },
+   {
+    "t": "Serie A: Torino vs Venezia",
+    "c": "Calcio",
+    "s": "Serie A",
+    "i": 1798898400000,
+    "d": 150,
+    "tv": [
+     "DAZN Italia"
+    ]
+   },
+   {
+    "t": "Serie A: Roma vs Frosinone",
+    "c": "Calcio",
+    "s": "Serie A",
+    "i": 1798909200000,
+    "d": 150,
+    "tv": [
      "DAZN Italia"
     ]
    }
