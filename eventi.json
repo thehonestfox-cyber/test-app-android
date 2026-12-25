@@ -3977,29 +3977,9 @@
  ],
  "sky_at": 1798153200000,
  "sport": {
-  "aggiornato": "2026-12-25T01:00:44+01:00",
+  "aggiornato": "2026-12-25T11:36:44+01:00",
   "stato": "ok",
   "eventi": [
-   {
-    "t": "NBA: Minnesota Timberwolves-Oklahoma City Thunder",
-    "c": "Basket",
-    "s": "NBA",
-    "i": 1798160400000,
-    "d": 150,
-    "tv": [
-     "Sky Sport 1"
-    ]
-   },
-   {
-    "t": "NBA: Golden State Warriors-Denver Nuggets",
-    "c": "Basket",
-    "s": "NBA",
-    "i": 1798169400000,
-    "d": 150,
-    "tv": [
-     "Sky Sport 1"
-    ]
-   },
    {
     "t": "NBA: New York Knicks-San Antonio Spurs",
     "c": "Basket",
@@ -4491,8 +4471,9 @@
     "i": 1798518600000,
     "d": 150,
     "tv": [
-     "LAB Channel",
-     "DAZN Italia"
+     "Fox Soccer Plus",
+     "fuboTV",
+     "FOX One"
     ]
    },
    {
@@ -4687,7 +4668,8 @@
     "i": 1798664400000,
     "d": 150,
     "tv": [
-     "Fox Soccer Plus"
+     "LAB Channel",
+     "DAZN Italia"
     ]
    },
    {
