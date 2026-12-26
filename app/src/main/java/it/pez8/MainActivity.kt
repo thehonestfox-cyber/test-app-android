@@ -37,7 +37,6 @@ import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
-import android.view.ViewOutlineProvider
 import android.view.WindowManager
 import android.view.animation.DecelerateInterpolator
 import android.view.animation.OvershootInterpolator
@@ -52,6 +51,7 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
+import android.widget.VideoView
 import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
@@ -1172,14 +1172,20 @@ class MainActivity : AppCompatActivity() {
             setOnClickListener { dialog.dismiss() }
         }
 
-        view.findViewById<ImageView>(R.id.menuLogoImage).apply {
-            outlineProvider = object : ViewOutlineProvider() {
-                override fun getOutline(v: View, outline: android.graphics.Outline) {
-                    outline.setOval(0, 0, v.width, v.height)
+        // Logo animato quadrato: nessun ritaglio ovale. Il video parte a ogni apertura
+        // del menu; se è terminato, un click lo ripete da capo.
+        val logoVideo = view.findViewById<VideoView>(R.id.menuLogoVideo).apply {
+            clipToOutline = false
+            setVideoURI(Uri.parse("android.resource://$packageName/${R.raw.settings_animation}"))
+            setOnPreparedListener { it.start() }
+            setOnClickListener {
+                if (!isPlaying) {
+                    seekTo(0)
+                    start()
                 }
             }
-            clipToOutline = true
         }
+        dialog.setOnDismissListener { logoVideo.suspend() }
 
         // Gruppo 1: Impostazioni
         view.findViewById<View>(R.id.menuPlayer).setOnClickListener { openCategory(0) }
