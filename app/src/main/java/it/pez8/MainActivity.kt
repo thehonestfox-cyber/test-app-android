@@ -40,7 +40,6 @@ import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
-import android.view.ViewOutlineProvider
 import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
 import android.widget.FrameLayout
@@ -1155,12 +1154,6 @@ class MainActivity : AppCompatActivity() {
 
         // Logo animato: il video parte a ogni apertura del menu; se è terminato, un click lo ripete.
         val logoVideo = view.findViewById<VideoView>(R.id.menuLogoVideo).apply {
-            outlineProvider = object : ViewOutlineProvider() {
-                override fun getOutline(v: View, outline: android.graphics.Outline) {
-                    outline.setOval(0, 0, v.width, v.height)
-                }
-            }
-            clipToOutline = true
             setVideoURI(Uri.parse("android.resource://$packageName/${R.raw.settings_animation}"))
             setOnPreparedListener { it.start() }
             setOnClickListener {
