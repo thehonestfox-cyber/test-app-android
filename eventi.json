@@ -1988,12 +1988,6 @@
   ],
   "ES": [
    {
-    "r": 17,
-    "h": "Athletic Bilbao Athletic B.",
-    "a": "Betis Siviglia Betis S.",
-    "s": 1797883200000
-   },
-   {
     "r": 18,
     "h": "Rayo Vallecano Rayo V.",
     "a": "Atletico Madrid Atletico M.",
@@ -3827,62 +3821,9 @@
  ],
  "sky_at": 1798239600000,
  "sport": {
-  "aggiornato": "2026-12-26T18:27:00+01:00",
+  "aggiornato": "2026-12-26T22:30:19+01:00",
   "stato": "ok",
   "eventi": [
-   {
-    "t": "Premier League: Tottenham-Bournemouth",
-    "c": "Calcio",
-    "s": "Premier League",
-    "i": 1798297200000,
-    "d": 150,
-    "tv": [
-     "Sky Sport Calcio"
-    ]
-   },
-   {
-    "t": "Serie A1: Macerata-San Giovanni in Marignano",
-    "c": "Volley",
-    "s": "Serie A1 femminile",
-    "i": 1798297200000,
-    "d": 150,
-    "tv": [
-     "Rai Sport"
-    ]
-   },
-   {
-    "t": "Serie B: Avellino vs Juve Stabia",
-    "c": "Calcio",
-    "s": "Serie B",
-    "i": 1798301700000,
-    "d": 150,
-    "tv": [
-     "LAB Channel",
-     "DAZN",
-     "DAZN Italia"
-    ]
-   },
-   {
-    "t": "Premier League: Hull City-Liverpool",
-    "c": "Calcio",
-    "s": "Premier League",
-    "i": 1798306200000,
-    "d": 150,
-    "tv": [
-     "Sky Sport Calcio",
-     "Sky Sport 1"
-    ]
-   },
-   {
-    "t": "SuperLega: Civitanova-Verona",
-    "c": "Volley",
-    "s": "SuperLega",
-    "i": 1798306200000,
-    "d": 150,
-    "tv": [
-     "Rai Sport"
-    ]
-   },
    {
     "t": "Serie A: Virtus Bologna-Derthona Tortona",
     "c": "Basket",
@@ -4095,8 +4036,9 @@
     "i": 1798417800000,
     "d": 150,
     "tv": [
-     "LAB Channel",
-     "DAZN Italia"
+     "Fox Soccer Plus",
+     "fuboTV",
+     "FOX One"
     ]
    },
    {
@@ -4494,7 +4436,8 @@
     "i": 1798889400000,
     "d": 150,
     "tv": [
-     "DAZN Italia"
+     "DAZN Italia",
+     "DAZN1"
     ]
    },
    {
@@ -4559,7 +4502,8 @@
     "i": 1798898400000,
     "d": 150,
     "tv": [
-     "DAZN Italia"
+     "DAZN Italia",
+     "DAZN1"
     ]
    },
    {
@@ -4569,6 +4513,8 @@
     "i": 1798898400000,
     "d": 150,
     "tv": [
+     "Sky Sport 251",
+     "Sky Sport Calcio",
      "DAZN Italia"
     ]
    },
@@ -4579,7 +4525,8 @@
     "i": 1798909200000,
     "d": 150,
     "tv": [
-     "DAZN Italia"
+     "DAZN Italia",
+     "DAZN1"
     ]
    },
    {
@@ -4589,6 +4536,8 @@
     "i": 1798919100000,
     "d": 150,
     "tv": [
+     "Sky Sport 251",
+     "Sky Sport Calcio",
      "DAZN Italia"
     ]
    }
