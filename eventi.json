@@ -3825,71 +3825,11 @@
    ]
   }
  ],
- "sky_at": 1798153200000,
+ "sky_at": 1798239600000,
  "sport": {
-  "aggiornato": "2026-12-25T20:38:24+01:00",
+  "aggiornato": "2026-12-26T00:53:55+01:00",
   "stato": "ok",
   "eventi": [
-   {
-    "t": "NBA: New York Knicks-San Antonio Spurs",
-    "c": "Basket",
-    "s": "NBA",
-    "i": 1798218000000,
-    "d": 150,
-    "tv": [
-     "Sky Sport 1"
-    ]
-   },
-   {
-    "t": "NBA: New York-San Antonio",
-    "c": "Basket",
-    "s": "NBA",
-    "i": 1798218000000,
-    "d": 150,
-    "tv": [
-     "Sky Sport Basket"
-    ]
-   },
-   {
-    "t": "NBA: Boston Celtics-Miami Heat",
-    "c": "Basket",
-    "s": "NBA",
-    "i": 1798227000000,
-    "d": 150,
-    "tv": [
-     "Sky Sport 1"
-    ]
-   },
-   {
-    "t": "NBA: Boston-Miami",
-    "c": "Basket",
-    "s": "NBA",
-    "i": 1798227000000,
-    "d": 150,
-    "tv": [
-     "Sky Sport Basket"
-    ]
-   },
-   {
-    "t": "NBA: L.A. Lakers-Philadelphia",
-    "c": "Basket",
-    "s": "NBA",
-    "i": 1798236000000,
-    "d": 150,
-    "tv": [
-     "Sky Sport Basket"
-    ]
-   },
-   {
-    "t": "NBA: L.A. Lakers-Philadelphia 76ers",
-    "c": "Basket",
-    "s": "NBA",
-    "i": 1798236000000,
-    "d": 150,
-    "tv": [
-     "Sky Sport 1"
-    ]
-   },
    {
     "t": "NBA: Minnesota-Oklahoma City",
     "c": "Basket",
@@ -4542,6 +4482,27 @@
     "tv": [
      "LAB Channel",
      "DAZN Italia"
+    ]
+   },
+   {
+    "t": "Saudi League: Al Nassr-Al Hilal",
+    "c": "Calcio",
+    "s": "Saudi League",
+    "i": 1798821000000,
+    "d": 150,
+    "tv": [
+     "Sportitalia"
+    ]
+   },
+   {
+    "t": "Premier League: Leeds-Everton",
+    "c": "Calcio",
+    "s": "Premier League",
+    "i": 1798833600000,
+    "d": 150,
+    "tv": [
+     "Sky Sport Calcio",
+     "Sky Sport 1"
     ]
    },
    {
