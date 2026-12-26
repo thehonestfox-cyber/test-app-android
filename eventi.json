@@ -3827,19 +3827,9 @@
  ],
  "sky_at": 1798239600000,
  "sport": {
-  "aggiornato": "2026-12-26T00:53:55+01:00",
+  "aggiornato": "2026-12-26T06:02:12+01:00",
   "stato": "ok",
   "eventi": [
-   {
-    "t": "NBA: Minnesota-Oklahoma City",
-    "c": "Basket",
-    "s": "NBA",
-    "i": 1798246800000,
-    "d": 150,
-    "tv": [
-     "Sky Sport Basket"
-    ]
-   },
    {
     "t": "NBA: Golden State Warriors-Denver Nuggets",
     "c": "Basket",
