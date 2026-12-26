@@ -3827,19 +3827,9 @@
  ],
  "sky_at": 1798239600000,
  "sport": {
-  "aggiornato": "2026-12-26T12:30:59+01:00",
+  "aggiornato": "2026-12-26T18:27:00+01:00",
   "stato": "ok",
   "eventi": [
-   {
-    "t": "Premier League: Aston Villa-Leeds United",
-    "c": "Calcio",
-    "s": "Premier League",
-    "i": 1798288200000,
-    "d": 150,
-    "tv": [
-     "Sky Sport Calcio"
-    ]
-   },
    {
     "t": "Premier League: Tottenham-Bournemouth",
     "c": "Calcio",
@@ -3984,13 +3974,15 @@
     ]
    },
    {
-    "t": "Serie B: Mantova-Padova",
+    "t": "Serie B: Mantova vs Calcio Padova",
     "c": "Calcio",
     "s": "Serie B",
     "i": 1798380000000,
     "d": 150,
     "tv": [
-     "DAZN"
+     "LAB Channel",
+     "DAZN",
+     "DAZN Italia"
     ]
    },
    {
@@ -4179,9 +4171,8 @@
     "i": 1798504200000,
     "d": 150,
     "tv": [
-     "Fox Soccer Plus",
-     "fuboTV",
-     "FOX One"
+     "LAB Channel",
+     "DAZN Italia"
     ]
    },
    {
