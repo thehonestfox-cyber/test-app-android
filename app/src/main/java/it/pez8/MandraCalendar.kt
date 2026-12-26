@@ -427,14 +427,11 @@ object MandraCalendar {
         val sport = if (cup != null) "Calcio" else sportOf(category) ?: return emptyList()
         val removed = memo(DEL)
         val edits = memo(OVR)
-        val idx = index(playlist)
+        val idx = if (cup == null) index(playlist) else null
         val cupIndex = cup?.let { ItalianEventChannels.Index(playlist, chanComparator) }
         return current().filter { it.sport == sport && (cup == null || cup.includes(it)) && !removed.has(key(it)) }.map { e ->
             val title = cup?.matchName(e.title) ?: e.title
-            val matches = cupIndex?.cupCandidates(title, e.tv) { broadcaster ->
-                val tokens = chanKey(broadcaster)
-                idx.joined[tokens.joinToString("")].orEmpty()
-            } ?: findChannels(e, idx, playlist)
+            val matches = cupIndex?.cupCandidates(title, e.tv) ?: findChannels(e, requireNotNull(idx), playlist)
             val allUrls = matches.flatMap { listOf(it.url) + it.fallbacks }.filter { it.isNotEmpty() }.distinct()
             val ch = matches.firstOrNull()
             val base = Channel(
@@ -447,7 +444,7 @@ object MandraCalendar {
                 start = e.start,
                 end = e.start + e.minutes * 60_000L,
                 evKey = key(e),
-                tv = if (cup == null) onTv(e) else e.tv.distinct().joinToString(" · "),
+                tv = if (cup == null) onTv(e) else ItalianEventChannels.cupGuide(e.tv).joinToString(" · "),
                 fallbacks = allUrls.drop(1)
             )
             val event = applyOverride(base, edits.optJSONObject(key(e)))

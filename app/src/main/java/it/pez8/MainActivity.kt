@@ -2,7 +2,6 @@ package it.pez8
 
 import android.app.PictureInPictureParams
 import android.content.ClipData
-import androidx.appcompat.app.AlertDialog
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.DialogInterface
@@ -17,9 +16,7 @@ import android.net.Uri
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
-import android.graphics.Paint
 import android.graphics.Rect
-import android.graphics.SweepGradient
 import android.graphics.Typeface
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.Drawable
@@ -40,7 +37,10 @@ import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
+import android.view.ViewOutlineProvider
 import android.view.WindowManager
+import android.view.animation.DecelerateInterpolator
+import android.view.animation.OvershootInterpolator
 import android.view.inputmethod.EditorInfo
 import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
@@ -52,7 +52,6 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
-import android.widget.VideoView
 import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
@@ -614,6 +613,9 @@ class MainActivity : AppCompatActivity() {
 
     private fun customAccentOn() = prefs.getBoolean("custom_accent", true)
 
+    private fun useDefaultSwitchYellow() = !customAccentOn() ||
+        prefs.getString("accent_key", null) !in setOf("custom", "black", "pearl", "echo")
+
     private fun selectedAccentColor() = when (prefs.getString("accent_key", null)) {
         "custom" -> prefs.getInt("custom_accent_color", Color.BLACK)
         "pearl" -> getColor(R.color.pez_custom_pearl)
@@ -799,7 +801,7 @@ class MainActivity : AppCompatActivity() {
     // Un rettangolo per riga a tutta larghezza (palette della categoria), con l'animazione alla pressione
     // anche quando si entra; distanza tra i rettangoli 8dp (griglia M3)
     private fun homeCard(icon: Int, title: String, sub: String, onClick: () -> Unit): View =
-        CategoryTile(this, icon, title, sub, onTap = onClick).apply {
+        CategoryTile(this, icon, title, sub, yellowBadge = useDefaultSwitchYellow(), onTap = onClick).apply {
             layoutParams = LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(8) }
         }
 
@@ -1122,7 +1124,8 @@ class MainActivity : AppCompatActivity() {
         page.findViewById<LinearLayout>(R.id.settingsList).apply {
             EventCountry.entries.forEachIndexed { index, country ->
                 val tile = CategoryTile(
-                    this@MainActivity, country.flagRes, country.label, country.subtitle, tintIcon = country.cup != null
+                    this@MainActivity, country.flagRes, country.label, country.subtitle, tintIcon = country.cup != null,
+                    yellowBadge = useDefaultSwitchYellow()
                 ) { showUser(eventsSectionId, country = country) }
                 addView(tile, LinearLayout.LayoutParams(MATCH, WRAP).apply {
                     if (index > 0) topMargin = dp(8)
@@ -1134,13 +1137,30 @@ class MainActivity : AppCompatActivity() {
 
     // ---------- Menu (pulsante in alto a destra della home) ----------
 
+    private fun MaterialButton.useMenuPressScale() {
+        val pressCurve = DecelerateInterpolator()
+        val releaseCurve = OvershootInterpolator(1.8f)
+        setOnTouchListener { _, event ->
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> animate().scaleX(0.92f).scaleY(0.92f)
+                    .setDuration(120L).setInterpolator(pressCurve).start()
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> animate().scaleX(1f).scaleY(1f)
+                    .setDuration(250L).setInterpolator(releaseCurve).start()
+            }
+            false // MaterialButton gestisce ancora ripple e click; lo scroll può annullare il tocco.
+        }
+    }
+
     // Menu PEZ8 con misure da dialog_settings.xml ed EchoBottomSheetStyle dell’APK Echo Expressive:
     // - MaterialButtonGroup.Connected con spacing="-4dp" e SideBarButton (animazione morph Material3Expressive al tocco!)
     // - Apertura con peekHeight = 512dp; quando espansa a tutto schermo, lo swipe verso il basso torna sempre a 512dp senza chiudersi.
     private fun showMenu() {
         val dialog = com.google.android.material.bottomsheet.BottomSheetDialog(this)
         val view = layoutInflater.inflate(R.layout.dialog_settings, null) as ViewGroup
-        view.descendants.filterIsInstance<MaterialButton>().forEach { it.useMenuFocus() }
+        view.descendants.filterIsInstance<MaterialButton>().forEach { button ->
+            button.useMenuFocus()
+            if (button.isClickable) button.useMenuPressScale()
+        }
 
         fun openCategory(tab: Int) {
             dialog.dismiss()
@@ -1152,18 +1172,14 @@ class MainActivity : AppCompatActivity() {
             setOnClickListener { dialog.dismiss() }
         }
 
-        // Logo animato: il video parte a ogni apertura del menu; se è terminato, un click lo ripete.
-        val logoVideo = view.findViewById<VideoView>(R.id.menuLogoVideo).apply {
-            setVideoURI(Uri.parse("android.resource://$packageName/${R.raw.settings_animation}"))
-            setOnPreparedListener { it.start() }
-            setOnClickListener {
-                if (!isPlaying) {
-                    seekTo(0)
-                    start()
+        view.findViewById<ImageView>(R.id.menuLogoImage).apply {
+            outlineProvider = object : ViewOutlineProvider() {
+                override fun getOutline(v: View, outline: android.graphics.Outline) {
+                    outline.setOval(0, 0, v.width, v.height)
                 }
             }
+            clipToOutline = true
         }
-        dialog.setOnDismissListener { logoVideo.suspend() }
 
         // Gruppo 1: Impostazioni
         view.findViewById<View>(R.id.menuPlayer).setOnClickListener { openCategory(0) }
@@ -1363,6 +1379,7 @@ class MainActivity : AppCompatActivity() {
     // - Mappa solo sullo STESSO segmento esatto (mai hlsLatestSegmentUrl su un altro segmento, che
     //   causava scatti/lag di PTS e crash MediaCodec dopo qualche minuto).
     @Volatile private var hlsRootUrl: String = ""
+    @Volatile private var nativeHlsVariants = false
     @Volatile private var hlsInitialRedirectUrl: String = ""
     @Volatile private var hlsActiveRedirectUrl: String = ""
     @Volatile private var hlsInitialBasePrefix: String = ""
@@ -1374,24 +1391,12 @@ class MainActivity : AppCompatActivity() {
     @Volatile private var hlsLastValidM3u8At: Long = 0L
     @Volatile private var hlsLastRenewAt: Long = 0L
     @Volatile private var hlsPendingDiscontinuitySeq: Long = -1L
+    @Volatile private var hlsPollRetry = HlsEdgeRetry()
+    private var hlsTimeline = HlsEdgeTimeline()
+    @Volatile private var statsHlsAlignment = ""
     private val hlsRenewLock = Any()
     private val hlsSegBySeq = ConcurrentHashMap<Long, String>()
-    private val hlsSegByName = ConcurrentHashMap<String, String>()
     private val hlsSeqByUrl = ConcurrentHashMap<String, Long>()
-    private val hlsDeliveredSegNames: MutableSet<String> =
-        Collections.synchronizedSet(object : LinkedHashSet<String>() {
-            override fun add(element: String): Boolean {
-                val added = super.add(element)
-                while (size > 96) {
-                    val it = iterator()
-                    if (it.hasNext()) {
-                        it.next()
-                        it.remove()
-                    } else break
-                }
-                return added
-            }
-        })
 
     // Diagnostica flusso in tempo reale ("Statistiche flusso" in Impostazioni › Generali)
     @Volatile private var statsRebufCount: Int = 0
@@ -1404,19 +1409,12 @@ class MainActivity : AppCompatActivity() {
 
     private val m3u8UriAttrRe = Regex("""URI="([^"]+)"""")
     private val m3u8MediaSeqRe = Regex("""#EXT-X-MEDIA-SEQUENCE:(\d+)""")
-    private val trailingDigitsRe = Regex("""(\d+)(?=\.[A-Za-z0-9]+$)""")
 
     private fun dirPrefix(u: HttpUrl): String {
         val s = u.newBuilder().query(null).fragment(null).build().toString()
         val slash = s.lastIndexOf('/')
         return if (slash > 8) s.substring(0, slash + 1) else "$s/"
     }
-
-    private fun segFileName(urlStr: String): String =
-        urlStr.substringBefore('?').substringBefore('#').substringAfterLast('/')
-
-    private fun segTailNumber(urlStr: String): Long? =
-        trailingDigitsRe.find(segFileName(urlStr))?.groupValues?.get(1)?.toLongOrNull()
 
     private fun readM3u8Text(resp: Response): String {
         val bytes = resp.body?.bytes() ?: return ""
@@ -1437,7 +1435,7 @@ class MainActivity : AppCompatActivity() {
         trimmed.startsWith("#EXTINF", ignoreCase = true) ||
             trimmed.startsWith("#EXT-X-BYTERANGE", ignoreCase = true) ||
             trimmed.startsWith("#EXT-X-PROGRAM-DATE-TIME", ignoreCase = true) ||
-            trimmed.startsWith("#EXT-X-DISCONTINUITY", ignoreCase = true)
+            trimmed.equals("#EXT-X-DISCONTINUITY", ignoreCase = true)
 
     /**
      * Assolutizza gli URL relativi e protegge la continuità temporale sui pannelli Xtream multi-nodo:
@@ -1448,11 +1446,10 @@ class MainActivity : AppCompatActivity() {
      * - Se il rinnovo cambia nodo edge (host:port diverso), inserisce lo standard `#EXT-X-DISCONTINUITY`
      *   sul primo nuovo segmento così il decoder riallinea i timestamp PTS senza scatti né salti.
      */
-    private fun absolutizeAndIndexM3u8(
+    @Synchronized private fun absolutizeAndIndexM3u8(
         body: String,
         baseUrl: HttpUrl,
-        switchedEdgeNode: Boolean = false,
-        afterTokenRenew: Boolean = false
+        switchedEdgeNode: Boolean = false
     ): String {
         val mediaSeqMatch = m3u8MediaSeqRe.find(body)
         val baseMediaSeq = mediaSeqMatch?.groupValues?.get(1)?.toLongOrNull() ?: 0L
@@ -1482,7 +1479,7 @@ class MainActivity : AppCompatActivity() {
             return sb.toString()
         }
 
-        class SegEntry(val seq: Long, val metaLines: List<String>, val absUrl: String, val fileName: String)
+        class SegEntry(var seq: Long, val metaLines: List<String>, val absUrl: String)
 
         val headerLines = ArrayList<String>()
         val footerLines = ArrayList<String>()
@@ -1511,30 +1508,25 @@ class MainActivity : AppCompatActivity() {
                 }
             } else {
                 val abs = baseUrl.resolve(t)?.toString() ?: t
-                val fn = segFileName(abs)
-                entries.add(SegEntry(curSeq, ArrayList(pendingMeta), abs, fn))
+                entries.add(SegEntry(curSeq, ArrayList(pendingMeta), abs))
                 pendingMeta.clear()
                 curSeq++
             }
         }
         footerLines.addAll(pendingMeta)
 
-        // Indicizza sempre tutti i segmenti del nuovo token (serve anche a resolveRenewedSegmentUrl)
-        for (e in entries) {
-            hlsSegBySeq[e.seq] = e.absUrl
-            hlsSeqByUrl[e.absUrl] = e.seq
-            if (e.fileName.isNotEmpty()) hlsSegByName[e.fileName] = e.absUrl
-        }
-        if (hlsSegBySeq.size > 120) {
-            val cutoff = curSeq - 60L
-            val itSeq = hlsSegBySeq.keys.iterator()
-            while (itSeq.hasNext()) if (itSeq.next() < cutoff) itSeq.remove()
-            val itUrl = hlsSeqByUrl.entries.iterator()
-            while (itUrl.hasNext()) if (itUrl.next().value < cutoff) itUrl.remove()
-            if (hlsSegByName.size > 160) hlsSegByName.clear()
-        }
-
         if (entries.isEmpty()) return body
+        val node = edgeAuthority(baseUrl)
+        val stamps = HlsEdgeTimeline.stamps(entries.map { it.metaLines })
+        val mapping = hlsTimeline.mapping(node, baseMediaSeq, stamps)
+        val changedEdge = switchedEdgeNode || mapping.switched
+        if (!HlsContinuity.canSwitchEdge(hlsLastValidM3u8.isNotEmpty(), changedEdge, mapping.verified)) {
+            statsHlsAlignment = "Nodo: allineamento non verificabile; riprovo"
+            hlsLastValidM3u8At = 0L
+            throw IOException("HLS: cambio nodo senza allineamento temporale verificabile")
+        }
+        for (entry in entries) entry.seq += mapping.offset
+        curSeq += mapping.offset
 
         // Se un rinnovo ci ha spostato su un nodo leggermente indietro (anche dietro lo stesso reverse proxy!):
         // 1) se TUTTA la playlist è dietro all'ultima sequenza già vista o già scaricata (entro 10 segmenti),
@@ -1543,22 +1535,39 @@ class MainActivity : AppCompatActivity() {
         val prevMaxSeq = hlsMaxSeenMediaSeq
         val maxDelivSeq = hlsMaxDeliveredMediaSeq
         val lastEntrySeq = entries.last().seq
-        val smallBackwardStep = prevMaxSeq >= 0L && lastEntrySeq < prevMaxSeq && (prevMaxSeq - lastEntrySeq) <= 10L
+        val smallBackwardStep = prevMaxSeq >= 0L && lastEntrySeq < prevMaxSeq && (mapping.verified || (prevMaxSeq - lastEntrySeq) <= 10L)
         val allBehindDelivered = maxDelivSeq >= 0L && lastEntrySeq <= maxDelivSeq && (maxDelivSeq - lastEntrySeq) <= 10L
-        val allAlreadyDelivered = entries.all { it.fileName.isNotEmpty() && it.fileName in hlsDeliveredSegNames }
-        if ((smallBackwardStep || allBehindDelivered || allAlreadyDelivered) && hlsLastValidM3u8.isNotEmpty()) {
+        if ((smallBackwardStep || allBehindDelivered) && hlsLastValidM3u8.isNotEmpty()) {
+            if (changedEdge) {
+                statsHlsAlignment = "Nodo: finestra arretrata; riprovo"
+                hlsLastValidM3u8At = 0L
+                throw IOException("HLS: finestra del nuovo nodo arretrata")
+            }
             return hlsLastValidM3u8
+        }
+
+        // Solo una finestra accettata può aggiornare gli URL di recupero.
+        if (changedEdge) statsHlsAlignment = "Nodo: allineamento temporale verificato"
+        for (e in entries) {
+            hlsSegBySeq[e.seq] = e.absUrl
+            hlsSeqByUrl[e.absUrl] = e.seq
+        }
+        if (hlsSegBySeq.size > 120) {
+            val cutoff = curSeq - 60L
+            val itSeq = hlsSegBySeq.keys.iterator()
+            while (itSeq.hasNext()) if (itSeq.next() < cutoff) itSeq.remove()
+            val itUrl = hlsSeqByUrl.entries.iterator()
+            while (itUrl.hasNext()) if (itUrl.next().value < cutoff) itUrl.remove()
         }
 
         // 2) Taglia dalla testa i segmenti già scaricati SOLO se c'è un vero cambio di nodo edge
         //    (NON inserire mai #EXT-X-DISCONTINUITY su normali rinnovi dello stesso flusso perché
         //    resetta TsExtractor/MediaCodec a metà GOP e blocca il video lasciando andare l'audio!)
         var startIdx = 0
-        if (switchedEdgeNode) {
+        if (switchedEdgeNode || mapping.switched) {
             while (startIdx < entries.size - 1) {
                 val e = entries[startIdx]
-                val alreadySeen = (e.fileName.isNotEmpty() && e.fileName in hlsDeliveredSegNames) ||
-                    (maxDelivSeq >= 0L && e.seq <= maxDelivSeq && (maxDelivSeq - e.seq) <= 10L)
+                val alreadySeen = (maxDelivSeq >= 0L && e.seq <= maxDelivSeq && (mapping.verified || (maxDelivSeq - e.seq) <= 10L))
                 if (alreadySeen) startIdx++ else break
             }
             hlsPendingDiscontinuitySeq = entries[startIdx].seq
@@ -1585,10 +1594,14 @@ class MainActivity : AppCompatActivity() {
         }
         var discPresentInWindow = false
         for (e in kept) {
-            val hasDisc = e.metaLines.any { it.trim().startsWith("#EXT-X-DISCONTINUITY", ignoreCase = true) }
+            val hasDisc = e.metaLines.any { it.trim().equals("#EXT-X-DISCONTINUITY", ignoreCase = true) }
             if (e.seq == discSeq) {
                 discPresentInWindow = true
                 if (!hasDisc) sb.append("#EXT-X-DISCONTINUITY\n")
+            }
+            // Se il tag PDT era nella testa tagliata, conserva l'orario del primo segmento esposto.
+            if (startIdx > 0 && e === kept.first() && e.metaLines.none { it.trimStart().startsWith("#EXT-X-PROGRAM-DATE-TIME:") }) {
+                stamps[startIdx]?.let { sb.append("#EXT-X-PROGRAM-DATE-TIME:").append(Instant.ofEpochMilli(it.start)).append('\n') }
             }
             for (m in e.metaLines) sb.append(m).append('\n')
             sb.append(e.absUrl).append('\n')
@@ -1598,6 +1611,7 @@ class MainActivity : AppCompatActivity() {
         }
         for (f in footerLines) sb.append(f).append('\n')
         val out = sb.toString()
+        hlsTimeline.accept(node, mapping, entries.first().seq, stamps)
         hlsLastValidM3u8 = out
         return out
     }
@@ -1649,49 +1663,16 @@ class MainActivity : AppCompatActivity() {
                     return null
                 }
                 val freshUrl = r.request.url
-                // Se riautenticando su root siamo su una master playlist, seguiamo anche la prima variante
-                val lines = text.lineSequence().map { it.trim() }.filter { it.isNotEmpty() && !it.startsWith("#") }.toList()
-                if (lines.isNotEmpty() && lines.first().substringBefore('?').lowercase(Locale.ROOT).endsWith(".m3u8")) {
-                    val variantHttpUrl = freshUrl.resolve(lines.first())
-                    if (variantHttpUrl != null && hlsRootUrl == root) {
-                        val vr = try {
-                            rawPlayerOkHttp.newCall(reqRoot.newBuilder().url(variantHttpUrl).build()).execute()
-                        } catch (_: IOException) {
-                            null
-                        }
-                        vr?.use { vResp ->
-                            if (hlsRootUrl != root) return null
-                            if (vResp.isSuccessful) {
-                                val vText = readM3u8Text(vResp)
-                                if (vText.contains("#EXTM3U")) {
-                                    val vFinal = vResp.request.url
-                                    val newEdge = edgeAuthority(vFinal)
-                                    val prevEdge = hlsActiveEdgeAuthority
-                                    val switched = prevEdge.isNotEmpty() && prevEdge != newEdge
-                                    hlsActiveEdgeAuthority = newEdge
-                                    hlsActiveRedirectUrl = vFinal.toString()
-                                    hlsActiveBasePrefix = dirPrefix(vFinal)
-                                    val out = absolutizeAndIndexM3u8(
-                                        vText, vFinal, switchedEdgeNode = switched, afterTokenRenew = true
-                                    )
-                                    hlsLastValidM3u8At = SystemClock.elapsedRealtime()
-                                    statsTokenRenews++
-                                    statsLastEvent = triggerReason + (if (switched) " [nodo]" else "")
-                                    return out
-                                }
-                            }
-                        }
-                    }
-                }
+                if (HlsContinuity.isMultivariant(text)) return null
                 val newEdge = edgeAuthority(freshUrl)
                 val prevEdge = hlsActiveEdgeAuthority
                 val switched = prevEdge.isNotEmpty() && prevEdge != newEdge
+                val out = absolutizeAndIndexM3u8(
+                    text, freshUrl, switchedEdgeNode = switched
+                )
                 hlsActiveEdgeAuthority = newEdge
                 hlsActiveRedirectUrl = freshUrl.toString()
                 hlsActiveBasePrefix = dirPrefix(freshUrl)
-                val out = absolutizeAndIndexM3u8(
-                    text, freshUrl, switchedEdgeNode = switched, afterTokenRenew = true
-                )
                 hlsLastValidM3u8At = SystemClock.elapsedRealtime()
                 statsTokenRenews++
                 statsLastEvent = triggerReason + (if (switched) " [nodo]" else "")
@@ -1701,8 +1682,6 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun markSegmentDelivered(segUrl: String, originalReqUrl: String = "") {
-        val fn = segFileName(segUrl)
-        if (fn.isNotEmpty()) hlsDeliveredSegNames.add(fn)
         val seq = hlsSeqByUrl[segUrl]
             ?: (if (originalReqUrl.isNotEmpty()) hlsSeqByUrl[originalReqUrl] else null)
         if (seq != null && seq > hlsMaxDeliveredMediaSeq) {
@@ -1710,37 +1689,15 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun resolveRenewedSegmentUrl(failedUrl: String): String? {
-        val knownSeq = hlsSeqByUrl[failedUrl]
-        if (knownSeq != null) {
-            hlsSegBySeq[knownSeq]?.let { if (it != failedUrl) return it }
-        }
-        val fn = segFileName(failedUrl)
-        if (fn.isNotEmpty()) {
-            hlsSegByName[fn]?.let { if (it != failedUrl) return it }
-        }
-        val num = segTailNumber(failedUrl)
-        if (num != null) {
-            hlsSegBySeq[num]?.let { if (it != failedUrl) return it }
-            for ((k, v) in hlsSegByName) {
-                if (segTailNumber(k) == num && v != failedUrl) return v
-            }
-        }
-        val oldPref = hlsInitialBasePrefix
-        val newPref = hlsActiveBasePrefix
-        if (oldPref.isNotEmpty() && newPref.isNotEmpty() && oldPref != newPref && failedUrl.startsWith(oldPref)) {
-            return newPref + failedUrl.removePrefix(oldPref)
-        }
-        // Mai restituire un segmento diverso (es. l'ultimo della playlist): causerebbe salti PTS e scatti/crash!
-        return null
-    }
+    private fun resolveRenewedSegmentUrl(failedUrl: String): String? =
+        HlsContinuity.replacement(failedUrl, hlsSeqByUrl, hlsSegBySeq)
 
     private val xtreamStreamInterceptor = Interceptor { chain ->
         val req = chain.request()
         val reqUrl = req.url.toString()
 
         val root = hlsRootUrl
-        if (root.isEmpty()) return@Interceptor chain.proceed(req)
+        if (root.isEmpty() || nativeHlsVariants) return@Interceptor chain.proceed(req)
 
         // 1) Richiesta iniziale verso la root HLS: indicizza subito numeri di sequenza e prefisso post-302
         if (reqUrl == root) {
@@ -1750,6 +1707,10 @@ class MainActivity : AppCompatActivity() {
                 val finalStr = finalUrl.toString()
                 val text = readM3u8Text(resp)
                 if (text.contains("#EXTM3U")) {
+                    if (HlsContinuity.isMultivariant(text)) {
+                        if (root == hlsRootUrl) nativeHlsVariants = true
+                        return@Interceptor buildM3u8Response(resp, text)
+                    }
                     hlsActiveEdgeAuthority = edgeAuthority(finalUrl)
                     if (finalStr != root) {
                         hlsInitialRedirectUrl = finalStr
@@ -1773,6 +1734,7 @@ class MainActivity : AppCompatActivity() {
 
         // 2) Refresh periodico della playlist HLS (.m3u8)
         if (isPlaylistPoll) {
+            val retry = hlsPollRetry
             val active = if (initRedir.isNotEmpty() && reqUrl == initRedir) {
                 hlsActiveRedirectUrl.ifEmpty { reqUrl }
             } else {
@@ -1802,10 +1764,12 @@ class MainActivity : AppCompatActivity() {
             if (!isRecoverableHttpStatus(resp.code) && resp.isSuccessful) {
                 val body = readM3u8Text(resp)
                 if (body.contains("#EXTM3U")) {
+                    retry.playlistLoaded()
                     val fUrl = resp.request.url
                     val newEdge = edgeAuthority(fUrl)
                     val prevEdge = hlsActiveEdgeAuthority
                     val switched = prevEdge.isNotEmpty() && prevEdge != newEdge
+                    val out = absolutizeAndIndexM3u8(body, fUrl, switchedEdgeNode = switched)
                     hlsActiveEdgeAuthority = newEdge
                     if (hlsInitialRedirectUrl.isEmpty() && fUrl.toString() != root) {
                         hlsInitialRedirectUrl = fUrl.toString()
@@ -1813,10 +1777,18 @@ class MainActivity : AppCompatActivity() {
                         hlsInitialBasePrefix = dirPrefix(fUrl)
                         hlsActiveBasePrefix = hlsInitialBasePrefix
                     }
-                    return@Interceptor buildM3u8Response(resp, absolutizeAndIndexM3u8(body, fUrl, switchedEdgeNode = switched))
+                    return@Interceptor buildM3u8Response(resp, out)
                 }
             }
             val prevCode = resp.code
+            // Restituire la risposta originale attiva il normale backoff Media3: nessun
+            // nuovo token né richiesta alla root per un singolo 509 sul nodo in uso.
+            if (retry.deferRenewal(prevCode, root == hlsRootUrl &&
+                    edgeAuthority(forwarded.url) == hlsActiveEdgeAuthority &&
+                    edgeAuthority(resp.request.url) == hlsActiveEdgeAuthority)) {
+                statsLastEvent = "HTTP 509: riprovo sul nodo corrente"
+                return@Interceptor resp
+            }
             resp.close()
             val renewed = renewHlsSessionSync(req, root, "Token 302 rinnovato (HTTP $prevCode)")
             if (renewed != null) {
@@ -1836,13 +1808,7 @@ class MainActivity : AppCompatActivity() {
         // se un altro utente invalida il token a metà visione e il segmento dà 401/403/404/5xx
         // (ERROR_CODE_IO_BAD_HTTP_STATUS), rinnova di nascosto il token su root e scarica il
         // segmento corrispondente col nuovo token senza mai far andare in errore ExoPlayer!
-        val mappedInitial = run {
-            val oldPref = hlsInitialBasePrefix
-            val newPref = hlsActiveBasePrefix
-            if (oldPref.isNotEmpty() && newPref.isNotEmpty() && oldPref != newPref && reqUrl.startsWith(oldPref)) {
-                newPref + reqUrl.removePrefix(oldPref)
-            } else reqUrl
-        }
+        val mappedInitial = resolveRenewedSegmentUrl(reqUrl) ?: reqUrl
         val mappedHttpUrl = if (mappedInitial != reqUrl) mappedInitial.toHttpUrlOrNull() else null
         val segReq = if (mappedHttpUrl != null) req.newBuilder().url(mappedHttpUrl).build() else req
         val segResp = try {
@@ -1977,8 +1943,11 @@ class MainActivity : AppCompatActivity() {
     private fun isActivePlayWanted(): Boolean = player.playWhenReady
     private fun isActiveBuffering(): Boolean = player.playbackState == Player.STATE_BUFFERING
 
-    private fun clearHlsStreamState() {
+    @Synchronized private fun clearHlsStreamState() {
+        hlsTimeline = HlsEdgeTimeline()
+        statsHlsAlignment = ""
         hlsRootUrl = ""
+        hlsPollRetry = HlsEdgeRetry()
         hlsInitialRedirectUrl = ""
         hlsActiveRedirectUrl = ""
         hlsInitialBasePrefix = ""
@@ -1991,9 +1960,8 @@ class MainActivity : AppCompatActivity() {
         hlsLastRenewAt = 0L
         hlsPendingDiscontinuitySeq = -1L
         hlsSegBySeq.clear()
-        hlsSegByName.clear()
         hlsSeqByUrl.clear()
-        hlsDeliveredSegNames.clear()
+        nativeHlsVariants = false
     }
 
     private fun resetStreamStats() {
@@ -2165,7 +2133,8 @@ class MainActivity : AppCompatActivity() {
             val renew = if (statsTokenRenews > 0) " · tok:${statsTokenRenews}" else ""
             statsView.text = "$fmt · buf ${String.format(Locale.US, "%.1fs", bufSec)} · $speed$res\n" +
                 "$host · $bufProfile · rebuf:$statsRebufCount drop:$statsDropCount$renew\n" +
-                "Ultimo: $statsLastEvent"
+                "Ultimo: $statsLastEvent" +
+                if (statsHlsAlignment.isNotEmpty()) "\n$statsHlsAlignment" else ""
             ui.postDelayed(this, 1_000L)
         }
     }
@@ -4424,7 +4393,7 @@ class MainActivity : AppCompatActivity() {
             return
         }
         if (chips.isEmpty()) {
-            chipBar.visibility = View.INVISIBLE
+            chipBar.visibility = if (userLive) View.GONE else View.INVISIBLE
             chipAdapter.submit(emptyList(), null)
             return
         }
@@ -4678,6 +4647,8 @@ class MainActivity : AppCompatActivity() {
         stillCurrent: () -> Boolean,
         onComplete: (Boolean) -> Unit
     ): Boolean {
+        // La coda UEFA contiene già tutte le fonti Sky/Prime ammesse: non cercare per titolo.
+        if (UefaCup.fromLabel(currentChannel?.category.orEmpty()) != null) return false
         // Non passare a un omonimo italiano quando si sta guardando un server specifico.
         if (completaSource is CompletaSource.VegetaServer) return false
         val autoOn = mandraAutoOn()
@@ -5452,8 +5423,7 @@ class MainActivity : AppCompatActivity() {
         enabled: Boolean = true,
         onChange: (Boolean) -> Unit
     ): View {
-        val useHomeSwitch = !customAccentOn() || prefs.getString("accent_key", null) !in setOf("custom", "black", "pearl", "echo")
-        val switchContext = if (useHomeSwitch) androidx.appcompat.view.ContextThemeWrapper(this, R.style.PezHomeSwitch) else this
+        val switchContext = if (useDefaultSwitchYellow()) androidx.appcompat.view.ContextThemeWrapper(this, R.style.PezHomeSwitch) else this
         val sw = MaterialSwitch(switchContext).apply {
             // La riga riceve il tocco: propaga la pressione anche al selettore del cursore.
             isDuplicateParentStateEnabled = true
@@ -6832,8 +6802,6 @@ class MainActivity : AppCompatActivity() {
     private fun cacheFile(url: String) =
         java.io.File(cacheDir, "pl_" + Integer.toHexString(url.hashCode()) + ".m3u")
 
-    private fun playlistRank(url: String) = 1
-
     private data class InternationalPlaylist(val stamp: Long, val channels: List<Channel>)
     private val internationalCache = ConcurrentHashMap<String, InternationalPlaylist>()
 
@@ -6845,7 +6813,7 @@ class MainActivity : AppCompatActivity() {
             val lm = f.lastModified()
             if (lm <= 0L) return null
             if (includeForeign) internationalCache[url]?.takeIf { it.stamp == lm }?.let { return it.channels }
-            f.bufferedReader().use { M3U.parse(it, playlistRank(url), includeForeign) }.also {
+            f.bufferedReader().use { M3U.parse(it, includeForeign = includeForeign) }.also {
                 if (includeForeign) internationalCache[url] = InternationalPlaylist(lm, it) else cache[url] = it
                 fetchedAt.putIfAbsent(url, lm)
             }
@@ -6859,7 +6827,7 @@ class MainActivity : AppCompatActivity() {
     @Volatile private var lastPlaylistError = ""
 
     // Scarica un indirizzo direttamente su file temporaneo e fa il parsing riga per riga (basso uso RAM su liste enormi)
-    private fun fetchPlaylistOnce(url: String, ua: String, rank: Int, dest: java.io.File, includeForeign: Boolean): List<Channel>? {
+    private fun fetchPlaylistOnce(url: String, ua: String, dest: java.io.File, includeForeign: Boolean): List<Channel>? {
         val tmp = try { java.io.File.createTempFile(dest.name, ".tmp", dest.parentFile) } catch (_: java.io.IOException) {
             lastPlaylistError = "cache della playlist non scrivibile"
             return null
@@ -6888,7 +6856,7 @@ class MainActivity : AppCompatActivity() {
                         inp.copyTo(out, 16 * 1024)
                     }
                 }
-                val list = tmp.bufferedReader().use { M3U.parse(it, rank, includeForeign) }
+                val list = tmp.bufferedReader().use { M3U.parse(it, includeForeign = includeForeign) }
                 if (list.isEmpty()) {
                     tmp.delete()
                     lastPlaylistError = "il server ha risposto ma senza canali (credenziali errate, scadute o linea già in uso)"
@@ -6934,14 +6902,13 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun downloadPlaylist(url: String, includeForeign: Boolean = false): List<Channel>? {
-        val rank = playlistRank(url)
         val dest = cacheFile(url)
         val uas = listOf("VLC/3.0.20 LibVLC/3.0.20", "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36")
         var denied = false
         for ((i, cand) in playlistCandidates(url).withIndex()) {
             // se il primo tentativo è "accesso negato" riprova con l'altro User-Agent, altrimenti uno solo per variante
-            val list = fetchPlaylistOnce(cand, uas[0], rank, dest, includeForeign)
-                ?: if (i == 0 && lastPlaylistError.contains("negato")) fetchPlaylistOnce(cand, uas[1], rank, dest, includeForeign) else null
+            val list = fetchPlaylistOnce(cand, uas[0], dest, includeForeign)
+                ?: if (i == 0 && lastPlaylistError.contains("negato")) fetchPlaylistOnce(cand, uas[1], dest, includeForeign) else null
             if (list != null) {
                 lastPlaylistError = ""
                 if (includeForeign) {
@@ -7008,8 +6975,8 @@ class MainActivity : AppCompatActivity() {
     // dinamicamente per tutta l'interfaccia (toggle, pulsanti, testo, ecc.)
     private class AccentResources(
         res: Resources,
-        private var primaryColor: Int,
-        private var onPrimaryColor: Int
+        private val primaryColor: Int,
+        private val onPrimaryColor: Int
     ) : Resources(res.assets, res.displayMetrics, res.configuration) {
         override fun getColor(id: Int): Int {
             return when (id) {
@@ -7031,21 +6998,13 @@ class MainActivity : AppCompatActivity() {
     // Wrapper contesto che applica i colori personalizzati dinamicamente
     private class AccentContextWrapper(
         context: Context,
-        primaryColor: Int,
-        onPrimaryColor: Int
+        private val primaryColor: Int,
+        private val onPrimaryColor: Int
     ) : ContextWrapper(context) {
         private var resources: Resources? = null
-        private var primaryColor: Int = primaryColor
-        private var onPrimaryColor: Int = onPrimaryColor
 
         override fun getResources(): Resources {
             return resources ?: AccentResources(super.getResources(), primaryColor, onPrimaryColor).also { resources = it }
-        }
-
-        fun updateColors(primary: Int, onPrimary: Int) {
-            primaryColor = primary
-            onPrimaryColor = onPrimary
-            resources = null
         }
     }
 }
