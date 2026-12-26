@@ -16,10 +16,8 @@ import android.net.Uri
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
-import android.graphics.ImageDecoder
 import android.graphics.Rect
 import android.graphics.Typeface
-import android.graphics.drawable.AnimatedImageDrawable
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
@@ -1174,64 +1172,20 @@ class MainActivity : AppCompatActivity() {
             setOnClickListener { dialog.dismiss() }
         }
 
-        // Logo animato quadrato e trasparente: nessun ritaglio ovale, si vede lo sfondo
-        // del menu invece del quadrato nero. Parte a ogni apertura; se è terminato,
-        // un click lo ripete da capo. API 28+: WebP animato con alfa. API < 28: MP4.
-        val logoVideo = view.findViewById<VideoView>(R.id.menuLogoVideo)
-        val logoImage = view.findViewById<ImageView>(R.id.menuLogoImage)
-
-        fun startLogoVideo() {
-            logoVideo.visibility = View.VISIBLE
-            logoVideo.apply {
-                clipToOutline = false
-                setVideoURI(Uri.parse("android.resource://$packageName/${R.raw.settings_animation}"))
-                setOnPreparedListener { it.start() }
-                setOnClickListener {
-                    if (!isPlaying) {
-                        seekTo(0)
-                        start()
-                    }
+        // Logo animato quadrato: nessun ritaglio ovale. Il video parte a ogni apertura
+        // del menu; se è terminato, un click lo ripete da capo.
+        val logoVideo = view.findViewById<VideoView>(R.id.menuLogoVideo).apply {
+            clipToOutline = false
+            setVideoURI(Uri.parse("android.resource://$packageName/${R.raw.settings_animation}"))
+            setOnPreparedListener { it.start() }
+            setOnClickListener {
+                if (!isPlaying) {
+                    seekTo(0)
+                    start()
                 }
             }
-            dialog.setOnDismissListener { logoVideo.suspend() }
         }
-
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            logoImage.visibility = View.VISIBLE
-            var logoDrawable: AnimatedImageDrawable? = null
-            dialog.setOnDismissListener { logoDrawable?.stop() }
-            logoImage.setOnClickListener {
-                val d = logoDrawable
-                if (d != null && !d.isRunning) {
-                    d.stop()
-                    d.start()
-                }
-            }
-            Thread {
-                val decoded = try {
-                    val source = ImageDecoder.createSource(resources, R.raw.settings_animation_alpha)
-                    ImageDecoder.decodeDrawable(source) as? AnimatedImageDrawable
-                } catch (e: Exception) {
-                    null
-                }
-                ui.post {
-                    val d = decoded
-                    if (d != null) {
-                        if (dialog.isShowing) {
-                            d.repeatCount = 0
-                            logoDrawable = d
-                            logoImage.setImageDrawable(d)
-                            d.start()
-                        }
-                    } else if (dialog.isShowing) {
-                        logoImage.visibility = View.GONE
-                        startLogoVideo()
-                    }
-                }
-            }.start()
-        } else {
-            startLogoVideo()
-        }
+        dialog.setOnDismissListener { logoVideo.suspend() }
 
         // Gruppo 1: Impostazioni
         view.findViewById<View>(R.id.menuPlayer).setOnClickListener { openCategory(0) }
