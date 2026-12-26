@@ -3827,19 +3827,9 @@
  ],
  "sky_at": 1798239600000,
  "sport": {
-  "aggiornato": "2026-12-26T06:02:12+01:00",
+  "aggiornato": "2026-12-26T12:30:59+01:00",
   "stato": "ok",
   "eventi": [
-   {
-    "t": "NBA: Golden State Warriors-Denver Nuggets",
-    "c": "Basket",
-    "s": "NBA",
-    "i": 1798255800000,
-    "d": 150,
-    "tv": [
-     "Sky Sport Basket"
-    ]
-   },
    {
     "t": "Premier League: Aston Villa-Leeds United",
     "c": "Calcio",
@@ -4482,6 +4472,17 @@
     "d": 150,
     "tv": [
      "Sportitalia"
+    ]
+   },
+   {
+    "t": "Serie B: Cesena vs Pisa",
+    "c": "Calcio",
+    "s": "Serie B",
+    "i": 1798822800000,
+    "d": 150,
+    "tv": [
+     "LAB Channel",
+     "DAZN Italia"
     ]
    },
    {
