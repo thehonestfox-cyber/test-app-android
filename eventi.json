@@ -3821,7 +3821,7 @@
  ],
  "sky_at": 1798326000000,
  "sport": {
-  "aggiornato": "2026-12-27T02:15:57+01:00",
+  "aggiornato": "2026-12-27T09:21:19+01:00",
   "stato": "ok",
   "eventi": [
    {
@@ -4091,8 +4091,9 @@
     "i": 1798504200000,
     "d": 150,
     "tv": [
-     "LAB Channel",
-     "DAZN Italia"
+     "Fox Soccer Plus",
+     "fuboTV",
+     "FOX One"
     ]
    },
    {
@@ -4153,9 +4154,8 @@
     "i": 1798518600000,
     "d": 150,
     "tv": [
-     "Fox Soccer Plus",
-     "fuboTV",
-     "FOX One"
+     "LAB Channel",
+     "DAZN Italia"
     ]
    },
    {
@@ -4570,7 +4570,9 @@
      "Sky Sport 251",
      "Sky Sport Calcio",
      "DAZN",
-     "DAZN Italia"
+     "DAZN Italia",
+     "SKY Go Italia",
+     "NOW TV"
     ]
    },
    {
@@ -4676,7 +4678,9 @@
      "Sky Sport Calcio",
      "DAZN",
      "Sky Sport 1",
-     "DAZN Italia"
+     "DAZN Italia",
+     "SKY Go Italia",
+     "NOW TV"
     ]
    }
   ]
