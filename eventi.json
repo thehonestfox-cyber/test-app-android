@@ -3819,32 +3819,11 @@
    ]
   }
  ],
- "sky_at": 1798239600000,
+ "sky_at": 1798326000000,
  "sport": {
-  "aggiornato": "2026-12-26T22:30:19+01:00",
+  "aggiornato": "2026-12-27T02:15:57+01:00",
   "stato": "ok",
   "eventi": [
-   {
-    "t": "Serie A: Virtus Bologna-Derthona Tortona",
-    "c": "Basket",
-    "s": "Serie A",
-    "i": 1798311600000,
-    "d": 150,
-    "tv": [
-     "Sky Sport Basket"
-    ]
-   },
-   {
-    "t": "Premier League: Newcastle-Manchester City",
-    "c": "Calcio",
-    "s": "Premier League",
-    "i": 1798315200000,
-    "d": 150,
-    "tv": [
-     "Sky Sport Calcio",
-     "Sky Sport 1"
-    ]
-   },
    {
     "t": "Serie B: Modena vs Palermo",
     "c": "Calcio",
@@ -4036,9 +4015,8 @@
     "i": 1798417800000,
     "d": 150,
     "tv": [
-     "Fox Soccer Plus",
-     "fuboTV",
-     "FOX One"
+     "LAB Channel",
+     "DAZN Italia"
     ]
    },
    {
@@ -4175,8 +4153,9 @@
     "i": 1798518600000,
     "d": 150,
     "tv": [
-     "LAB Channel",
-     "DAZN Italia"
+     "Fox Soccer Plus",
+     "fuboTV",
+     "FOX One"
     ]
    },
    {
@@ -4430,14 +4409,78 @@
     ]
    },
    {
+    "t": "NBA: Houston-Dallas",
+    "c": "Basket",
+    "s": "NBA",
+    "i": 1798853400000,
+    "d": 150,
+    "tv": [
+     "Sky Sport Basket"
+    ]
+   },
+   {
+    "t": "Coppa del Mondo – Kranjska Gora: Slalom Gigante M (1a manche): 1a manche",
+    "c": "Altri sport",
+    "s": "Sci alpino",
+    "i": 1798880400000,
+    "d": 150,
+    "tv": [
+     "Eurosport",
+     "HBO Max",
+     "Rai 2"
+    ]
+   },
+   {
+    "t": "Primavera 1: Juventus-Bologna",
+    "c": "Calcio",
+    "s": "Primavera 1",
+    "i": 1798884000000,
+    "d": 150,
+    "tv": [
+     "Sportitalia"
+    ]
+   },
+   {
     "t": "Serie A: Cagliari vs Genoa",
     "c": "Calcio",
     "s": "Serie A",
     "i": 1798889400000,
     "d": 150,
     "tv": [
+     "DAZN",
      "DAZN Italia",
      "DAZN1"
+    ]
+   },
+   {
+    "t": "Coppa del Mondo – Kranjska Gora: Slalom Gigante M (2a manche): 2a manche",
+    "c": "Altri sport",
+    "s": "Sci alpino",
+    "i": 1798891200000,
+    "d": 150,
+    "tv": [
+     "Eurosport",
+     "HBO Max"
+    ]
+   },
+   {
+    "t": "Primavera 1: Milan-Como",
+    "c": "Calcio",
+    "s": "Primavera 1",
+    "i": 1798891200000,
+    "d": 150,
+    "tv": [
+     "Sportitalia"
+    ]
+   },
+   {
+    "t": "Premier League: Brighton-Manchester United",
+    "c": "Calcio",
+    "s": "Premier League",
+    "i": 1798893000000,
+    "d": 150,
+    "tv": [
+     "Sky Sport 1"
     ]
    },
    {
@@ -4496,12 +4539,23 @@
     ]
    },
    {
+    "t": "Primavera 1: Albinoleffe-Inter",
+    "c": "Calcio",
+    "s": "Primavera 1",
+    "i": 1798898400000,
+    "d": 150,
+    "tv": [
+     "Sportitalia"
+    ]
+   },
+   {
     "t": "Serie A: Fiorentina vs Lazio",
     "c": "Calcio",
     "s": "Serie A",
     "i": 1798898400000,
     "d": 150,
     "tv": [
+     "DAZN",
      "DAZN Italia",
      "DAZN1"
     ]
@@ -4515,7 +4569,68 @@
     "tv": [
      "Sky Sport 251",
      "Sky Sport Calcio",
+     "DAZN",
      "DAZN Italia"
+    ]
+   },
+   {
+    "t": "United Rugby Championship: Zebre-Glasgow Warriors",
+    "c": "Altri sport",
+    "s": "Rugby",
+    "i": 1798902000000,
+    "d": 150,
+    "tv": [
+     "Sky Sport Arena"
+    ]
+   },
+   {
+    "t": "Premier League: Arsenal-Ipswich",
+    "c": "Calcio",
+    "s": "Premier League",
+    "i": 1798902000000,
+    "d": 150,
+    "tv": [
+     "Sky Sport 1"
+    ]
+   },
+   {
+    "t": "Premier League: Brentford-Crystal Palace",
+    "c": "Calcio",
+    "s": "Premier League",
+    "i": 1798902000000,
+    "d": 150,
+    "tv": [
+     "Sky Sport Mix"
+    ]
+   },
+   {
+    "t": "Premier League: Liverpool-Coventry",
+    "c": "Calcio",
+    "s": "Premier League",
+    "i": 1798902000000,
+    "d": 150,
+    "tv": [
+     "Sky Sport Max"
+    ]
+   },
+   {
+    "t": "Serie C: Monopoli-Altamura",
+    "c": "Calcio",
+    "s": "Serie C",
+    "i": 1798907400000,
+    "d": 150,
+    "tv": [
+     "Sky Sport Calcio"
+    ]
+   },
+   {
+    "t": "Serie C: Savoia-AZ Picerno",
+    "c": "Calcio",
+    "s": "Serie C",
+    "i": 1798907400000,
+    "d": 150,
+    "tv": [
+     "Rai Sport"
     ]
    },
    {
@@ -4525,8 +4640,29 @@
     "i": 1798909200000,
     "d": 150,
     "tv": [
+     "DAZN",
      "DAZN Italia",
      "DAZN1"
+    ]
+   },
+   {
+    "t": "United Rugby Championship: Edinburgh-Benetton Rugby",
+    "c": "Altri sport",
+    "s": "Rugby",
+    "i": 1798911000000,
+    "d": 150,
+    "tv": [
+     "Sky Sport Arena"
+    ]
+   },
+   {
+    "t": "Premier League: Bournemouth-Aston Villa",
+    "c": "Calcio",
+    "s": "Premier League",
+    "i": 1798911000000,
+    "d": 150,
+    "tv": [
+     "Sky Sport 1"
     ]
    },
    {
@@ -4538,6 +4674,8 @@
     "tv": [
      "Sky Sport 251",
      "Sky Sport Calcio",
+     "DAZN",
+     "Sky Sport 1",
      "DAZN Italia"
     ]
    }
