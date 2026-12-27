@@ -3819,9 +3819,9 @@
    ]
   }
  ],
- "sky_at": 1798326000000,
+ "sky_at": 1798412400000,
  "sport": {
-  "aggiornato": "2026-12-27T20:49:08+01:00",
+  "aggiornato": "2026-12-27T21:28:25+01:00",
   "stato": "ok",
   "eventi": [
    {
@@ -3856,28 +3856,6 @@
     ]
    },
    {
-    "t": "Serie B: Modena vs Palermo",
-    "c": "Calcio",
-    "s": "Serie B",
-    "i": 1798410600000,
-    "d": 150,
-    "tv": [
-     "LAB Channel",
-     "DAZN Italia"
-    ]
-   },
-   {
-    "t": "Serie B: Cesena vs Pisa",
-    "c": "Calcio",
-    "s": "Serie B",
-    "i": 1798417800000,
-    "d": 150,
-    "tv": [
-     "LAB Channel",
-     "DAZN Italia"
-    ]
-   },
-   {
     "t": "NBA: Boston-Cleveland",
     "c": "Basket",
     "s": "NBA",
@@ -3885,17 +3863,6 @@
     "d": 150,
     "tv": [
      "Sky Sport 1"
-    ]
-   },
-   {
-    "t": "Serie B: Sampdoria vs Verona",
-    "c": "Calcio",
-    "s": "Serie B",
-    "i": 1798425000000,
-    "d": 150,
-    "tv": [
-     "LAB Channel",
-     "DAZN Italia"
     ]
    },
    {
@@ -3943,18 +3910,6 @@
     ]
    },
    {
-    "t": "Serie B: Modena vs Palermo",
-    "c": "Calcio",
-    "s": "Serie B",
-    "i": 1798504200000,
-    "d": 150,
-    "tv": [
-     "Fox Soccer Plus",
-     "fuboTV",
-     "FOX One"
-    ]
-   },
-   {
     "t": "NBA: Boston-Cleveland",
     "c": "Basket",
     "s": "NBA",
@@ -3975,17 +3930,6 @@
     ]
    },
    {
-    "t": "Serie B: Cesena vs Pisa",
-    "c": "Calcio",
-    "s": "Serie B",
-    "i": 1798511400000,
-    "d": 150,
-    "tv": [
-     "LAB Channel",
-     "DAZN Italia"
-    ]
-   },
-   {
     "t": "NBA: Denver-Minnesota",
     "c": "Basket",
     "s": "NBA",
@@ -4003,17 +3947,6 @@
     "d": 150,
     "tv": [
      "Sky Sport 1"
-    ]
-   },
-   {
-    "t": "Serie B: Sampdoria vs Verona",
-    "c": "Calcio",
-    "s": "Serie B",
-    "i": 1798518600000,
-    "d": 150,
-    "tv": [
-     "LAB Channel",
-     "DAZN Italia"
     ]
    },
    {
@@ -4202,39 +4135,6 @@
     ]
    },
    {
-    "t": "Serie B: Modena vs Palermo",
-    "c": "Calcio",
-    "s": "Serie B",
-    "i": 1798664400000,
-    "d": 150,
-    "tv": [
-     "LAB Channel",
-     "DAZN Italia"
-    ]
-   },
-   {
-    "t": "Serie B: Cesena vs Pisa",
-    "c": "Calcio",
-    "s": "Serie B",
-    "i": 1798671600000,
-    "d": 150,
-    "tv": [
-     "LAB Channel",
-     "DAZN Italia"
-    ]
-   },
-   {
-    "t": "Serie B: Sampdoria vs Verona",
-    "c": "Calcio",
-    "s": "Serie B",
-    "i": 1798678800000,
-    "d": 150,
-    "tv": [
-     "LAB Channel",
-     "DAZN Italia"
-    ]
-   },
-   {
     "t": "Saudi League: Al Nassr-Al Hilal",
     "c": "Calcio",
     "s": "Saudi League",
@@ -4242,17 +4142,6 @@
     "d": 150,
     "tv": [
      "Sportitalia"
-    ]
-   },
-   {
-    "t": "Serie B: Cesena vs Pisa",
-    "c": "Calcio",
-    "s": "Serie B",
-    "i": 1798822800000,
-    "d": 150,
-    "tv": [
-     "LAB Channel",
-     "DAZN Italia"
     ]
    },
    {
@@ -4299,15 +4188,13 @@
     ]
    },
    {
-    "t": "Serie A: Cagliari vs Genoa",
+    "t": "Serie A: Cagliari-Genoa",
     "c": "Calcio",
     "s": "Serie A",
     "i": 1798889400000,
     "d": 150,
     "tv": [
-     "DAZN",
-     "DAZN Italia",
-     "DAZN1"
+     "DAZN"
     ]
    },
    {
@@ -4342,61 +4229,6 @@
     ]
    },
    {
-    "t": "Serie C: Forlì vs Sambenedettese",
-    "c": "Calcio",
-    "s": "Serie C",
-    "i": 1798896600000,
-    "d": 150,
-    "tv": [
-     "SKY Go Italia",
-     "NOW TV"
-    ]
-   },
-   {
-    "t": "Serie C: Novara vs Juventus II",
-    "c": "Calcio",
-    "s": "Serie C",
-    "i": 1798896600000,
-    "d": 150,
-    "tv": [
-     "SKY Go Italia",
-     "NOW TV"
-    ]
-   },
-   {
-    "t": "Serie C: Pianese vs Campobasso",
-    "c": "Calcio",
-    "s": "Serie C",
-    "i": 1798896600000,
-    "d": 150,
-    "tv": [
-     "SKY Go Italia",
-     "NOW TV"
-    ]
-   },
-   {
-    "t": "Serie C: Sassari Torres vs Livorno",
-    "c": "Calcio",
-    "s": "Serie C",
-    "i": 1798896600000,
-    "d": 150,
-    "tv": [
-     "SKY Go Italia",
-     "NOW TV"
-    ]
-   },
-   {
-    "t": "Serie C: Sorrento vs Salernitana",
-    "c": "Calcio",
-    "s": "Serie C",
-    "i": 1798896600000,
-    "d": 150,
-    "tv": [
-     "SKY Go Italia",
-     "NOW TV"
-    ]
-   },
-   {
     "t": "Primavera 1: Albinoleffe-Inter",
     "c": "Calcio",
     "s": "Primavera 1",
@@ -4407,30 +4239,25 @@
     ]
    },
    {
-    "t": "Serie A: Fiorentina vs Lazio",
+    "t": "Serie A: Fiorentina-Lazio",
     "c": "Calcio",
     "s": "Serie A",
     "i": 1798898400000,
     "d": 150,
     "tv": [
-     "DAZN",
-     "DAZN Italia",
-     "DAZN1"
+     "DAZN"
     ]
    },
    {
-    "t": "Serie A: Torino vs Venezia",
+    "t": "Serie A: Torino-Venezia",
     "c": "Calcio",
     "s": "Serie A",
     "i": 1798898400000,
     "d": 150,
     "tv": [
-     "Sky Sport 251",
-     "Sky Sport Calcio",
+     "Sky",
      "DAZN",
-     "DAZN Italia",
-     "SKY Go Italia",
-     "NOW TV"
+     "Sky Sport Calcio"
     ]
    },
    {
@@ -4494,15 +4321,13 @@
     ]
    },
    {
-    "t": "Serie A: Roma vs Frosinone",
+    "t": "Serie A: Roma-Frosinone",
     "c": "Calcio",
     "s": "Serie A",
     "i": 1798909200000,
     "d": 150,
     "tv": [
-     "DAZN",
-     "DAZN Italia",
-     "DAZN1"
+     "DAZN"
     ]
    },
    {
@@ -4526,19 +4351,16 @@
     ]
    },
    {
-    "t": "Serie A: Monza vs Milan",
+    "t": "Serie A: Monza-Milan",
     "c": "Calcio",
     "s": "Serie A",
     "i": 1798919100000,
     "d": 150,
     "tv": [
-     "Sky Sport 251",
-     "Sky Sport Calcio",
+     "Sky",
      "DAZN",
-     "Sky Sport 1",
-     "DAZN Italia",
-     "SKY Go Italia",
-     "NOW TV"
+     "Sky Sport Calcio",
+     "Sky Sport 1"
     ]
    }
   ]
