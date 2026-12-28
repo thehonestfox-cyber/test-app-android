@@ -3821,43 +3821,9 @@
  ],
  "sky_at": 1798412400000,
  "sport": {
-  "aggiornato": "2026-12-28T08:57:37+01:00",
+  "aggiornato": "2026-12-28T19:42:01+01:00",
   "stato": "ok",
   "eventi": [
-   {
-    "t": "Coppa del Mondo – Gosau: Slalom Gigante F (1a manche): 1a manche",
-    "c": "Altri sport",
-    "s": "Sci alpino",
-    "i": 1798448400000,
-    "d": 150,
-    "tv": [
-     "Eurosport",
-     "HBO Max"
-    ]
-   },
-   {
-    "t": "Coppa del Mondo: Bormio. Discesa Libera M",
-    "c": "Altri sport",
-    "s": "Sci alpino",
-    "i": 1798453800000,
-    "d": 150,
-    "tv": [
-     "Eurosport",
-     "HBO Max",
-     "Rai 2"
-    ]
-   },
-   {
-    "t": "Coppa del Mondo – Gosau: Slalom Gigante F (2a manche): 2a manche",
-    "c": "Altri sport",
-    "s": "Sci alpino",
-    "i": 1798459200000,
-    "d": 150,
-    "tv": [
-     "Eurosport",
-     "HBO Max"
-    ]
-   },
    {
     "t": "Serie B: Modena vs Palermo",
     "c": "Calcio",
@@ -4123,8 +4089,9 @@
     "i": 1798664400000,
     "d": 150,
     "tv": [
-     "LAB Channel",
-     "DAZN Italia"
+     "Fox Soccer Plus",
+     "fuboTV",
+     "FOX One"
     ]
    },
    {
@@ -4171,6 +4138,17 @@
     ]
    },
    {
+    "t": "Serie B: Sampdoria vs Verona",
+    "c": "Calcio",
+    "s": "Serie B",
+    "i": 1798830000000,
+    "d": 150,
+    "tv": [
+     "LAB Channel",
+     "DAZN Italia"
+    ]
+   },
+   {
     "t": "Premier League: Leeds-Everton",
     "c": "Calcio",
     "s": "Premier League",
@@ -4179,6 +4157,17 @@
     "tv": [
      "Sky Sport Calcio",
      "Sky Sport 1"
+    ]
+   },
+   {
+    "t": "Serie B: Modena vs Palermo",
+    "c": "Calcio",
+    "s": "Serie B",
+    "i": 1798837200000,
+    "d": 150,
+    "tv": [
+     "LAB Channel",
+     "DAZN Italia"
     ]
    },
    {
