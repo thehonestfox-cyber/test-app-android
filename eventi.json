@@ -3821,52 +3821,9 @@
  ],
  "sky_at": 1798412400000,
  "sport": {
-  "aggiornato": "2026-12-28T01:43:23+01:00",
+  "aggiornato": "2026-12-28T08:57:37+01:00",
   "stato": "ok",
   "eventi": [
-   {
-    "t": "Serie B: Cesena vs Pisa",
-    "c": "Calcio",
-    "s": "Serie B",
-    "i": 1798417800000,
-    "d": 150,
-    "tv": [
-     "LAB Channel",
-     "DAZN Italia"
-    ]
-   },
-   {
-    "t": "NBA: Boston-Cleveland",
-    "c": "Basket",
-    "s": "NBA",
-    "i": 1798419600000,
-    "d": 150,
-    "tv": [
-     "Sky Sport 1"
-    ]
-   },
-   {
-    "t": "Serie B: Sampdoria vs Verona",
-    "c": "Calcio",
-    "s": "Serie B",
-    "i": 1798425000000,
-    "d": 150,
-    "tv": [
-     "Fox Soccer Plus",
-     "fuboTV",
-     "FOX One"
-    ]
-   },
-   {
-    "t": "NBA: Denver-Minnesota",
-    "c": "Basket",
-    "s": "NBA",
-    "i": 1798428600000,
-    "d": 150,
-    "tv": [
-     "Sky Sport 1"
-    ]
-   },
    {
     "t": "Coppa del Mondo – Gosau: Slalom Gigante F (1a manche): 1a manche",
     "c": "Altri sport",
