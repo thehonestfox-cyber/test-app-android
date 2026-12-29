@@ -1442,6 +1442,66 @@
     "h": "Pisa",
     "a": "Avellino",
     "s": 1799597700000
+   },
+   {
+    "r": 21,
+    "h": "Sampdoria",
+    "a": "Mantova",
+    "s": 1800041400000
+   },
+   {
+    "r": 21,
+    "h": "Ascoli",
+    "a": "Südtirol",
+    "s": 1800108000000
+   },
+   {
+    "r": 21,
+    "h": "Avellino",
+    "a": "Virtus Entella",
+    "s": 1800108000000
+   },
+   {
+    "r": 21,
+    "h": "Benevento",
+    "a": "Arezzo",
+    "s": 1800108000000
+   },
+   {
+    "r": 21,
+    "h": "Carrarese",
+    "a": "Padova",
+    "s": 1800108000000
+   },
+   {
+    "r": 21,
+    "h": "Empoli",
+    "a": "Modena",
+    "s": 1800108000000
+   },
+   {
+    "r": 21,
+    "h": "Catanzaro",
+    "a": "Cesena",
+    "s": 1800116100000
+   },
+   {
+    "r": 21,
+    "h": "Palermo",
+    "a": "Pisa",
+    "s": 1800124200000
+   },
+   {
+    "r": 21,
+    "h": "Hellas Verona",
+    "a": "Juve Stabia",
+    "s": 1800194400000
+   },
+   {
+    "r": 21,
+    "h": "Cremonese",
+    "a": "L.R. Vicenza",
+    "s": 1800202500000
    }
   ],
   "C": [
@@ -3819,9 +3879,9 @@
    ]
   }
  ],
- "sky_at": 1798412400000,
+ "sky_at": 1798498800000,
  "sport": {
-  "aggiornato": "2026-12-28T19:42:01+01:00",
+  "aggiornato": "2026-12-29T03:22:41+01:00",
   "stato": "ok",
   "eventi": [
    {
@@ -3917,7 +3977,7 @@
     "tv": [
      "Eurosport",
      "HBO Max",
-     "Rai 2"
+     "Rai Sport"
     ]
    },
    {
@@ -4683,6 +4743,40 @@
     "d": 150,
     "tv": [
      "Sky Sport Tennis"
+    ]
+   },
+   {
+    "t": "Coppa del Mondo – Flachau: Slalom Gigante F (1a manche): 1a manche",
+    "c": "Altri sport",
+    "s": "Sci alpino",
+    "i": 1799081100000,
+    "d": 150,
+    "tv": [
+     "Eurosport",
+     "HBO Max",
+     "Rai Sport"
+    ]
+   },
+   {
+    "t": "Mondiale Doppio Misto Lohja: Corea del Sud-Italia",
+    "c": "Altri sport",
+    "s": "Curling",
+    "i": 1799085600000,
+    "d": 150,
+    "tv": [
+     "Rai Sport"
+    ]
+   },
+   {
+    "t": "Coppa del Mondo – Flachau: Slalom Gigante F (2a manche): 2a manche",
+    "c": "Altri sport",
+    "s": "Sci alpino",
+    "i": 1799091900000,
+    "d": 150,
+    "tv": [
+     "Eurosport",
+     "HBO Max",
+     "Rai Sport"
     ]
    }
   ]
