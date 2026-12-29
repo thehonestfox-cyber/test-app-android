@@ -3881,82 +3881,9 @@
  ],
  "sky_at": 1798498800000,
  "sport": {
-  "aggiornato": "2026-12-29T03:22:41+01:00",
+  "aggiornato": "2026-12-29T11:33:30+01:00",
   "stato": "ok",
   "eventi": [
-   {
-    "t": "Serie B: Modena vs Palermo",
-    "c": "Calcio",
-    "s": "Serie B",
-    "i": 1798504200000,
-    "d": 150,
-    "tv": [
-     "LAB Channel",
-     "DAZN Italia"
-    ]
-   },
-   {
-    "t": "NBA: Boston-Cleveland",
-    "c": "Basket",
-    "s": "NBA",
-    "i": 1798506000000,
-    "d": 150,
-    "tv": [
-     "Sky Sport Basket"
-    ]
-   },
-   {
-    "t": "NBA: Dallas-Miami",
-    "c": "Basket",
-    "s": "NBA",
-    "i": 1798506000000,
-    "d": 150,
-    "tv": [
-     "Sky Sport 1"
-    ]
-   },
-   {
-    "t": "Serie B: Cesena vs Pisa",
-    "c": "Calcio",
-    "s": "Serie B",
-    "i": 1798511400000,
-    "d": 150,
-    "tv": [
-     "LAB Channel",
-     "DAZN Italia"
-    ]
-   },
-   {
-    "t": "NBA: Denver-Minnesota",
-    "c": "Basket",
-    "s": "NBA",
-    "i": 1798515000000,
-    "d": 150,
-    "tv": [
-     "Sky Sport Basket"
-    ]
-   },
-   {
-    "t": "NBA: L.A. Lakers-Houston",
-    "c": "Basket",
-    "s": "NBA",
-    "i": 1798515000000,
-    "d": 150,
-    "tv": [
-     "Sky Sport 1"
-    ]
-   },
-   {
-    "t": "Serie B: Sampdoria vs Verona",
-    "c": "Calcio",
-    "s": "Serie B",
-    "i": 1798518600000,
-    "d": 150,
-    "tv": [
-     "LAB Channel",
-     "DAZN Italia"
-    ]
-   },
    {
     "t": "Coppa del Mondo – Gosau: Slalom F (1a manche): 1a manche",
     "c": "Altri sport",
@@ -4143,40 +4070,6 @@
     ]
    },
    {
-    "t": "Serie B: Modena vs Palermo",
-    "c": "Calcio",
-    "s": "Serie B",
-    "i": 1798664400000,
-    "d": 150,
-    "tv": [
-     "Fox Soccer Plus",
-     "fuboTV",
-     "FOX One"
-    ]
-   },
-   {
-    "t": "Serie B: Cesena vs Pisa",
-    "c": "Calcio",
-    "s": "Serie B",
-    "i": 1798671600000,
-    "d": 150,
-    "tv": [
-     "LAB Channel",
-     "DAZN Italia"
-    ]
-   },
-   {
-    "t": "Serie B: Sampdoria vs Verona",
-    "c": "Calcio",
-    "s": "Serie B",
-    "i": 1798678800000,
-    "d": 150,
-    "tv": [
-     "LAB Channel",
-     "DAZN Italia"
-    ]
-   },
-   {
     "t": "Saudi League: Al Nassr-Al Hilal",
     "c": "Calcio",
     "s": "Saudi League",
@@ -4184,28 +4077,6 @@
     "d": 150,
     "tv": [
      "Sportitalia"
-    ]
-   },
-   {
-    "t": "Serie B: Cesena vs Pisa",
-    "c": "Calcio",
-    "s": "Serie B",
-    "i": 1798822800000,
-    "d": 150,
-    "tv": [
-     "LAB Channel",
-     "DAZN Italia"
-    ]
-   },
-   {
-    "t": "Serie B: Sampdoria vs Verona",
-    "c": "Calcio",
-    "s": "Serie B",
-    "i": 1798830000000,
-    "d": 150,
-    "tv": [
-     "LAB Channel",
-     "DAZN Italia"
     ]
    },
    {
@@ -4217,17 +4088,6 @@
     "tv": [
      "Sky Sport Calcio",
      "Sky Sport 1"
-    ]
-   },
-   {
-    "t": "Serie B: Modena vs Palermo",
-    "c": "Calcio",
-    "s": "Serie B",
-    "i": 1798837200000,
-    "d": 150,
-    "tv": [
-     "LAB Channel",
-     "DAZN Italia"
     ]
    },
    {
