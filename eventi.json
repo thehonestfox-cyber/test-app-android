@@ -2169,63 +2169,63 @@
    },
    {
     "r": 20,
-    "h": "Atletico Madrid Atletico M.",
-    "a": "Real Sociedad Real S.",
-    "s": 1800201600000
-   },
-   {
-    "r": 20,
-    "h": "Barcellona",
-    "a": "Elche",
-    "s": 1800201600000
-   },
-   {
-    "r": 20,
-    "h": "Betis Siviglia Betis S.",
-    "a": "Deportivo La Coruna Deportivo L.",
-    "s": 1800201600000
-   },
-   {
-    "r": 20,
-    "h": "Celta Vigo",
-    "a": "Valencia",
-    "s": 1800201600000
-   },
-   {
-    "r": 20,
-    "h": "Getafe",
-    "a": "Athletic Bilbao Athletic B.",
-    "s": 1800201600000
-   },
-   {
-    "r": 20,
     "h": "Levante",
     "a": "Espanyol",
-    "s": 1800201600000
-   },
-   {
-    "r": 20,
-    "h": "Malaga",
-    "a": "Real Madrid",
-    "s": 1800201600000
-   },
-   {
-    "r": 20,
-    "h": "Racing Santander Racing S.",
-    "a": "Osasuna",
-    "s": 1800201600000
-   },
-   {
-    "r": 20,
-    "h": "Rayo Vallecano Rayo V.",
-    "a": "Siviglia",
-    "s": 1800201600000
+    "s": 1800043200000
    },
    {
     "r": 20,
     "h": "Villarreal",
     "a": "Alaves",
-    "s": 1800201600000
+    "s": 1800104400000
+   },
+   {
+    "r": 20,
+    "h": "Atletico Madrid Atletico M.",
+    "a": "Real Sociedad Real S.",
+    "s": 1800112500000
+   },
+   {
+    "r": 20,
+    "h": "Betis Siviglia Betis S.",
+    "a": "Deportivo La Coruna Deportivo L.",
+    "s": 1800120600000
+   },
+   {
+    "r": 20,
+    "h": "Malaga",
+    "a": "Real Madrid",
+    "s": 1800129600000
+   },
+   {
+    "r": 20,
+    "h": "Getafe",
+    "a": "Athletic Bilbao Athletic B.",
+    "s": 1800190800000
+   },
+   {
+    "r": 20,
+    "h": "Barcellona",
+    "a": "Elche",
+    "s": 1800198900000
+   },
+   {
+    "r": 20,
+    "h": "Rayo Vallecano Rayo V.",
+    "a": "Siviglia",
+    "s": 1800207000000
+   },
+   {
+    "r": 20,
+    "h": "Celta Vigo",
+    "a": "Valencia",
+    "s": 1800216000000
+   },
+   {
+    "r": 20,
+    "h": "Racing Santander Racing S.",
+    "a": "Osasuna",
+    "s": 1800302400000
    },
    {
     "r": 21,
@@ -3881,43 +3881,9 @@
  ],
  "sky_at": 1798498800000,
  "sport": {
-  "aggiornato": "2026-12-29T11:33:30+01:00",
+  "aggiornato": "2026-12-29T19:36:53+01:00",
   "stato": "ok",
   "eventi": [
-   {
-    "t": "Coppa del Mondo – Gosau: Slalom F (1a manche): 1a manche",
-    "c": "Altri sport",
-    "s": "Sci alpino",
-    "i": 1798534800000,
-    "d": 150,
-    "tv": [
-     "Eurosport",
-     "HBO Max"
-    ]
-   },
-   {
-    "t": "Coppa del Mondo: Bormio. Super G M",
-    "c": "Altri sport",
-    "s": "Sci alpino",
-    "i": 1798540200000,
-    "d": 150,
-    "tv": [
-     "Eurosport",
-     "HBO Max",
-     "Rai Sport"
-    ]
-   },
-   {
-    "t": "Coppa del Mondo – Gosau: Slalom F (2a manche): 2a manche",
-    "c": "Altri sport",
-    "s": "Sci alpino",
-    "i": 1798545600000,
-    "d": 150,
-    "tv": [
-     "Eurosport",
-     "HBO Max"
-    ]
-   },
    {
     "t": "Eurolega: Fenerbahce-Panathinaikos",
     "c": "Basket",
@@ -3999,26 +3965,6 @@
     ]
    },
    {
-    "t": "NBA: Dallas-Miami",
-    "c": "Basket",
-    "s": "NBA",
-    "i": 1798592400000,
-    "d": 150,
-    "tv": [
-     "Sky Sport Basket"
-    ]
-   },
-   {
-    "t": "NBA: L.A. Lakers-Houston",
-    "c": "Basket",
-    "s": "NBA",
-    "i": 1798601400000,
-    "d": 150,
-    "tv": [
-     "Sky Sport Basket"
-    ]
-   },
-   {
     "t": "Eurolega: Efes-Barcellona",
     "c": "Basket",
     "s": "Eurolega",
@@ -4032,7 +3978,7 @@
     "t": "Eurocup: Bosna Royal-Roma Basketball",
     "c": "Basket",
     "s": "Eurocup",
-    "i": 1798653600000,
+    "i": 1798655400000,
     "d": 150,
     "tv": [
      "Sky Sport Mix"
@@ -4070,6 +4016,39 @@
     ]
    },
    {
+    "t": "Serie B: Modena vs Palermo",
+    "c": "Calcio",
+    "s": "Serie B",
+    "i": 1798664400000,
+    "d": 150,
+    "tv": [
+     "LAB Channel",
+     "DAZN Italia"
+    ]
+   },
+   {
+    "t": "Serie B: Cesena vs Pisa",
+    "c": "Calcio",
+    "s": "Serie B",
+    "i": 1798671600000,
+    "d": 150,
+    "tv": [
+     "LAB Channel",
+     "DAZN Italia"
+    ]
+   },
+   {
+    "t": "Serie B: Sampdoria vs Verona",
+    "c": "Calcio",
+    "s": "Serie B",
+    "i": 1798678800000,
+    "d": 150,
+    "tv": [
+     "LAB Channel",
+     "DAZN Italia"
+    ]
+   },
+   {
     "t": "Saudi League: Al Nassr-Al Hilal",
     "c": "Calcio",
     "s": "Saudi League",
@@ -4080,7 +4059,29 @@
     ]
    },
    {
-    "t": "Premier League: Leeds-Everton",
+    "t": "Serie B: Cesena vs Pisa",
+    "c": "Calcio",
+    "s": "Serie B",
+    "i": 1798822800000,
+    "d": 150,
+    "tv": [
+     "LAB Channel",
+     "DAZN Italia"
+    ]
+   },
+   {
+    "t": "Serie B: Sampdoria vs Verona",
+    "c": "Calcio",
+    "s": "Serie B",
+    "i": 1798830000000,
+    "d": 150,
+    "tv": [
+     "LAB Channel",
+     "DAZN Italia"
+    ]
+   },
+   {
+    "t": "Premier League: Leeds United-Everton",
     "c": "Calcio",
     "s": "Premier League",
     "i": 1798833600000,
@@ -4091,7 +4092,18 @@
     ]
    },
    {
-    "t": "NBA: Houston-Dallas",
+    "t": "Serie B: Modena vs Palermo",
+    "c": "Calcio",
+    "s": "Serie B",
+    "i": 1798837200000,
+    "d": 150,
+    "tv": [
+     "LAB Channel",
+     "DAZN Italia"
+    ]
+   },
+   {
+    "t": "NBA: Houston Rockets-Dallas Mavericks",
     "c": "Basket",
     "s": "NBA",
     "i": 1798853400000,
@@ -4268,7 +4280,7 @@
     ]
    },
    {
-    "t": "Premier League: Arsenal-Ipswich",
+    "t": "Premier League: Arsenal-Ipswich Town",
     "c": "Calcio",
     "s": "Premier League",
     "i": 1798902000000,
@@ -4288,7 +4300,7 @@
     ]
    },
    {
-    "t": "Premier League: Liverpool-Coventry",
+    "t": "Premier League: Liverpool-Coventry City",
     "c": "Calcio",
     "s": "Premier League",
     "i": 1798902000000,
@@ -4298,7 +4310,7 @@
     ]
    },
    {
-    "t": "Serie C: Monopoli-Altamura",
+    "t": "Serie C: Monopoli-Team Altamura",
     "c": "Calcio",
     "s": "Serie C",
     "i": 1798907400000,
@@ -4330,7 +4342,7 @@
     ]
    },
    {
-    "t": "United Rugby Championship: Edinburgh-Benetton Rugby",
+    "t": "United Rugby Championship: Edinburgh-Benetton",
     "c": "Altri sport",
     "s": "Rugby",
     "i": 1798911000000,
@@ -4347,6 +4359,16 @@
     "d": 150,
     "tv": [
      "Sky Sport 1"
+    ]
+   },
+   {
+    "t": "Serie A: Reggio Emilia-Roma Basketball",
+    "c": "Basket",
+    "s": "Serie A",
+    "i": 1798916400000,
+    "d": 150,
+    "tv": [
+     "Sky Sport Basket"
     ]
    },
    {
@@ -4376,6 +4398,16 @@
     ]
    },
    {
+    "t": "Primavera 1: Milan-Como",
+    "c": "Calcio",
+    "s": "Primavera 1",
+    "i": 1798945200000,
+    "d": 150,
+    "tv": [
+     "Sportitalia"
+    ]
+   },
+   {
     "t": "Coppa del Mondo – Kranjska Gora: Slalom M (1a manche): 1a manche",
     "c": "Altri sport",
     "s": "Sci alpino",
@@ -4388,6 +4420,16 @@
     ]
    },
    {
+    "t": "Primavera 1: Roma-Cagliari",
+    "c": "Calcio",
+    "s": "Primavera 1",
+    "i": 1798970400000,
+    "d": 150,
+    "tv": [
+     "Sportitalia"
+    ]
+   },
+   {
     "t": "Serie A: Napoli-Virtus Bologna",
     "c": "Basket",
     "s": "Serie A",
@@ -4395,8 +4437,8 @@
     "d": 150,
     "tv": [
      "Sky Sport Basket",
-     "Cielo",
-     "Sky Sport 1"
+     "Sky Sport 1",
+     "Cielo"
     ]
    },
    {
@@ -4492,6 +4534,16 @@
     ]
    },
    {
+    "t": "Primavera 1: Fiorentina-Torino",
+    "c": "Calcio",
+    "s": "Primavera 1",
+    "i": 1798984800000,
+    "d": 150,
+    "tv": [
+     "Sportitalia"
+    ]
+   },
+   {
     "t": "Serie A: Como-Lecce",
     "c": "Calcio",
     "s": "Serie A",
@@ -4564,17 +4616,6 @@
     ]
    },
    {
-    "t": "Serie A: Reggio Emilia-Roma Basketball",
-    "c": "Basket",
-    "s": "Serie A",
-    "i": 1799001000000,
-    "d": 150,
-    "tv": [
-     "Sky Sport Basket",
-     "Sky Sport 1"
-    ]
-   },
-   {
     "t": "Serie A: Bologna-Juventus",
     "c": "Calcio",
     "s": "Serie A",
@@ -4585,7 +4626,7 @@
     ]
    },
    {
-    "t": "NBA: Denver-Detroit",
+    "t": "NBA: Denver Nuggets-Detroit Pistons",
     "c": "Basket",
     "s": "NBA",
     "i": 1799013600000,
@@ -4603,6 +4644,28 @@
     "d": 150,
     "tv": [
      "Sky Sport Tennis"
+    ]
+   },
+   {
+    "t": "ATP & WTA",
+    "c": "Tennis",
+    "s": "ATP & WTA",
+    "i": 1799038800000,
+    "d": 150,
+    "tv": [
+     "Sky Sport Tennis",
+     "Sky Sport 1"
+    ]
+   },
+   {
+    "t": "Supercoppa Italiana Futsal: Meta Catania-Napoli Futsal",
+    "c": "Calcio",
+    "s": "Supercoppa Italiana Futsal",
+    "i": 1799078400000,
+    "d": 150,
+    "tv": [
+     "Sky Sport Calcio",
+     "Sky Sport 1"
     ]
    },
    {
@@ -4628,6 +4691,56 @@
     ]
    },
    {
+    "t": "Serie C: Barletta-Casertana",
+    "c": "Calcio",
+    "s": "Serie C",
+    "i": 1799091000000,
+    "d": 150,
+    "tv": [
+     "Sky Sport Mix"
+    ]
+   },
+   {
+    "t": "Serie C: Casarano-Potenza",
+    "c": "Calcio",
+    "s": "Serie C",
+    "i": 1799091000000,
+    "d": 150,
+    "tv": [
+     "Sky Sport 1"
+    ]
+   },
+   {
+    "t": "Serie C: Ostiamare-Perugia",
+    "c": "Calcio",
+    "s": "Serie C",
+    "i": 1799091000000,
+    "d": 150,
+    "tv": [
+     "Sky Sport Max"
+    ]
+   },
+   {
+    "t": "Serie C: Vis Pesaro-Pescara",
+    "c": "Calcio",
+    "s": "Serie C",
+    "i": 1799091000000,
+    "d": 150,
+    "tv": [
+     "Sky Sport Arena"
+    ]
+   },
+   {
+    "t": "Supercoppa Italiana Futsal: L84 Torino-Feldi Eboli",
+    "c": "Calcio",
+    "s": "Supercoppa Italiana Futsal",
+    "i": 1799091000000,
+    "d": 150,
+    "tv": [
+     "Sky Sport Calcio"
+    ]
+   },
+   {
     "t": "Coppa del Mondo – Flachau: Slalom Gigante F (2a manche): 2a manche",
     "c": "Altri sport",
     "s": "Sci alpino",
@@ -4637,6 +4750,16 @@
      "Eurosport",
      "HBO Max",
      "Rai Sport"
+    ]
+   },
+   {
+    "t": "ATP & WTA",
+    "c": "Tennis",
+    "s": "ATP & WTA",
+    "i": 1799100000000,
+    "d": 150,
+    "tv": [
+     "Sky Sport Tennis"
     ]
    }
   ]
