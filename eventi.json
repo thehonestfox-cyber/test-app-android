@@ -3881,7 +3881,7 @@
  ],
  "sky_at": 1798585200000,
  "sport": {
-  "aggiornato": "2026-12-30T08:43:56+01:00",
+  "aggiornato": "2026-12-30T18:01:15+01:00",
   "stato": "ok",
   "eventi": [
    {
@@ -4358,8 +4358,8 @@
     "d": 150,
     "tv": [
      "Sky Sport Basket",
-     "Sky Sport 1",
-     "Cielo"
+     "Cielo",
+     "Sky Sport 1"
     ]
    },
    {
@@ -4758,18 +4758,6 @@
     ]
    },
    {
-    "t": "Serie A: Venezia-Roma",
-    "c": "Calcio",
-    "s": "Serie A",
-    "i": 1799170200000,
-    "d": 150,
-    "tv": [
-     "Sky",
-     "DAZN",
-     "Sky Sport Calcio"
-    ]
-   },
-   {
     "t": "Amichevole: Italia-Cile",
     "c": "Altri sport",
     "s": "Pallamano maschile",
@@ -4852,6 +4840,21 @@
     "d": 150,
     "tv": [
      "Sky Sport Arena"
+    ]
+   },
+   {
+    "t": "Serie A: Venezia vs Roma",
+    "c": "Calcio",
+    "s": "Serie A",
+    "i": 1799181000000,
+    "d": 150,
+    "tv": [
+     "Sky Sport 251",
+     "Sky Sport Calcio",
+     "DAZN",
+     "DAZN Italia",
+     "SKY Go Italia",
+     "NOW TV"
     ]
    }
   ]
