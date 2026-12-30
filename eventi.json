@@ -3879,91 +3879,11 @@
    ]
   }
  ],
- "sky_at": 1798498800000,
+ "sky_at": 1798585200000,
  "sport": {
-  "aggiornato": "2026-12-29T19:36:53+01:00",
+  "aggiornato": "2026-12-30T01:11:49+01:00",
   "stato": "ok",
   "eventi": [
-   {
-    "t": "Eurolega: Fenerbahce-Panathinaikos",
-    "c": "Basket",
-    "s": "Eurolega",
-    "i": 1798566300000,
-    "d": 150,
-    "tv": [
-     "Sky Sport 1"
-    ]
-   },
-   {
-    "t": "Eurocup: Buducnost-Aquila Trento",
-    "c": "Basket",
-    "s": "Eurocup",
-    "i": 1798567200000,
-    "d": 150,
-    "tv": [
-     "Sky Sport Basket"
-    ]
-   },
-   {
-    "t": "Eurocup: Reyer Venezia-Tenerife",
-    "c": "Basket",
-    "s": "Eurocup",
-    "i": 1798570800000,
-    "d": 150,
-    "tv": [
-     "Sky Sport Mix"
-    ]
-   },
-   {
-    "t": "Amichevole: Croazia-Italia",
-    "c": "Altri sport",
-    "s": "Pallamano maschile",
-    "i": 1798572600000,
-    "d": 150,
-    "tv": [
-     "Sky Sport Max"
-    ]
-   },
-   {
-    "t": "Eurocup: Maxima Roma-Siauliai Basketball",
-    "c": "Basket",
-    "s": "Eurocup",
-    "i": 1798572600000,
-    "d": 150,
-    "tv": [
-     "Sky Sport Arena"
-    ]
-   },
-   {
-    "t": "Premier League: Tottenham-Brighton",
-    "c": "Calcio",
-    "s": "Premier League",
-    "i": 1798572600000,
-    "d": 150,
-    "tv": [
-     "Sky Sport Calcio"
-    ]
-   },
-   {
-    "t": "Eurolega: Real Madrid-Dubai Basketball",
-    "c": "Basket",
-    "s": "Eurolega",
-    "i": 1798574400000,
-    "d": 150,
-    "tv": [
-     "Sky Sport Basket"
-    ]
-   },
-   {
-    "t": "Premier League: Everton-Manchester City",
-    "c": "Calcio",
-    "s": "Premier League",
-    "i": 1798575300000,
-    "d": 150,
-    "tv": [
-     "Sky Sport 1"
-    ]
-   },
    {
     "t": "Eurolega: Efes-Barcellona",
     "c": "Basket",
@@ -4076,8 +3996,9 @@
     "i": 1798830000000,
     "d": 150,
     "tv": [
-     "LAB Channel",
-     "DAZN Italia"
+     "Fox Soccer Plus",
+     "fuboTV",
+     "FOX One"
     ]
    },
    {
@@ -4760,6 +4681,177 @@
     "d": 150,
     "tv": [
      "Sky Sport Tennis"
+    ]
+   },
+   {
+    "t": "NBA: Indiana Pacers-Chicago Bulls",
+    "c": "Basket",
+    "s": "NBA",
+    "i": 1799107200000,
+    "d": 150,
+    "tv": [
+     "Sky Sport Basket",
+     "Sky Sport 1"
+    ]
+   },
+   {
+    "t": "ATP & WTA",
+    "c": "Tennis",
+    "s": "ATP & WTA",
+    "i": 1799125200000,
+    "d": 150,
+    "tv": [
+     "Sky Sport Tennis",
+     "Sky Sport 1"
+    ]
+   },
+   {
+    "t": "Mondiale Doppio Misto Lohja: Italia-Scozia",
+    "c": "Altri sport",
+    "s": "Curling",
+    "i": 1799145000000,
+    "d": 150,
+    "tv": [
+     "Rai Sport"
+    ]
+   },
+   {
+    "t": "Primavera 1: Empoli-Milan",
+    "c": "Calcio",
+    "s": "Primavera 1",
+    "i": 1799154000000,
+    "d": 150,
+    "tv": [
+     "Sportitalia"
+    ]
+   },
+   {
+    "t": "Primavera 1: Como-Albinoleffe",
+    "c": "Calcio",
+    "s": "Primavera 1",
+    "i": 1799161200000,
+    "d": 150,
+    "tv": [
+     "Sportitalia"
+    ]
+   },
+   {
+    "t": "Coppa del Mondo – Flachau: Slalom F (1a manche): 1a manche",
+    "c": "Altri sport",
+    "s": "Sci alpino",
+    "i": 1799168400000,
+    "d": 150,
+    "tv": [
+     "Eurosport",
+     "HBO Max",
+     "Rai Sport"
+    ]
+   },
+   {
+    "t": "Serie A: Genoa-Monza",
+    "c": "Calcio",
+    "s": "Serie A",
+    "i": 1799170200000,
+    "d": 150,
+    "tv": [
+     "DAZN"
+    ]
+   },
+   {
+    "t": "Serie A: Venezia-Roma",
+    "c": "Calcio",
+    "s": "Serie A",
+    "i": 1799170200000,
+    "d": 150,
+    "tv": [
+     "Sky",
+     "DAZN",
+     "Sky Sport Calcio"
+    ]
+   },
+   {
+    "t": "Amichevole: Italia-Cile",
+    "c": "Altri sport",
+    "s": "Pallamano maschile",
+    "i": 1799172000000,
+    "d": 150,
+    "tv": [
+     "Sky Sport Arena"
+    ]
+   },
+   {
+    "t": "Mondiale Doppio Misto Lohja: Lettonia-Italia",
+    "c": "Altri sport",
+    "s": "Curling",
+    "i": 1799172600000,
+    "d": 150,
+    "tv": [
+     "Rai Sport"
+    ]
+   },
+   {
+    "t": "Eurocup: Aquila Trento-Napoli",
+    "c": "Basket",
+    "s": "Eurocup",
+    "i": 1799175600000,
+    "d": 150,
+    "tv": [
+     "Sky Sport Basket"
+    ]
+   },
+   {
+    "t": "Premier League: Arsenal-Brentford",
+    "c": "Calcio",
+    "s": "Premier League",
+    "i": 1799177400000,
+    "d": 150,
+    "tv": [
+     "Sky Sport Max"
+    ]
+   },
+   {
+    "t": "Supercoppa Italiana Futsal: Finale",
+    "c": "Calcio",
+    "s": "Supercoppa Italiana Futsal",
+    "i": 1799177400000,
+    "d": 150,
+    "tv": [
+     "Sky Sport Mix"
+    ]
+   },
+   {
+    "t": "Serie A: Milan-Fiorentina",
+    "c": "Calcio",
+    "s": "Serie A",
+    "i": 1799178300000,
+    "d": 150,
+    "tv": [
+     "Sky",
+     "DAZN",
+     "Sky Sport Calcio",
+     "Sky Sport 1"
+    ]
+   },
+   {
+    "t": "Coppa del Mondo – Flachau: Slalom F (2a manche): 2a manche",
+    "c": "Altri sport",
+    "s": "Sci alpino",
+    "i": 1799179200000,
+    "d": 150,
+    "tv": [
+     "Eurosport",
+     "HBO Max",
+     "Rai Sport"
+    ]
+   },
+   {
+    "t": "CEV Champions League: Montpellier-Perugia",
+    "c": "Volley",
+    "s": "CEV Champions League",
+    "i": 1799179200000,
+    "d": 150,
+    "tv": [
+     "Sky Sport Arena"
     ]
    }
   ]
