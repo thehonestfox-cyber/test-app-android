@@ -3879,62 +3879,11 @@
    ]
   }
  ],
- "sky_at": 1798585200000,
+ "sky_at": 1798671600000,
  "sport": {
-  "aggiornato": "2026-12-30T18:01:15+01:00",
+  "aggiornato": "2026-12-31T00:38:43+01:00",
   "stato": "ok",
   "eventi": [
-   {
-    "t": "Eurolega: Efes-Barcellona",
-    "c": "Basket",
-    "s": "Eurolega",
-    "i": 1798651800000,
-    "d": 150,
-    "tv": [
-     "Sky Sport Arena"
-    ]
-   },
-   {
-    "t": "Eurocup: Bosna Royal-Roma Basketball",
-    "c": "Basket",
-    "s": "Eurocup",
-    "i": 1798655400000,
-    "d": 150,
-    "tv": [
-     "Sky Sport Mix"
-    ]
-   },
-   {
-    "t": "Eurocup: Napoli-Neptunas Klaipeda",
-    "c": "Basket",
-    "s": "Eurocup",
-    "i": 1798657200000,
-    "d": 150,
-    "tv": [
-     "Sky Sport Max"
-    ]
-   },
-   {
-    "t": "Eurolega: Virtus Bologna-Olimpia Milano",
-    "c": "Basket",
-    "s": "Eurolega",
-    "i": 1798659000000,
-    "d": 150,
-    "tv": [
-     "Sky Sport Basket",
-     "Sky Sport 1"
-    ]
-   },
-   {
-    "t": "Premier League: Aston Villa-Liverpool",
-    "c": "Calcio",
-    "s": "Premier League",
-    "i": 1798661700000,
-    "d": 150,
-    "tv": [
-     "Sky Sport Arena"
-    ]
-   },
    {
     "t": "Serie B: Modena vs Palermo",
     "c": "Calcio",
@@ -3964,8 +3913,9 @@
     "i": 1798678800000,
     "d": 150,
     "tv": [
-     "LAB Channel",
-     "DAZN Italia"
+     "Fox Soccer Plus",
+     "fuboTV",
+     "FOX One"
     ]
    },
    {
@@ -3985,9 +3935,8 @@
     "i": 1798822800000,
     "d": 150,
     "tv": [
-     "Fox Soccer Plus",
-     "fuboTV",
-     "FOX One"
+     "LAB Channel",
+     "DAZN Italia"
     ]
    },
    {
@@ -4855,6 +4804,200 @@
      "DAZN Italia",
      "SKY Go Italia",
      "NOW TV"
+    ]
+   },
+   {
+    "t": "ATP & WTA",
+    "c": "Tennis",
+    "s": "ATP & WTA",
+    "i": 1799193600000,
+    "d": 150,
+    "tv": [
+     "Sky Sport Tennis"
+    ]
+   },
+   {
+    "t": "NBA: Houston Rockets-Minnesota Timberwolves",
+    "c": "Basket",
+    "s": "NBA",
+    "i": 1799197200000,
+    "d": 150,
+    "tv": [
+     "Sky Sport 1"
+    ]
+   },
+   {
+    "t": "NBA: Denver Nuggets-Phoenix Suns",
+    "c": "Basket",
+    "s": "NBA",
+    "i": 1799204400000,
+    "d": 150,
+    "tv": [
+     "Sky Sport Basket"
+    ]
+   },
+   {
+    "t": "ATP & WTA",
+    "c": "Tennis",
+    "s": "ATP & WTA",
+    "i": 1799218800000,
+    "d": 150,
+    "tv": [
+     "Sky Sport 1"
+    ]
+   },
+   {
+    "t": "Serie A: Juventus-Torino",
+    "c": "Calcio",
+    "s": "Serie A",
+    "i": 1799235000000,
+    "d": 150,
+    "tv": [
+     "DAZN"
+    ]
+   },
+   {
+    "t": "Mondiale Doppio Misto Lohja: Italia-Germania",
+    "c": "Altri sport",
+    "s": "Curling",
+    "i": 1799236800000,
+    "d": 150,
+    "tv": [
+     "Rai Sport"
+    ]
+   },
+   {
+    "t": "Serie A: Frosinone-Bologna",
+    "c": "Calcio",
+    "s": "Serie A",
+    "i": 1799244000000,
+    "d": 150,
+    "tv": [
+     "Sky",
+     "DAZN",
+     "Sky Sport Calcio"
+    ]
+   },
+   {
+    "t": "Serie A: Lecce-Parma",
+    "c": "Calcio",
+    "s": "Serie A",
+    "i": 1799244000000,
+    "d": 150,
+    "tv": [
+     "DAZN"
+    ]
+   },
+   {
+    "t": "Eurocup: Siauliai-Reyer Venezia",
+    "c": "Basket",
+    "s": "Eurocup",
+    "i": 1799253000000,
+    "d": 150,
+    "tv": [
+     "Sky Sport Basket",
+     "Sky Sport 1"
+    ]
+   },
+   {
+    "t": "Serie A: Atalanta-Como",
+    "c": "Calcio",
+    "s": "Serie A",
+    "i": 1799254800000,
+    "d": 150,
+    "tv": [
+     "DAZN"
+    ]
+   },
+   {
+    "t": "CEV Champions League: Zagabria-Verona",
+    "c": "Volley",
+    "s": "CEV Champions League",
+    "i": 1799258400000,
+    "d": 150,
+    "tv": [
+     "Sky Sport Arena"
+    ]
+   },
+   {
+    "t": "Serie A1: Conegliano-Chieri",
+    "c": "Volley",
+    "s": "Serie A1 femminile",
+    "i": 1799258400000,
+    "d": 150,
+    "tv": [
+     "Rai Sport"
+    ]
+   },
+   {
+    "t": "Eurocup: Derthona Tortona-Olimpija Ljubljana",
+    "c": "Basket",
+    "s": "Eurocup",
+    "i": 1799260200000,
+    "d": 150,
+    "tv": [
+     "Sky Sport Mix"
+    ]
+   },
+   {
+    "t": "Eurocup: BC Roma-PAOK",
+    "c": "Basket",
+    "s": "Eurocup",
+    "i": 1799262000000,
+    "d": 150,
+    "tv": [
+     "Sky Sport Basket"
+    ]
+   },
+   {
+    "t": "Premier League: Crystal Palace-Chelsea",
+    "c": "Calcio",
+    "s": "Premier League",
+    "i": 1799263800000,
+    "d": 150,
+    "tv": [
+     "Sky Sport Calcio"
+    ]
+   },
+   {
+    "t": "CEV Champions League: Maaseik-Civitanova",
+    "c": "Volley",
+    "s": "CEV Champions League",
+    "i": 1799263800000,
+    "d": 150,
+    "tv": [
+     "Sky Sport Max"
+    ]
+   },
+   {
+    "t": "Serie A: Lazio-Inter",
+    "c": "Calcio",
+    "s": "Serie A",
+    "i": 1799264700000,
+    "d": 150,
+    "tv": [
+     "DAZN"
+    ]
+   },
+   {
+    "t": "Premier League: Leeds United-Manchester City",
+    "c": "Calcio",
+    "s": "Premier League",
+    "i": 1799266500000,
+    "d": 150,
+    "tv": [
+     "Sky Sport Arena",
+     "Sky Sport 1"
+    ]
+   },
+   {
+    "t": "ATP & WTA",
+    "c": "Tennis",
+    "s": "ATP & WTA",
+    "i": 1799269200000,
+    "d": 150,
+    "tv": [
+     "Sky Sport Tennis"
     ]
    }
   ]
