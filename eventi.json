@@ -3875,7 +3875,7 @@
  ],
  "sky_at": 1798671600000,
  "sport": {
-  "aggiornato": "2026-12-31T11:21:38+01:00",
+  "aggiornato": "2026-12-31T19:32:09+01:00",
   "stato": "ok",
   "eventi": [
    {
@@ -3928,8 +3928,9 @@
     "i": 1798837200000,
     "d": 150,
     "tv": [
-     "LAB Channel",
-     "DAZN Italia"
+     "Fox Soccer Plus",
+     "fuboTV",
+     "FOX One"
     ]
    },
    {
