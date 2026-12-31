@@ -3881,43 +3881,9 @@
  ],
  "sky_at": 1798671600000,
  "sport": {
-  "aggiornato": "2026-12-31T00:38:43+01:00",
+  "aggiornato": "2026-12-31T07:24:59+01:00",
   "stato": "ok",
   "eventi": [
-   {
-    "t": "Serie B: Modena vs Palermo",
-    "c": "Calcio",
-    "s": "Serie B",
-    "i": 1798664400000,
-    "d": 150,
-    "tv": [
-     "LAB Channel",
-     "DAZN Italia"
-    ]
-   },
-   {
-    "t": "Serie B: Cesena vs Pisa",
-    "c": "Calcio",
-    "s": "Serie B",
-    "i": 1798671600000,
-    "d": 150,
-    "tv": [
-     "LAB Channel",
-     "DAZN Italia"
-    ]
-   },
-   {
-    "t": "Serie B: Sampdoria vs Verona",
-    "c": "Calcio",
-    "s": "Serie B",
-    "i": 1798678800000,
-    "d": 150,
-    "tv": [
-     "Fox Soccer Plus",
-     "fuboTV",
-     "FOX One"
-    ]
-   },
    {
     "t": "Saudi League: Al Nassr-Al Hilal",
     "c": "Calcio",
@@ -4054,6 +4020,7 @@
     "i": 1798896600000,
     "d": 150,
     "tv": [
+     "Sky Sport 255",
      "SKY Go Italia",
      "NOW TV"
     ]
@@ -4065,6 +4032,7 @@
     "i": 1798896600000,
     "d": 150,
     "tv": [
+     "Sky Sport 253",
      "SKY Go Italia",
      "NOW TV"
     ]
@@ -4076,6 +4044,7 @@
     "i": 1798896600000,
     "d": 150,
     "tv": [
+     "Sky Sport 256",
      "SKY Go Italia",
      "NOW TV"
     ]
@@ -4087,6 +4056,7 @@
     "i": 1798896600000,
     "d": 150,
     "tv": [
+     "Sky Sport 254",
      "SKY Go Italia",
      "NOW TV"
     ]
@@ -4098,6 +4068,7 @@
     "i": 1798896600000,
     "d": 150,
     "tv": [
+     "Sky Sport 252",
      "SKY Go Italia",
      "NOW TV"
     ]
@@ -4119,9 +4090,12 @@
     "i": 1798898400000,
     "d": 150,
     "tv": [
-     "DAZN",
-     "DAZN Italia",
-     "DAZN1"
+     "Paramount+",
+     "fuboTV",
+     "Peacock",
+     "Telemundo Deportes En Vivo",
+     "UNIVERSO",
+     "DAZN"
     ]
    },
    {
@@ -4131,12 +4105,13 @@
     "i": 1798898400000,
     "d": 150,
     "tv": [
-     "Sky Sport 251",
-     "Sky Sport Calcio",
+     "Paramount+",
+     "Peacock",
+     "Disney+ Premium Caribbean",
+     "fuboTV Canada",
      "DAZN",
-     "DAZN Italia",
-     "SKY Go Italia",
-     "NOW TV"
+     "Sky Sport Calcio",
+     "DAZN Canada"
     ]
    },
    {
@@ -4206,9 +4181,12 @@
     "i": 1798909200000,
     "d": 150,
     "tv": [
-     "DAZN",
-     "DAZN Italia",
-     "DAZN1"
+     "Paramount+",
+     "fuboTV",
+     "Peacock",
+     "Telemundo",
+     "Telemundo Deportes En Vivo",
+     "DAZN"
     ]
    },
    {
@@ -4248,13 +4226,14 @@
     "i": 1798919100000,
     "d": 150,
     "tv": [
-     "Sky Sport 251",
-     "Sky Sport Calcio",
+     "CBS Sports Network",
+     "Paramount+",
+     "fuboTV",
+     "Peacock",
+     "Telemundo",
      "DAZN",
-     "Sky Sport 1",
-     "DAZN Italia",
-     "SKY Go Italia",
-     "NOW TV"
+     "Sky Sport Calcio",
+     "Sky Sport 1"
     ]
    },
    {
@@ -4798,12 +4777,9 @@
     "i": 1799181000000,
     "d": 150,
     "tv": [
-     "Sky Sport 251",
-     "Sky Sport Calcio",
+     "TeleXitos",
      "DAZN",
-     "DAZN Italia",
-     "SKY Go Italia",
-     "NOW TV"
+     "Sky Sport Calcio"
     ]
    },
    {
