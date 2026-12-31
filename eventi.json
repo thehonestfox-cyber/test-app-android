@@ -1325,12 +1325,6 @@
   "B": [
    {
     "r": 19,
-    "h": "Avellino",
-    "a": "Juve Stabia",
-    "s": 1798301700000
-   },
-   {
-    "r": 19,
     "h": "Modena",
     "a": "Palermo",
     "s": 1798371000000
@@ -3881,7 +3875,7 @@
  ],
  "sky_at": 1798671600000,
  "sport": {
-  "aggiornato": "2026-12-31T07:24:59+01:00",
+  "aggiornato": "2026-12-31T11:21:38+01:00",
   "stato": "ok",
   "eventi": [
    {
@@ -4090,12 +4084,9 @@
     "i": 1798898400000,
     "d": 150,
     "tv": [
-     "Paramount+",
-     "fuboTV",
-     "Peacock",
-     "Telemundo Deportes En Vivo",
-     "UNIVERSO",
-     "DAZN"
+     "DAZN",
+     "DAZN Italia",
+     "DAZN1"
     ]
    },
    {
@@ -4105,13 +4096,13 @@
     "i": 1798898400000,
     "d": 150,
     "tv": [
-     "Paramount+",
-     "Peacock",
-     "Disney+ Premium Caribbean",
-     "fuboTV Canada",
-     "DAZN",
+     "Sky Sport 251",
      "Sky Sport Calcio",
-     "DAZN Canada"
+     "Sky Sport 4K",
+     "DAZN",
+     "DAZN Italia",
+     "SKY Go Italia",
+     "NOW TV"
     ]
    },
    {
@@ -4181,12 +4172,9 @@
     "i": 1798909200000,
     "d": 150,
     "tv": [
-     "Paramount+",
-     "fuboTV",
-     "Peacock",
-     "Telemundo",
-     "Telemundo Deportes En Vivo",
-     "DAZN"
+     "DAZN",
+     "DAZN Italia",
+     "DAZN1"
     ]
    },
    {
@@ -4226,14 +4214,14 @@
     "i": 1798919100000,
     "d": 150,
     "tv": [
-     "CBS Sports Network",
-     "Paramount+",
-     "fuboTV",
-     "Peacock",
-     "Telemundo",
-     "DAZN",
+     "Sky Sport 251",
+     "Sky Sport Uno",
      "Sky Sport Calcio",
-     "Sky Sport 1"
+     "DAZN",
+     "Sky Sport 1",
+     "DAZN Italia",
+     "SKY Go Italia",
+     "NOW TV"
     ]
    },
    {
@@ -4777,9 +4765,12 @@
     "i": 1799181000000,
     "d": 150,
     "tv": [
-     "TeleXitos",
+     "Sky Sport 251",
+     "Sky Sport Calcio",
      "DAZN",
-     "Sky Sport Calcio"
+     "DAZN Italia",
+     "SKY Go Italia",
+     "NOW TV"
     ]
    },
    {
