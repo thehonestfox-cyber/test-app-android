@@ -1325,54 +1325,6 @@
   "B": [
    {
     "r": 19,
-    "h": "Modena",
-    "a": "Palermo",
-    "s": 1798371000000
-   },
-   {
-    "r": 19,
-    "h": "Arezzo",
-    "a": "L.R. Vicenza",
-    "s": 1798380000000
-   },
-   {
-    "r": 19,
-    "h": "Catanzaro",
-    "a": "Empoli",
-    "s": 1798380000000
-   },
-   {
-    "r": 19,
-    "h": "Cremonese",
-    "a": "Ascoli",
-    "s": 1798380000000
-   },
-   {
-    "r": 19,
-    "h": "Mantova",
-    "a": "Padova",
-    "s": 1798380000000
-   },
-   {
-    "r": 19,
-    "h": "Südtirol",
-    "a": "Carrarese",
-    "s": 1798380000000
-   },
-   {
-    "r": 19,
-    "h": "Virtus Entella",
-    "a": "Benevento",
-    "s": 1798380000000
-   },
-   {
-    "r": 19,
-    "h": "Cesena",
-    "a": "Pisa",
-    "s": 1798388100000
-   },
-   {
-    "r": 19,
     "h": "Sampdoria",
     "a": "Hellas Verona",
     "s": 1798396200000
@@ -3875,7 +3827,7 @@
  ],
  "sky_at": 1798758000000,
  "sport": {
-  "aggiornato": "2027-01-01T08:56:02+01:00",
+  "aggiornato": "2027-01-01T17:27:37+01:00",
   "stato": "ok",
   "eventi": [
    {
@@ -5127,6 +5079,61 @@
     "d": 150,
     "tv": [
      "Sky Sport Calcio"
+    ]
+   },
+   {
+    "t": "Serie B: Calcio Padova vs Cremonese",
+    "c": "Calcio",
+    "s": "Serie B",
+    "i": 1799503200000,
+    "d": 150,
+    "tv": [
+     "LAB Channel",
+     "DAZN Italia"
+    ]
+   },
+   {
+    "t": "Serie B: Cesena vs Modena",
+    "c": "Calcio",
+    "s": "Serie B",
+    "i": 1799503200000,
+    "d": 150,
+    "tv": [
+     "LAB Channel",
+     "DAZN Italia"
+    ]
+   },
+   {
+    "t": "Serie B: Juve Stabia vs Sampdoria",
+    "c": "Calcio",
+    "s": "Serie B",
+    "i": 1799503200000,
+    "d": 150,
+    "tv": [
+     "LAB Channel",
+     "DAZN Italia"
+    ]
+   },
+   {
+    "t": "Serie B: Mantova vs Carrarese",
+    "c": "Calcio",
+    "s": "Serie B",
+    "i": 1799503200000,
+    "d": 150,
+    "tv": [
+     "LAB Channel",
+     "DAZN Italia"
+    ]
+   },
+   {
+    "t": "Serie B: Südtirol vs Benevento",
+    "c": "Calcio",
+    "s": "Serie B",
+    "i": 1799503200000,
+    "d": 150,
+    "tv": [
+     "LAB Channel",
+     "DAZN Italia"
     ]
    }
   ]
