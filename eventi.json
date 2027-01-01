@@ -1324,12 +1324,6 @@
   ],
   "B": [
    {
-    "r": 19,
-    "h": "Sampdoria",
-    "a": "Hellas Verona",
-    "s": 1798396200000
-   },
-   {
     "r": 20,
     "h": "Cesena",
     "a": "Modena",
@@ -3825,43 +3819,11 @@
    ]
   }
  ],
- "sky_at": 1798758000000,
+ "sky_at": 1798844400000,
  "sport": {
-  "aggiornato": "2027-01-01T17:27:37+01:00",
+  "aggiornato": "2027-01-01T23:35:52+01:00",
   "stato": "ok",
   "eventi": [
-   {
-    "t": "Saudi League: Al Nassr-Al Hilal",
-    "c": "Calcio",
-    "s": "Saudi League",
-    "i": 1798821000000,
-    "d": 150,
-    "tv": [
-     "Sportitalia"
-    ]
-   },
-   {
-    "t": "Serie B: Cesena vs Pisa",
-    "c": "Calcio",
-    "s": "Serie B",
-    "i": 1798822800000,
-    "d": 150,
-    "tv": [
-     "LAB Channel",
-     "DAZN Italia"
-    ]
-   },
-   {
-    "t": "Serie B: Sampdoria vs Verona",
-    "c": "Calcio",
-    "s": "Serie B",
-    "i": 1798830000000,
-    "d": 150,
-    "tv": [
-     "LAB Channel",
-     "DAZN Italia"
-    ]
-   },
    {
     "t": "Premier League: Leeds United-Everton",
     "c": "Calcio",
