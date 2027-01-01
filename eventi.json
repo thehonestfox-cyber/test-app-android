@@ -3873,9 +3873,9 @@
    ]
   }
  ],
- "sky_at": 1798671600000,
+ "sky_at": 1798758000000,
  "sport": {
-  "aggiornato": "2026-12-31T19:32:09+01:00",
+  "aggiornato": "2027-01-01T01:03:38+01:00",
   "stato": "ok",
   "eventi": [
    {
@@ -4966,6 +4966,168 @@
     "d": 150,
     "tv": [
      "Sky Sport Tennis"
+    ]
+   },
+   {
+    "t": "ATP & WTA",
+    "c": "Tennis",
+    "s": "ATP & WTA",
+    "i": 1799280000000,
+    "d": 150,
+    "tv": [
+     "Sky Sport Tennis"
+    ]
+   },
+   {
+    "t": "NBA: Golden State Warriors-New York Knicks",
+    "c": "Basket",
+    "s": "NBA",
+    "i": 1799290800000,
+    "d": 150,
+    "tv": [
+     "Sky Sport Basket"
+    ]
+   },
+   {
+    "t": "Mondiale Doppio Misto Lohja: Giappone-Italia",
+    "c": "Altri sport",
+    "s": "Curling",
+    "i": 1799305200000,
+    "d": 150,
+    "tv": [
+     "Rai Sport"
+    ]
+   },
+   {
+    "t": "ATP & WTA",
+    "c": "Tennis",
+    "s": "ATP & WTA",
+    "i": 1799305200000,
+    "d": 150,
+    "tv": [
+     "Sky Sport 1"
+    ]
+   },
+   {
+    "t": "Primavera 1: Inter-Lecce",
+    "c": "Calcio",
+    "s": "Primavera 1",
+    "i": 1799319600000,
+    "d": 150,
+    "tv": [
+     "Sportitalia"
+    ]
+   },
+   {
+    "t": "Primavera 1: Torino-Genoa",
+    "c": "Calcio",
+    "s": "Primavera 1",
+    "i": 1799326800000,
+    "d": 150,
+    "tv": [
+     "Sportitalia"
+    ]
+   },
+   {
+    "t": "Mondiale Doppio Misto Lohja: Italia-Paesi Bassi",
+    "c": "Altri sport",
+    "s": "Curling",
+    "i": 1799330400000,
+    "d": 150,
+    "tv": [
+     "Rai Sport"
+    ]
+   },
+   {
+    "t": "Primavera 1: Sassuolo-Juventus",
+    "c": "Calcio",
+    "s": "Primavera 1",
+    "i": 1799334000000,
+    "d": 150,
+    "tv": [
+     "Sportitalia"
+    ]
+   },
+   {
+    "t": "Eurolega: Efes-Fenerbahce",
+    "c": "Basket",
+    "s": "Eurolega",
+    "i": 1799343000000,
+    "d": 150,
+    "tv": [
+     "Sky Sport Max"
+    ]
+   },
+   {
+    "t": "Serie A: Sassuolo-Udinese",
+    "c": "Calcio",
+    "s": "Serie A",
+    "i": 1799343000000,
+    "d": 150,
+    "tv": [
+     "DAZN"
+    ]
+   },
+   {
+    "t": "Serie A1: San Giovanni in Marignano-Novara",
+    "c": "Volley",
+    "s": "Serie A1 femminile",
+    "i": 1799348400000,
+    "d": 150,
+    "tv": [
+     "Rai Sport"
+    ]
+   },
+   {
+    "t": "Eurolega: Olimpia Milano-Hapoel Tel Aviv",
+    "c": "Basket",
+    "s": "Eurolega",
+    "i": 1799350200000,
+    "d": 150,
+    "tv": [
+     "Sky Sport Basket",
+     "Sky Sport 1"
+    ]
+   },
+   {
+    "t": "CEV Champions League: Trentino-Warszawa",
+    "c": "Volley",
+    "s": "CEV Champions League",
+    "i": 1799350200000,
+    "d": 150,
+    "tv": [
+     "Sky Sport Arena"
+    ]
+   },
+   {
+    "t": "Eurolega: Real Madrid-Olympiacos",
+    "c": "Basket",
+    "s": "Eurolega",
+    "i": 1799351100000,
+    "d": 150,
+    "tv": [
+     "Sky Sport Mix",
+     "Sky Sport Max"
+    ]
+   },
+   {
+    "t": "Serie A: Napoli-Cagliari",
+    "c": "Calcio",
+    "s": "Serie A",
+    "i": 1799351100000,
+    "d": 150,
+    "tv": [
+     "DAZN"
+    ]
+   },
+   {
+    "t": "Premier League: Manchester United-Newcastle",
+    "c": "Calcio",
+    "s": "Premier League",
+    "i": 1799352000000,
+    "d": 150,
+    "tv": [
+     "Sky Sport Calcio"
     ]
    }
   ]
