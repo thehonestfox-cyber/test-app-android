@@ -3821,19 +3821,9 @@
  ],
  "sky_at": 1798844400000,
  "sport": {
-  "aggiornato": "2027-01-02T04:09:51+01:00",
+  "aggiornato": "2027-01-02T07:21:26+01:00",
   "stato": "ok",
   "eventi": [
-   {
-    "t": "NBA: Houston Rockets-Dallas Mavericks",
-    "c": "Basket",
-    "s": "NBA",
-    "i": 1798853400000,
-    "d": 150,
-    "tv": [
-     "Sky Sport Basket"
-    ]
-   },
    {
     "t": "Coppa del Mondo – Kranjska Gora: Slalom Gigante M (1a manche): 1a manche",
     "c": "Altri sport",
