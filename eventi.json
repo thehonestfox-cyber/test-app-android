@@ -3821,31 +3821,9 @@
  ],
  "sky_at": 1798844400000,
  "sport": {
-  "aggiornato": "2027-01-01T23:35:52+01:00",
+  "aggiornato": "2027-01-02T04:09:51+01:00",
   "stato": "ok",
   "eventi": [
-   {
-    "t": "Premier League: Leeds United-Everton",
-    "c": "Calcio",
-    "s": "Premier League",
-    "i": 1798833600000,
-    "d": 150,
-    "tv": [
-     "Sky Sport Calcio",
-     "Sky Sport 1"
-    ]
-   },
-   {
-    "t": "Serie B: Modena vs Palermo",
-    "c": "Calcio",
-    "s": "Serie B",
-    "i": 1798837200000,
-    "d": 150,
-    "tv": [
-     "LAB Channel",
-     "DAZN Italia"
-    ]
-   },
    {
     "t": "NBA: Houston Rockets-Dallas Mavericks",
     "c": "Basket",
@@ -5041,6 +5019,146 @@
     "d": 150,
     "tv": [
      "Sky Sport Calcio"
+    ]
+   },
+   {
+    "t": "ATP & WTA",
+    "c": "Tennis",
+    "s": "ATP & WTA",
+    "i": 1799366400000,
+    "d": 150,
+    "tv": [
+     "Sky Sport Tennis"
+    ]
+   },
+   {
+    "t": "ATP & WTA",
+    "c": "Tennis",
+    "s": "ATP & WTA",
+    "i": 1799391600000,
+    "d": 150,
+    "tv": [
+     "Sky Sport 1"
+    ]
+   },
+   {
+    "t": "Mondiale Doppio Misto Lohja: Italia-Ungheria",
+    "c": "Altri sport",
+    "s": "Curling",
+    "i": 1799395200000,
+    "d": 150,
+    "tv": [
+     "Rai Sport"
+    ]
+   },
+   {
+    "t": "Saudi League: Al Faisaly-Al Hilal",
+    "c": "Calcio",
+    "s": "Saudi League",
+    "i": 1799415300000,
+    "d": 150,
+    "tv": [
+     "Sportitalia"
+    ]
+   },
+   {
+    "t": "Mondiale Doppio Misto Lohja: Usa-Italia",
+    "c": "Altri sport",
+    "s": "Curling",
+    "i": 1799424000000,
+    "d": 150,
+    "tv": [
+     "Rai Sport"
+    ]
+   },
+   {
+    "t": "Saudi League: Al Ahli-Diriyah",
+    "c": "Calcio",
+    "s": "Saudi League",
+    "i": 1799427600000,
+    "d": 150,
+    "tv": [
+     "Sportitalia"
+    ]
+   },
+   {
+    "t": "Eurolega: Baskonia-Virtus Bologna",
+    "c": "Basket",
+    "s": "Eurolega",
+    "i": 1799436600000,
+    "d": 150,
+    "tv": [
+     "Sky Sport Basket"
+    ]
+   },
+   {
+    "t": "Bundesliga: Borussia Dortmund-Mainz",
+    "c": "Calcio",
+    "s": "Bundesliga",
+    "i": 1799436600000,
+    "d": 150,
+    "tv": [
+     "Sky Sport Calcio"
+    ]
+   },
+   {
+    "t": "FA Cup: Leicester City-Wigan Athletic",
+    "c": "Calcio",
+    "s": "FA Cup",
+    "i": 1799436600000,
+    "d": 150,
+    "tv": [
+     "HBO Max"
+    ]
+   },
+   {
+    "t": "FA Cup: Southampton-Millwall",
+    "c": "Calcio",
+    "s": "FA Cup",
+    "i": 1799436600000,
+    "d": 150,
+    "tv": [
+     "HBO Max"
+    ]
+   },
+   {
+    "t": "FA Cup: Wolverhampton-Everton",
+    "c": "Calcio",
+    "s": "FA Cup",
+    "i": 1799436600000,
+    "d": 150,
+    "tv": [
+     "HBO Max"
+    ]
+   },
+   {
+    "t": "Serie A Futsal: Sandro Abate-Defender Giovinazzo",
+    "c": "Calcio",
+    "s": "Serie A Futsal",
+    "i": 1799436600000,
+    "d": 150,
+    "tv": [
+     "Sky Sport Arena"
+    ]
+   },
+   {
+    "t": "Serie C: Crotone-Sorrento",
+    "c": "Calcio",
+    "s": "Serie C",
+    "i": 1799436600000,
+    "d": 150,
+    "tv": [
+     "Sky Sport 1"
+    ]
+   },
+   {
+    "t": "FA Cup: Bradford City-Arsenal",
+    "c": "Calcio",
+    "s": "FA Cup",
+    "i": 1799437500000,
+    "d": 150,
+    "tv": [
+     "HBO Max"
     ]
    },
    {
